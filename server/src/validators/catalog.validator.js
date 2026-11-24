@@ -1,0 +1,214 @@
+import mongoose from 'mongoose';
+import { slugify } from '../utils/slugify.js';
+import { isOwnPublicId } from '../services/cloudinary.service.js';
+import { MAX_IMAGES, MAX_VARIANTS } from '../models/Product.js';
+
+// Validator thuần: nhận body thô, trả { errors, data }. Chỉ giữ các field cho phép
+// (client không tự đặt được slug sai, minPrice, totalStock...). Lỗi theo field dạng
+// "variants.0.price" để form hiện đúng chỗ.
+
+const MAX_PRICE = 1_000_000_000;
+const MAX_STOCK = 1_000_000;
+
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+
+// Nhận số hoặc chuỗi số (input của form); trả NaN nếu không hợp lệ, null nếu bỏ trống
+function num(v) {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v)) return Number(v);
+  return NaN;
+}
+
+function checkIntRange(value, { min = 0, max, label }) {
+  if (value === null) return `Vui lòng nhập ${label}`;
+  if (!Number.isFinite(value) || !Number.isInteger(value)) return `${label[0].toUpperCase()}${label.slice(1)} phải là số nguyên`;
+  if (value < min) return `${label[0].toUpperCase()}${label.slice(1)} không được âm`;
+  if (value > max) return `${label[0].toUpperCase()}${label.slice(1)} quá lớn`;
+  return null;
+}
+
+// Ảnh: url https; publicId (nếu có) phải thuộc thư mục của shop trên Cloudinary
+function cleanImage(raw) {
+  if (!raw || typeof raw !== 'object') return { error: 'Ảnh không hợp lệ' };
+  const url = str(raw.url);
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { error: 'URL ảnh không hợp lệ' };
+  }
+  if (parsed.protocol !== 'https:') return { error: 'URL ảnh phải dùng https' };
+  const publicId = raw.publicId == null || raw.publicId === '' ? null : raw.publicId;
+  if (publicId !== null && !isOwnPublicId(publicId)) return { error: 'Ảnh không thuộc kho ảnh của shop' };
+  return { image: { url, publicId } };
+}
+
+function checkNameDescription(body, errors, { label, maxName = 60 }) {
+  const name = str(body.name);
+  const description = str(body.description);
+  if (!name) errors.name = `Vui lòng nhập tên ${label}`;
+  else if (name.length > maxName) errors.name = `Tên ${label} tối đa ${maxName} ký tự`;
+  else if (!slugify(name)) errors.name = `Tên ${label} phải có chữ hoặc số`;
+  if (description.length > 500) errors.description = 'Mô tả tối đa 500 ký tự';
+  return { name, description };
+}
+
+export function validateCategory(body = {}) {
+  const errors = {};
+  const data = checkNameDescription(body, errors, { label: 'danh mục' });
+  return { errors, data };
+}
+
+export function validateBrand(body = {}) {
+  const errors = {};
+  const data = checkNameDescription(body, errors, { label: 'thương hiệu' });
+  let logo = null;
+  if (body.logo) {
+    const r = cleanImage(body.logo);
+    if (r.error) errors.logo = r.error;
+    else logo = r.image;
+  }
+  return { errors, data: { ...data, logo } };
+}
+
+function cleanVariant(raw, i, errors) {
+  const v = raw && typeof raw === 'object' ? raw : {};
+  const key = (f) => `variants.${i}.${f}`;
+  const out = {};
+
+  if (v._id !== undefined && v._id !== null && v._id !== '') {
+    if (!mongoose.isValidObjectId(v._id)) errors[key('_id')] = 'Mã biến thể không hợp lệ';
+    else out._id = String(v._id);
+  }
+
+  out.name = str(v.name);
+  if (!out.name) errors[key('name')] = 'Vui lòng nhập tên biến thể (vd. 50ml)';
+  else if (out.name.length > 50) errors[key('name')] = 'Tên biến thể tối đa 50 ký tự';
+
+  // SKU để trống -> service tự sinh từ slug sản phẩm + tên biến thể
+  out.sku = str(v.sku).toUpperCase();
+  if (out.sku && !/^[A-Z0-9._-]{1,64}$/.test(out.sku)) {
+    errors[key('sku')] = 'SKU chỉ gồm chữ, số, dấu . _ - (tối đa 64 ký tự)';
+  }
+
+  out.price = num(v.price);
+  const priceErr = checkIntRange(out.price, { max: MAX_PRICE, label: 'giá' });
+  if (priceErr) errors[key('price')] = priceErr;
+
+  out.compareAtPrice = num(v.compareAtPrice);
+  if (out.compareAtPrice !== null) {
+    const err = checkIntRange(out.compareAtPrice, { max: MAX_PRICE, label: 'giá gốc' });
+    if (err) errors[key('compareAtPrice')] = err;
+    else if (!priceErr && out.compareAtPrice <= out.price) {
+      errors[key('compareAtPrice')] = 'Giá gốc phải lớn hơn giá bán';
+    }
+  }
+
+  out.stock = num(v.stock) ?? 0;
+  const stockErr = checkIntRange(out.stock, { max: MAX_STOCK, label: 'tồn kho' });
+  if (stockErr) errors[key('stock')] = stockErr;
+
+  return out;
+}
+
+export function validateProduct(body = {}) {
+  const errors = {};
+
+  const name = str(body.name);
+  if (!name) errors.name = 'Vui lòng nhập tên sản phẩm';
+  else if (name.length > 200) errors.name = 'Tên sản phẩm tối đa 200 ký tự';
+
+  // slug tùy chọn: bỏ trống thì sinh từ tên (khi tạo) hoặc giữ nguyên (khi sửa)
+  const slug = slugify(str(body.slug));
+  if (str(body.slug) && !slug) errors.slug = 'Slug không hợp lệ';
+  if (!errors.name && !slug && !slugify(name)) errors.name = 'Tên sản phẩm phải có chữ hoặc số';
+
+  const description = str(body.description);
+  if (description.length > 5000) errors.description = 'Mô tả tối đa 5000 ký tự';
+
+  const category = str(body.category);
+  if (!category) errors.category = 'Vui lòng chọn danh mục';
+  else if (!mongoose.isValidObjectId(category)) errors.category = 'Danh mục không hợp lệ';
+
+  const brand = str(body.brand);
+  if (!brand) errors.brand = 'Vui lòng chọn thương hiệu';
+  else if (!mongoose.isValidObjectId(brand)) errors.brand = 'Thương hiệu không hợp lệ';
+
+  const images = [];
+  if (body.images !== undefined && !Array.isArray(body.images)) errors.images = 'Danh sách ảnh không hợp lệ';
+  else {
+    const raw = body.images || [];
+    if (raw.length > MAX_IMAGES) errors.images = `Tối đa ${MAX_IMAGES} ảnh`;
+    raw.slice(0, MAX_IMAGES).forEach((img, i) => {
+      const r = cleanImage(img);
+      if (r.error) errors[`images.${i}`] = r.error;
+      else images.push(r.image);
+    });
+    if (new Set(images.map((img) => img.url)).size !== images.length) errors.images = 'Ảnh bị trùng';
+  }
+
+  let variants = [];
+  if (!Array.isArray(body.variants) || body.variants.length === 0) {
+    errors.variants = 'Cần ít nhất 1 biến thể';
+  } else if (body.variants.length > MAX_VARIANTS) {
+    errors.variants = `Tối đa ${MAX_VARIANTS} biến thể`;
+  } else {
+    variants = body.variants.map((v, i) => cleanVariant(v, i, errors));
+    const names = new Set();
+    const skus = new Set();
+    variants.forEach((v, i) => {
+      const n = v.name.toLowerCase();
+      if (n && names.has(n)) errors[`variants.${i}.name`] = 'Tên biến thể bị trùng';
+      if (v.sku && skus.has(v.sku)) errors[`variants.${i}.sku`] = 'SKU bị trùng';
+      names.add(n);
+      if (v.sku) skus.add(v.sku);
+    });
+  }
+
+  const isActive = body.isActive === undefined ? true : body.isActive === true;
+  if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
+    errors.isActive = 'Trạng thái không hợp lệ';
+  }
+
+  return {
+    errors,
+    data: { name, slug, description, category, brand, images, variants, isActive },
+  };
+}
+
+export function validateProductStatus(body = {}) {
+  const errors = {};
+  if (typeof body.isActive !== 'boolean') errors.isActive = 'Trạng thái không hợp lệ';
+  return { errors, data: { isActive: body.isActive } };
+}
+
+// Query danh sách: luôn trả giá trị an toàn (không lỗi), giá trị lạ -> mặc định
+export const PRODUCT_SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  oldest: { createdAt: 1, _id: 1 },
+  'price-asc': { minPrice: 1, _id: 1 },
+  'price-desc': { minPrice: -1, _id: -1 },
+  'name-asc': { name: 1, _id: 1 },
+};
+
+export function parseListQuery(query = {}, { maxLimit = 100, defaultLimit = 20 } = {}) {
+  const intOr = (v, def) => {
+    const n = Number.parseInt(v, 10);
+    return Number.isFinite(n) && n > 0 ? n : def;
+  };
+  const page = Math.min(intOr(query.page, 1), 10_000);
+  const limit = Math.min(intOr(query.limit, defaultLimit), maxLimit);
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
+  const sort = Object.hasOwn(PRODUCT_SORTS, query.sort) ? query.sort : 'newest';
+  const pick = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  return {
+    page,
+    limit,
+    q,
+    sort,
+    category: pick(query.category),
+    brand: pick(query.brand),
+    status: ['active', 'inactive'].includes(query.status) ? query.status : 'all',
+  };
+}
