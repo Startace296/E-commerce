@@ -4,6 +4,12 @@ const API_URL = process.env.API_URL || "http://localhost:5000";
 const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Ảnh do Cloudinary đổi cỡ / nén / chọn định dạng qua URL, không qua server Next.js
+  // (xem src/lib/imageLoader.js và components/ui/CatalogImage.js)
+  images: {
+    loader: "custom",
+    loaderFile: "./src/lib/imageLoader.js",
+  },
   turbopack: {
     root: import.meta.dirname,
     rules: {

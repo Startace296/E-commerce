@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { deleteUploadedImage, uploadImage } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
 import { checkImageFile } from "@/lib/validators";
+import CatalogImage from "@/components/ui/CatalogImage";
 
 let nextKey = 0;
 
@@ -119,8 +120,7 @@ export default function ImageUploader({ value, onChange, max = 10, onBusyChange,
       <ul className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-5" aria-label="Danh sách ảnh">
         {value.map((img, i) => (
           <li key={img.publicId || img.url} className="group relative aspect-square overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh từ Cloudinary/URL ngoài, kích thước nhỏ */}
-            <img src={img.url} alt={`Ảnh ${i + 1}`} className="h-full w-full object-cover" />
+            <CatalogImage src={img.url} alt={`Ảnh ${i + 1}`} fill sizes="(min-width: 640px) 140px, 30vw" className="object-cover" />
             {i === 0 && max > 1 && (
               <span className="absolute left-1 top-1 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                 Ảnh chính

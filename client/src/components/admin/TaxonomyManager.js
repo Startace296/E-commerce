@@ -5,6 +5,7 @@ import FormField from "@/components/ui/FormField";
 import ImageUploader from "./ImageUploader";
 import { parseApiError } from "@/lib/api";
 import * as catalog from "@/services/catalog.service";
+import CatalogImage from "@/components/ui/CatalogImage";
 
 // Danh mục và thương hiệu có cùng dạng (tên, mô tả; thương hiệu thêm logo)
 // nên dùng chung 1 màn hình quản lý.
@@ -162,8 +163,7 @@ export default function TaxonomyManager({ kind }) {
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
                       {item.logo && (
-                        // eslint-disable-next-line @next/next/no-img-element -- logo nhỏ
-                        <img src={item.logo.url} alt="" className="h-7 w-7 rounded object-cover" />
+                        <CatalogImage src={item.logo.url} width={28} height={28} className="h-7 w-7 rounded object-cover" />
                       )}
                       <span className="font-medium text-zinc-900">{item.name}</span>
                     </div>
