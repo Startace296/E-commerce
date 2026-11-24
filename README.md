@@ -9,6 +9,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 
 - **Giai đoạn 1: Xác thực người dùng**
 - **Giai đoạn 2: Dữ liệu sản phẩm và trang Admin cơ bản**
+- **Giai đoạn 3: Phía khách xem sản phẩm**
 
 ---
 
@@ -153,6 +154,18 @@ Các commit theo thứ tự thời gian:
 | 26 | `fix(server): test không đọc cấu hình Cloudinary từ server/.env của máy` | |
 | 27 | `feat(client): lối vào trang quản trị rõ ràng cho admin` | Nút "Trang quản trị" trên header, admin đăng nhập xong vào thẳng `/admin` |
 
+**Giai đoạn 3** (nhánh `feature/giai-doan-3`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 28 | `feat(server): lọc, sắp xếp và sản phẩm liên quan cho trang khách` | Loại da, thành phần, cách dùng, số đã bán; lọc nhiều giá trị, khoảng giá, bán chạy (mục 3.19) |
+| 29 | `feat(server): dữ liệu mẫu có loại da, thành phần, cách dùng` | |
+| 30 | `test(server): bộ test cho lọc, sắp xếp, sản phẩm liên quan` | |
+| 31 | `feat(client): trang chủ, danh sách và chi tiết sản phẩm` | Mục 3.20 – 3.22 |
+| 32 | `feat(client): form sản phẩm có loại da, thành phần, cách dùng` | |
+| 33 | `test(client): bộ test cho trang khách` | |
+| 34 | `docs: README giai đoạn 3` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -175,6 +188,14 @@ Giai đoạn 2:
 15. **Nút dọn ảnh mồ côi** ở trang `/admin`
 16. **Tối ưu ảnh**: `next/image` + biến đổi ảnh của Cloudinary
 17. **Lối vào trang quản trị**: nút "Trang quản trị" trên header, admin đăng nhập xong vào thẳng `/admin`
+
+Giai đoạn 3:
+
+18. **API danh sách sản phẩm**: phân trang, tìm kiếm, lọc giá / thương hiệu / danh mục / loại da, sắp xếp (có "Bán chạy")
+19. **Trang chủ**: banner, sản phẩm mới, bán chạy, thương hiệu
+20. **Trang danh sách** có thanh lọc bên trái, bộ lọc gắn lên URL (`?brand=cocoon&skin=dau`)
+21. **Trang chi tiết**: gallery ảnh, chọn biến thể đổi giá và tồn kho, tab Mô tả / Thành phần / Cách dùng
+22. **Sản phẩm liên quan**
 
 ---
 
@@ -470,6 +491,81 @@ next/image cần 640px ──► loader chèn biến đổi ngay sau /upload/
 - Mỗi cỡ ảnh mới là 1 lượt biến đổi trên Cloudinary (gói Free có hạn mức theo tháng). Cỡ đã tạo được cache trên CDN, không tính lại.
 - Khi chạy test, `next.config.mjs` không được đọc, nên [`tests/setup.js`](client/tests/setup.js) truyền cùng loader qua prop `loader` để `next/image` thật chạy đúng như khi build.
 
+
+### 3.19 Lọc, sắp xếp, sản phẩm liên quan (server)
+
+[`product.service.js`](server/src/services/product.service.js) · [`parseListQuery`](server/src/validators/catalog.validator.js)
+
+**Trường mới của Product:**
+
+| Trường | Ý nghĩa |
+|---|---|
+| `skinTypes` | Loại da phù hợp: `dau`, `kho`, `hon-hop`, `nhay-cam`, `thuong`. Mảng rỗng = không dành riêng cho da (son, nước hoa, tóc) |
+| `ingredients`, `usage` | Tab "Thành phần", "Cách dùng" (văn bản thuần, giữ xuống dòng) |
+| `soldCount` | Số đã bán, dùng cho "Bán chạy". **Admin không sửa được qua API**: đơn hàng (giai đoạn sau) sẽ cập nhật; seed đặt số mẫu |
+
+**Lọc** (`GET /api/products`):
+
+- **Trong một nhóm là HOẶC, giữa các nhóm là VÀ.** Ví dụ `?brand=cocoon,klairs&skin=dau` nghĩa là (Cocoon hoặc Klairs) và hợp da dầu. Nhiều giá trị viết bằng dấu phẩy hoặc lặp tham số (`brand=a&brand=b`).
+- **Khoảng giá** `minPrice`, `maxPrice`: lấy sản phẩm có khoảng giá (giá thấp nhất đến cao nhất của các biến thể) **giao** với khoảng lọc, tức có biến thể có thể nằm trong khoảng. Nhập ngược (từ 500k đến 100k) thì tự đảo lại.
+- Giá trị lạ (object, số âm, loại da không có) bị bỏ qua, không báo lỗi: URL do khách tự sửa không làm hỏng trang.
+- Danh sách công khai **không trả** `description`, `ingredients`, `usage` để nhẹ hơn; trang chi tiết mới có đủ.
+- `sort=best-selling`: theo `soldCount` giảm dần. Thêm index cho `soldCount`, `minPrice`, `skinTypes`.
+
+**Sản phẩm liên quan** (`GET /api/products/:slug/related`, tối đa 8), theo thứ tự ưu tiên:
+
+1. Cùng danh mục: trùng nhiều loại da hơn đứng trước, cùng mức thì bán chạy hơn đứng trước.
+2. Chưa đủ 8: cùng thương hiệu (danh mục khác).
+3. Vẫn chưa đủ: cùng loại da ở danh mục khác (ví dụ nước tẩy trang cho da nhạy cảm → kem chống nắng cho da nhạy cảm).
+
+Không bao giờ có chính sản phẩm đó, sản phẩm ẩn, hay sản phẩm lặp.
+
+**Seed** ([`seed-data.js`](server/scripts/seed-data.js)): mỗi sản phẩm chăm sóc da có loại da riêng; "Thành phần" và "Cách dùng" theo danh mục, thêm "Hoạt chất nổi bật" dò theo tên (Niacinamide, BHA, Vitamin C...). **Đây là dữ liệu mẫu, không phải thông tin chính thức của hãng.** Số đã bán mẫu cố định theo tên; chạy lại seed không ghi đè số đã bán khác 0.
+
+### 3.20 Trang khách: lấy dữ liệu và cache
+
+[`client/src/lib/catalog.server.js`](client/src/lib/catalog.server.js) · [`client/src/lib/catalog.js`](client/src/lib/catalog.js)
+
+Trang chủ, danh sách, chi tiết là **Server Component**: HTML trả về đã có sẵn sản phẩm (tốt cho SEO, hiện nhanh). Server Next.js gọi thẳng Express bằng `fetch` (biến `API_URL`).
+
+```
+Khách mở /products?brand=cocoon
+   │
+   ▼
+Next.js (server) ── getProducts("brand=cocoon&limit=12") ──► 'use cache' (khoảng 1 phút)
+   │                                                            │ hết hạn / chưa có
+   │                                                            ▼
+   │                                                   Express GET /api/products
+   ▼
+HTML có sẵn 12 thẻ sản phẩm
+```
+
+- **Cache** dùng `'use cache'` + `cacheLife("catalog")` (khai báo trong `next.config.mjs`: `revalidate` 60 giây). Đo trên bản production: lần đầu 250–440 ms, các lần sau khoảng 25 ms. **Admin sửa sản phẩm thì trang khách cập nhật sau tối đa khoảng 1 phút.** Lỗi API không bị cache.
+- **`next build` không cần Express đang chạy:** dữ liệu chỉ được lấy khi có khách truy cập. Trang chủ dùng `connection()`; trang danh sách và chi tiết đọc `searchParams` / `params` trong `<Suspense>` (quy tắc của `cacheComponents`). Banner trang chủ vẫn được dựng sẵn lúc build.
+- Sản phẩm không tồn tại: trang "Không tìm thấy sản phẩm" kèm `<meta name="robots" content="noindex">`. Mã HTTP vẫn là `200` vì nội dung được gửi dần (streaming) sau khi phần khung đã gửi; Google không lập chỉ mục nhờ `noindex`.
+- API sập: trang báo "Không tải được sản phẩm" kèm nút **Thử lại** (`error.js`, dùng `retry()` của Next 16).
+
+### 3.21 Trang chủ và trang danh sách
+
+[`app/page.js`](client/src/app/page.js) · [`app/products/page.js`](client/src/app/products/page.js) · [`FilterSidebar`](client/src/components/shop/FilterSidebar.js)
+
+- **Trang chủ:** banner (nút "Mua sắm ngay", chọn nhanh loại da), 8 sản phẩm mới, 8 sản phẩm bán chạy, lưới thương hiệu. Mỗi khối tải riêng, khối nào xong hiện trước.
+- **Bộ lọc nằm trên URL:** `?q=&category=&brand=&skin=&minPrice=&maxPrice=&sort=&page=`. Chia sẻ link, bookmark, nút Back đều giữ đúng bộ lọc. [`parseFilters`](client/src/lib/catalog.js) đọc URL, [`listUrl`](client/src/lib/catalog.js) tạo URL (bỏ giá trị mặc định cho gọn; đổi bộ lọc thì về trang 1).
+- **Mỗi lựa chọn lọc là một `<Link>`**, không phải checkbox có JavaScript: lọc chạy được cả khi JS chưa tải xong. Khoảng giá tự nhập và ô tìm kiếm trên header là form GET (`next/form`).
+- Danh mục chọn một; thương hiệu, loại da chọn nhiều. Bộ lọc đang bật hiện thành "chip" để bỏ từng cái; có "Xóa tất cả" (giữ cách sắp xếp).
+- Mobile: thanh lọc gập sau nút "Bộ lọc" (checkbox + CSS, không cần JS); ô tìm kiếm trên header xuống hàng riêng.
+
+### 3.22 Trang chi tiết sản phẩm
+
+[`app/products/[slug]/page.js`](client/src/app/products/[slug]/page.js) · [`ProductPurchase`](client/src/components/shop/ProductPurchase.js) · [`ProductGallery`](client/src/components/shop/ProductGallery.js) · [`ProductTabs`](client/src/components/shop/ProductTabs.js)
+
+- **Gallery:** ảnh lớn + dãy ảnh nhỏ, mũi tên trước / sau (vòng lại), ảnh đầu tải ngay (`priority`).
+- **Chọn biến thể:** mặc định chọn biến thể **còn hàng** đầu tiên. Đổi biến thể thì đổi giá, giá gốc gạch ngang, % giảm, tồn kho ("Còn hàng" / "Chỉ còn N sản phẩm" khi ≤ 10 / "Hết hàng") và mã SKU. Biến thể hết hàng vẫn chọn được để xem, nút có gạch ngang.
+- **Tab Mô tả / Thành phần / Cách dùng** theo chuẩn WAI-ARIA (phím ← → Home End). Nội dung hiển thị dạng văn bản, không render HTML (không lo chèn mã độc). Trống thì ghi "Đang cập nhật."
+- Breadcrumb, nhãn thương hiệu, "Phù hợp với" (loại da) đều là link sang trang danh sách đã lọc sẵn.
+- Tiêu đề trang, mô tả và ảnh Open Graph lấy theo sản phẩm (`generateMetadata`).
+- **Chưa có nút "Thêm vào giỏ"**: giỏ hàng là phần việc của giai đoạn sau.
+
 ---
 
 ## 4. Danh sách API
@@ -493,10 +589,14 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 |---|---|---|---|
 | GET | `/categories` | | `{ categories }` |
 | GET | `/brands` | | `{ brands }` |
-| GET | `/products` | `page, limit (≤48), q, category (slug), brand (slug), sort` | `{ items, page, limit, total, totalPages }`, chỉ sản phẩm đang bán |
-| GET | `/products/:slug` | | `{ product }`; sản phẩm ẩn trả `404` |
+| GET | `/products` | `page, limit (≤48), q, category, brand, skin, minPrice, maxPrice, sort` | `{ items, page, limit, total, totalPages }`, chỉ sản phẩm đang bán, không kèm mô tả / thành phần / cách dùng |
+| GET | `/products/:slug` | | `{ product }` đầy đủ; sản phẩm ẩn trả `404` |
+| GET | `/products/:slug/related` | | `{ items }` tối đa 8 (mục 3.19) |
 
-`sort`: `newest` (mặc định) · `oldest` · `price-asc` · `price-desc` · `name-asc`
+- `category`, `brand`: slug (hoặc id); nhiều giá trị nối bằng dấu phẩy, ví dụ `brand=cocoon,klairs`.
+- `skin`: `dau` · `kho` · `hon-hop` · `nhay-cam` · `thuong`, nhiều giá trị nối bằng dấu phẩy.
+- `minPrice`, `maxPrice`: số nguyên VND.
+- `sort`: `newest` (mặc định) · `oldest` · `price-asc` · `price-desc` · `name-asc` · `best-selling`
 
 **Admin** (tất cả cần đăng nhập và quyền admin):
 
@@ -510,7 +610,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | DELETE | `/admin/brands/:id` | | `204`; còn sản phẩm thì `409` |
 | GET | `/admin/products` | Query như trên, thêm `status` (`all` / `active` / `inactive`); `category`, `brand` nhận id | Danh sách, kể cả sản phẩm ẩn |
 | GET | `/admin/products/:id` | | `{ product }` |
-| POST / PUT | `/admin/products`, `/admin/products/:id` | `name, slug?, description, category, brand, images[], variants[], isActive` | `201` / `200 { product }` |
+| POST / PUT | `/admin/products`, `/admin/products/:id` | `name, slug?, description, ingredients, usage, skinTypes[], category, brand, images[], variants[], isActive` | `201` / `200 { product }`. `soldCount` gửi lên bị bỏ qua |
 | PATCH | `/admin/products/:id/status` | `isActive` | Ẩn / hiện |
 | DELETE | `/admin/products/:id` | | `204`, xóa cả ảnh không còn dùng |
 | POST | `/admin/uploads/images` | multipart, field `image` | `201 { image: { url, publicId } }` |
@@ -544,11 +644,12 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   └── tests/
 └── client/
     ├── src/
-    │   ├── app/                 # Trang: /, /login, /register, /profile, /admin/*
-    │   ├── components/          # auth/*, admin/*, layout/Header, ui/FormField, ui/CatalogImage
+    │   ├── app/                 # Trang: /, /products, /products/[slug], /login, /register, /profile, /admin/*
+    │   ├── components/          # auth/*, admin/*, shop/* (trang khách), layout/Header, ui/FormField, ui/CatalogImage
     │   ├── services/            # Hàm gọi API
     │   ├── store/               # Zustand store
-    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá, imageLoader
+    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá, imageLoader,
+    │   │                        # catalog (bộ lọc <-> URL), catalog.server (lấy dữ liệu + cache)
     │   └── proxy.js             # Chặn route bảo vệ từ server
     └── tests/
 ```
@@ -565,15 +666,17 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (206 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (235 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
+  - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (127 test)**: Vitest + React Testing Library + jsdom.
+- **Client (158 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
   - Tối ưu ảnh: loader Cloudinary / placehold.co, `srcset` của `next/image` thật dùng URL Cloudinary chứ không qua `/_next/image`.
+  - Giai đoạn 3: đọc / tạo URL bộ lọc, thanh lọc (bật / tắt giữ bộ lọc khác, form giá giữ bộ lọc bằng input ẩn), sắp xếp, phân trang, chip bộ lọc, thẻ sản phẩm, chọn biến thể đổi giá / tồn kho / SKU, tab (cả bàn phím), gallery, form admin có trường mới.
 
 ---
 
@@ -585,3 +688,5 @@ npm test --prefix client     # chỉ client
 4. Access token cấp **cùng giây** với lúc đổi mật khẩu vẫn hợp lệ (JWT tính thời gian theo giây), nhưng hết hạn sau tối đa 15 phút và không refresh được.
 5. **Cloudinary:** mỗi môi trường dùng một `CLOUDINARY_FOLDER` riêng, nếu không job dọn ảnh mồ côi ở môi trường này có thể xóa ảnh của môi trường kia (ngưỡng an toàn ở mục 3.17 chỉ chặn trường hợp xóa hàng loạt). Admin API của Cloudinary giới hạn số lần gọi mỗi giờ (gói Free: 500); job dùng 1 lần gọi cho mỗi 500 ảnh nên chạy mỗi ngày là thoải mái.
 6. Tìm kiếm sản phẩm dùng regex trên `searchName`, đủ nhanh với vài nghìn sản phẩm. Lớn hơn nữa thì chuyển sang Atlas Search hoặc text index.
+7. **Cache trang khách** (mục 3.20) nằm trong bộ nhớ của server Next.js: chạy nhiều instance thì mỗi instance cache riêng. Admin sửa giá / tồn kho thì khách thấy sau tối đa khoảng 1 phút. Muốn cập nhật ngay thì cần Express gọi sang Next để xóa cache theo tag (`products`, `product:<slug>`); các tag này đã được gắn sẵn.
+8. `API_URL` của client phải là địa chỉ **nội bộ** mà server Next.js gọi được tới Express (ví dụ `http://api:5000` trong Docker), không cần public ra Internet.

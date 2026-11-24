@@ -146,7 +146,8 @@ describe('validateProduct', () => {
 describe('parseListQuery', () => {
   it('giá trị mặc định và giới hạn', () => {
     expect(parseListQuery({})).toEqual({
-      page: 1, limit: 20, q: '', sort: 'newest', category: null, brand: null, status: 'all',
+      page: 1, limit: 20, q: '', sort: 'newest', category: [], brand: [], skin: [],
+      minPrice: null, maxPrice: null, status: 'all',
     });
     expect(parseListQuery({ page: '-3', limit: '9999', sort: 'evil' })).toMatchObject({ page: 1, limit: 100, sort: 'newest' });
     expect(parseListQuery({ limit: '100' }, { maxLimit: 48 }).limit).toBe(48);
@@ -155,7 +156,57 @@ describe('parseListQuery', () => {
   it('bỏ qua query dạng object (chống NoSQL injection)', () => {
     const r = parseListQuery({ q: { $regex: '.*' }, category: { $ne: null }, sort: '__proto__' });
     expect(r.q).toBe('');
-    expect(r.category).toBeNull();
+    expect(r.category).toEqual([]);
     expect(r.sort).toBe('newest');
+    const r2 = parseListQuery({ brand: [{ $gt: '' }, 'cocoon'], minPrice: { $gt: 0 }, skin: { $ne: 1 } });
+    expect(r2).toMatchObject({ brand: ['cocoon'], minPrice: null, skin: [] });
+  });
+
+  it('nhiều giá trị: phân tách bằng dấu phẩy hoặc lặp tham số, bỏ trùng, chữ thường', () => {
+    expect(parseListQuery({ brand: 'Cocoon, klairs,,cocoon' }).brand).toEqual(['cocoon', 'klairs']);
+    expect(parseListQuery({ brand: ['cocoon', 'dior,lrp'] }).brand).toEqual(['cocoon', 'dior', 'lrp']);
+    expect(parseListQuery({ category: 'serum' }).category).toEqual(['serum']);
+    expect(parseListQuery({ brand: Array.from({ length: 30 }, (_, i) => `b${i}`).join(',') }).brand).toHaveLength(20);
+  });
+
+  it('loại da: chỉ giữ key hợp lệ', () => {
+    expect(parseListQuery({ skin: 'dau,nhay-cam,xyz' }).skin).toEqual(['dau', 'nhay-cam']);
+  });
+
+  it('khoảng giá: số nguyên >= 0, sai thì bỏ qua, nhập ngược thì đảo lại', () => {
+    expect(parseListQuery({ minPrice: '100000', maxPrice: '500000' })).toMatchObject({ minPrice: 100000, maxPrice: 500000 });
+    expect(parseListQuery({ minPrice: '500000', maxPrice: '100000' })).toMatchObject({ minPrice: 100000, maxPrice: 500000 });
+    expect(parseListQuery({ minPrice: '-5', maxPrice: '1e9' })).toMatchObject({ minPrice: null, maxPrice: null });
+    expect(parseListQuery({ minPrice: '0' }).minPrice).toBe(0);
+    expect(parseListQuery({ maxPrice: '99999999999' }).maxPrice).toBeNull();
+  });
+
+  it('sort best-selling hợp lệ', () => {
+    expect(parseListQuery({ sort: 'best-selling' }).sort).toBe('best-selling');
+  });
+});
+
+describe('validateProduct: loại da, thành phần, cách dùng', () => {
+  it('nhận loại da hợp lệ, bỏ trùng; thiếu -> []', () => {
+    expect(validateProduct({ ...base(), skinTypes: ['dau', 'dau', 'kho'] }).data.skinTypes).toEqual(['dau', 'kho']);
+    expect(validateProduct(base()).data.skinTypes).toEqual([]);
+  });
+
+  it('loại da sai -> lỗi', () => {
+    expect(validateProduct({ ...base(), skinTypes: ['da-xanh'] }).errors.skinTypes).toBeDefined();
+    expect(validateProduct({ ...base(), skinTypes: 'dau' }).errors.skinTypes).toBeDefined();
+    expect(validateProduct({ ...base(), skinTypes: [{ $ne: 1 }] }).errors.skinTypes).toBeDefined();
+  });
+
+  it('thành phần, cách dùng: trim, tối đa 5000 ký tự', () => {
+    const { data } = validateProduct({ ...base(), ingredients: '  Aqua  ', usage: ' Thoa đều ' });
+    expect(data).toMatchObject({ ingredients: 'Aqua', usage: 'Thoa đều' });
+    const { errors } = validateProduct({ ...base(), ingredients: 'x'.repeat(5001), usage: 'y'.repeat(5001) });
+    expect(errors).toHaveProperty('ingredients');
+    expect(errors).toHaveProperty('usage');
+  });
+
+  it('client không tự đặt được soldCount', () => {
+    expect(validateProduct({ ...base(), soldCount: 99999 }).data).not.toHaveProperty('soldCount');
   });
 });

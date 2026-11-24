@@ -88,6 +88,33 @@ describe('Tiêu chí hoàn thành giai đoạn 2', () => {
 });
 
 describe('POST /api/admin/products', () => {
+  it('lưu loại da, thành phần, cách dùng; client không tự đặt được soldCount', async () => {
+    const res = await post(
+      productBody({
+        category: category._id,
+        brand: brand._id,
+        skinTypes: ['dau', 'hon-hop'],
+        ingredients: 'Aqua, Niacinamide',
+        usage: 'Thoa 2-3 giọt\nsáng và tối',
+        soldCount: 99999,
+      })
+    );
+    expect(res.status).toBe(201);
+    const saved = await Product.findById(res.body.product._id).lean();
+    expect(saved).toMatchObject({
+      skinTypes: ['dau', 'hon-hop'],
+      ingredients: 'Aqua, Niacinamide',
+      usage: 'Thoa 2-3 giọt\nsáng và tối',
+      soldCount: 0,
+    });
+  });
+
+  it('loại da không hợp lệ -> 400 errors.skinTypes', async () => {
+    const res = await post(productBody({ category: category._id, brand: brand._id, skinTypes: ['da-xanh'] }));
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toHaveProperty('skinTypes');
+  });
+
   it('danh mục / thương hiệu không tồn tại -> 400 theo field', async () => {
     const res = await post(productBody({ category: '507f1f77bcf86cd799439011', brand: '507f1f77bcf86cd799439012' }));
     expect(res.status).toBe(400);

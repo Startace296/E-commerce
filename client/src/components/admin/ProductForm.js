@@ -9,6 +9,7 @@ import VariantsEditor, { emptyVariant, rowToVariant, variantToRow } from "./Vari
 import { adminListBrands, adminListCategories, createProduct, updateProduct } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
 import { validateProductForm } from "@/lib/validators";
+import { SKIN_TYPES } from "@/lib/catalog";
 
 const refId = (ref) => (ref && typeof ref === "object" ? ref._id : ref) || "";
 
@@ -17,6 +18,9 @@ function initialValues(product) {
     name: product?.name ?? "",
     slug: product?.slug ?? "",
     description: product?.description ?? "",
+    ingredients: product?.ingredients ?? "",
+    usage: product?.usage ?? "",
+    skinTypes: product?.skinTypes ?? [],
     category: refId(product?.category),
     brand: refId(product?.brand),
     isActive: product?.isActive ?? true,
@@ -60,6 +64,14 @@ export default function ProductForm({ product = null }) {
     clearErrors([name]);
   };
 
+  const toggleSkin = (key) => {
+    setValues((v) => ({
+      ...v,
+      skinTypes: v.skinTypes.includes(key) ? v.skinTypes.filter((k) => k !== key) : [...v.skinTypes, key],
+    }));
+    clearErrors(["skinTypes"]);
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -79,6 +91,10 @@ export default function ProductForm({ product = null }) {
       name: values.name.trim(),
       slug: values.slug.trim(),
       description: values.description.trim(),
+      ingredients: values.ingredients.trim(),
+      usage: values.usage.trim(),
+      // Giữ thứ tự cố định theo SKIN_TYPES (không theo thứ tự bấm)
+      skinTypes: Object.keys(SKIN_TYPES).filter((k) => values.skinTypes.includes(k)),
       images,
       variants: variants.map(rowToVariant),
     };
@@ -135,6 +151,44 @@ export default function ProductForm({ product = null }) {
           error={errors.description}
           className="md:col-span-2"
         />
+        <FormField
+          as="textarea"
+          id="ingredients"
+          label="Thành phần"
+          rows={4}
+          value={values.ingredients}
+          onChange={onChange}
+          error={errors.ingredients}
+          hint="Hiện ở tab Thành phần. Xuống dòng được giữ nguyên."
+        />
+        <FormField
+          as="textarea"
+          id="usage"
+          label="Cách dùng"
+          rows={4}
+          value={values.usage}
+          onChange={onChange}
+          error={errors.usage}
+          hint="Hiện ở tab Cách dùng."
+        />
+        <fieldset className="md:col-span-2">
+          <legend className="mb-1.5 text-sm font-medium text-zinc-700">Loại da phù hợp</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {Object.entries(SKIN_TYPES).map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-sm text-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={values.skinTypes.includes(key)}
+                  onChange={() => toggleSkin(key)}
+                  className="h-4 w-4 accent-rose-600"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">Bỏ trống với sản phẩm không dành riêng cho da (son, nước hoa, tóc).</p>
+          {errors.skinTypes && <p className="mt-1 text-xs text-red-600">{errors.skinTypes}</p>}
+        </fieldset>
         <FormField
           id="slug"
           label="Đường dẫn (slug)"

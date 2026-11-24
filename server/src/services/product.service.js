@@ -10,6 +10,8 @@ import { deleteImagesIfUnused, findByIdOr404 } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy sản phẩm';
 const REF_FIELDS = 'name slug';
+// Danh sách công khai không cần văn bản dài (mô tả, thành phần, cách dùng): giảm kích thước trả về
+const PUBLIC_LIST_EXCLUDE = '-description -ingredients -usage';
 
 // ---------- Kiểm tra / chuẩn bị dữ liệu ----------
 
@@ -81,30 +83,37 @@ function keepOwnVariantIds(variants, product) {
 
 // ---------- Đọc ----------
 
-// Bộ lọc category/brand nhận _id (trang admin) hoặc slug (trang công khai)
-async function resolveRef(Model, value) {
-  if (!value) return undefined;
-  if (mongoose.isValidObjectId(value)) return value;
-  const doc = await Model.findOne({ slug: value }, { _id: 1 }).lean();
-  return doc?._id ?? null; // null = slug không tồn tại -> kết quả rỗng
+// Bộ lọc category/brand nhận danh sách _id (trang admin) hoặc slug (trang công khai).
+// undefined = không lọc; [] = có lọc nhưng không giá trị nào tồn tại -> kết quả rỗng.
+async function resolveRefs(Model, values = []) {
+  if (!values.length) return undefined;
+  const ids = values.filter((v) => mongoose.isValidObjectId(v));
+  const slugs = values.filter((v) => !mongoose.isValidObjectId(v));
+  const found = slugs.length ? await Model.find({ slug: { $in: slugs } }, { _id: 1 }).lean() : [];
+  return [...ids, ...found.map((d) => d._id)];
 }
 
 export async function listProducts(params, { admin = false } = {}) {
-  const { page, limit, q, sort, status } = params;
+  const { page, limit, q, sort, status, skin = [], minPrice = null, maxPrice = null } = params;
   const filter = {};
+  const empty = { items: [], page, limit, total: 0, totalPages: 0 };
 
   if (!admin) filter.isActive = true;
   else if (status !== 'all') filter.isActive = status === 'active';
 
   const [category, brand] = await Promise.all([
-    resolveRef(Category, params.category),
-    resolveRef(Brand, params.brand),
+    resolveRefs(Category, params.category),
+    resolveRefs(Brand, params.brand),
   ]);
-  if (category === null || brand === null) {
-    return { items: [], page, limit, total: 0, totalPages: 0 };
-  }
-  if (category) filter.category = category;
-  if (brand) filter.brand = brand;
+  if (category?.length === 0 || brand?.length === 0) return empty;
+  if (category) filter.category = { $in: category };
+  if (brand) filter.brand = { $in: brand };
+  if (skin.length) filter.skinTypes = { $in: skin };
+
+  // Khoảng giá: sản phẩm có khoảng giá [minPrice, maxPrice] giao với khoảng lọc,
+  // tức có ít nhất một mức giá rơi vào khoảng (tính trên giá thấp nhất / cao nhất của các biến thể)
+  if (minPrice !== null) filter.maxPrice = { $gte: minPrice };
+  if (maxPrice !== null) filter.minPrice = { $lte: maxPrice };
 
   if (q) {
     const term = slugify(q).replace(/-/g, ' ');
@@ -112,7 +121,7 @@ export async function listProducts(params, { admin = false } = {}) {
   }
 
   const [items, total] = await Promise.all([
-    Product.find(filter)
+    Product.find(filter, admin ? undefined : PUBLIC_LIST_EXCLUDE)
       .sort(PRODUCT_SORTS[sort])
       .skip((page - 1) * limit)
       .limit(limit)
@@ -136,6 +145,49 @@ export async function getProductBySlug(slug) {
     .populate('brand', REF_FIELDS);
   if (!product) throw new AppError(NOT_FOUND, 404);
   return product;
+}
+
+// Sản phẩm liên quan, theo thứ tự ưu tiên:
+// 1. Cùng danh mục: trùng nhiều loại da hơn đứng trước, cùng mức thì bán chạy hơn đứng trước
+// 2. Chưa đủ: cùng thương hiệu (danh mục khác)
+// 3. Vẫn chưa đủ: cùng loại da ở danh mục khác (vd. tẩy trang da nhạy cảm -> serum da nhạy cảm)
+export const RELATED_LIMIT = 8;
+const RELATED_POOL = 60;
+
+export async function getRelatedProducts(slug, limit = RELATED_LIMIT) {
+  const product = await Product.findOne({ slug, isActive: true }, { category: 1, brand: 1, skinTypes: 1 }).lean();
+  if (!product) throw new AppError(NOT_FOUND, 404);
+
+  const base = { isActive: true, _id: { $ne: product._id } };
+  const sameCategory = await Product.find({ ...base, category: product.category }, PUBLIC_LIST_EXCLUDE)
+    .sort(PRODUCT_SORTS['best-selling'])
+    .limit(RELATED_POOL)
+    .populate('category', REF_FIELDS)
+    .populate('brand', REF_FIELDS);
+
+  const skins = new Set(product.skinTypes);
+  const overlap = (p) => p.skinTypes.filter((k) => skins.has(k)).length;
+  // sort ổn định: cùng số loại da trùng thì giữ thứ tự bán chạy
+  const ranked = sameCategory.sort((a, b) => overlap(b) - overlap(a)).slice(0, limit);
+  if (ranked.length >= limit) return ranked;
+
+  const result = [...ranked];
+  const fill = async (extraFilter) => {
+    if (result.length >= limit) return;
+    const more = await Product.find(
+      { ...base, ...extraFilter, _id: { $nin: [product._id, ...result.map((p) => p._id)] } },
+      PUBLIC_LIST_EXCLUDE
+    )
+      .sort(PRODUCT_SORTS['best-selling'])
+      .limit(limit - result.length)
+      .populate('category', REF_FIELDS)
+      .populate('brand', REF_FIELDS);
+    result.push(...more);
+  };
+
+  await fill({ brand: product.brand });
+  if (product.skinTypes.length) await fill({ skinTypes: { $in: product.skinTypes } });
+  return result;
 }
 
 // ---------- Ghi ----------
