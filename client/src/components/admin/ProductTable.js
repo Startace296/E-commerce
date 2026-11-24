@@ -5,6 +5,7 @@ import Link from "next/link";
 import { adminListProducts, deleteProduct, setProductStatus } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
 import { formatPriceRange } from "@/lib/format";
+import CatalogImage from "@/components/ui/CatalogImage";
 
 const LIMIT = 20;
 const STATUS_OPTIONS = [
@@ -141,11 +142,8 @@ export default function ProductTable() {
               <tr key={p._id} className="border-t border-zinc-100">
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-3">
-                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
-                      {p.images?.[0] && (
-                        // eslint-disable-next-line @next/next/no-img-element -- thumbnail nhỏ
-                        <img src={p.images[0].url} alt="" className="h-full w-full object-cover" />
-                      )}
+                    <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
+                      {p.images?.[0] && <CatalogImage src={p.images[0].url} fill sizes="44px" className="object-cover" />}
                     </div>
                     <div>
                       <p className="font-medium text-zinc-900">{p.name}</p>

@@ -4,14 +4,9 @@ import { useState } from "react";
 import { cleanupOrphanImages, previewOrphanImages } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import CatalogImage from "@/components/ui/CatalogImage";
 
 export const MAX_THUMBS = 24;
-
-// Ảnh nhỏ cho lưới xem trước: nhờ Cloudinary cắt sẵn 160px thay vì tải ảnh gốc 2000px
-export function thumbUrl(url) {
-  if (typeof url !== "string" || !url.includes("res.cloudinary.com/") || !url.includes("/upload/")) return url;
-  return url.replace("/upload/", "/upload/c_fill,w_160,h_160,f_auto,q_auto/");
-}
 
 function resultMessage({ deleted, failed, skipped }) {
   const parts = [`Đã xóa ${deleted.length} ảnh.`];
@@ -118,9 +113,8 @@ export default function OrphanImagesCard() {
               )}
               <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-8">
                 {orphans.slice(0, MAX_THUMBS).map((img) => (
-                  <li key={img.publicId} className="aspect-square overflow-hidden rounded-md bg-zinc-100" title={img.publicId}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- ảnh nhỏ từ Cloudinary */}
-                    <img src={thumbUrl(img.url)} alt={img.publicId} loading="lazy" className="h-full w-full object-cover" />
+                  <li key={img.publicId} className="relative aspect-square overflow-hidden rounded-md bg-zinc-100" title={img.publicId}>
+                    <CatalogImage src={img.url} alt={img.publicId} fill sizes="(min-width: 640px) 80px, 25vw" className="object-cover" />
                   </li>
                 ))}
               </ul>
