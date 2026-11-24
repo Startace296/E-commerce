@@ -1,3 +1,5 @@
+import AppError from '../utils/AppError.js';
+
 export function notFound(req, res, next) {
   res.status(404).json({ message: `Not found: ${req.originalUrl}` });
 }
@@ -28,12 +30,15 @@ export function errorHandler(err, req, res, next) {
   const e = normalize(err);
   const status = e.statusCode || 500;
   const isProd = process.env.NODE_ENV === 'production';
-  if (status >= 500 && process.env.NODE_ENV !== 'test') console.error(e);
+  // Lỗi bất ngờ (bug, mất kết nối DB...) khác với AppError có chủ đích (vd. 503 chưa cấu hình
+  // Cloudinary): chỉ lỗi bất ngờ mới cần log và kèm stack.
+  const unexpected = status >= 500 && !(e instanceof AppError);
+  if (unexpected && process.env.NODE_ENV !== 'test') console.error(e);
 
   res.status(status).json({
-    message: status >= 500 && isProd ? 'Internal Server Error' : e.message || 'Internal Server Error',
+    message: unexpected && isProd ? 'Internal Server Error' : e.message || 'Internal Server Error',
     ...(e.errors && { errors: e.errors }),
-    // Stack chỉ hữu ích cho lỗi 5xx khi dev; lỗi 4xx là lỗi có chủ đích
-    ...(process.env.NODE_ENV === 'development' && status >= 500 && { stack: e.stack }),
+    // Stack chỉ hữu ích cho lỗi bất ngờ khi dev
+    ...(process.env.NODE_ENV === 'development' && unexpected && { stack: e.stack }),
   });
 }
