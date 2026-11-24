@@ -16,7 +16,18 @@ const original = { ...env.cloudinary };
 beforeAll(() => Object.assign(env.cloudinary, { cloudName: 'demo', apiKey: 'k', apiSecret: 's', folder: FOLDER }));
 afterAll(() => Object.assign(env.cloudinary, original));
 
-const res = (id, created = '2026-11-20T00:00:00Z') => ({ public_id: id, created_at: created });
+const res = (id, created = '2026-11-20T00:00:00Z') => ({
+  public_id: id,
+  secure_url: `https://res.cloudinary.com/demo/image/upload/v1/${id}.jpg`,
+  bytes: 1234,
+  created_at: created,
+});
+const img = (id) => ({
+  publicId: id,
+  url: `https://res.cloudinary.com/demo/image/upload/v1/${id}.jpg`,
+  bytes: 1234,
+  createdAt: new Date('2026-11-20T00:00:00Z'),
+});
 
 beforeEach(() => {
   sdk.api.resources.mockReset();
@@ -32,9 +43,9 @@ describe('listImages', () => {
     const images = await listImages();
 
     expect(images).toEqual([
-      { publicId: `${FOLDER}/a`, createdAt: new Date('2026-11-20T00:00:00Z') },
-      { publicId: `${FOLDER}/b`, createdAt: new Date('2026-11-20T00:00:00Z') },
-      { publicId: `${FOLDER}/c`, createdAt: new Date('2026-11-20T00:00:00Z') },
+      img(`${FOLDER}/a`),
+      img(`${FOLDER}/b`),
+      img(`${FOLDER}/c`),
     ]);
     expect(sdk.api.resources).toHaveBeenCalledTimes(2);
     expect(sdk.api.resources.mock.calls[0][0]).toMatchObject({

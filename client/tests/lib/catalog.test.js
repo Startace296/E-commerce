@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkImageFile, validateProductForm, MAX_IMAGE_SIZE } from "@/lib/validators";
-import { formatPrice, formatPriceRange } from "@/lib/format";
+import { formatBytes, formatPrice, formatPriceRange } from "@/lib/format";
 import { emptyVariant, rowToVariant, variantToRow } from "@/components/admin/VariantsEditor";
 
 const row = (over = {}) => ({ ...emptyVariant(), name: "50ml", price: "250000", ...over });
@@ -53,6 +53,14 @@ describe("format", () => {
     expect(formatPrice(undefined)).toBe("—");
     expect(formatPriceRange(1000, 1000)).toBe(formatPrice(1000));
     expect(formatPriceRange(1000, 2000)).toBe(`${formatPrice(1000)} – ${formatPrice(2000)}`);
+  });
+
+  it("định dạng dung lượng", () => {
+    expect(formatBytes(500)).toBe("500 B");
+    expect(formatBytes(1536)).toBe("1,5 KB");
+    expect(formatBytes(2.5 * 1024 * 1024)).toBe("2,5 MB");
+    expect(formatBytes(-1)).toBe("—");
+    expect(formatBytes(undefined)).toBe("—");
   });
 });
 

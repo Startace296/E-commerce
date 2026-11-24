@@ -17,7 +17,13 @@ const { FOLDER, cloudImage, createBrandDoc, createCategoryDoc } = await import('
 
 const NOW = new Date('2026-11-25T12:00:00Z');
 const hoursAgo = (h) => new Date(NOW.getTime() - h * 3600 * 1000);
-const cloudFile = (n, ageHours = 48) => ({ publicId: `${FOLDER}/img${n}`, createdAt: hoursAgo(ageHours) });
+const cloudFile = (n, ageHours = 48) => ({
+  publicId: `${FOLDER}/img${n}`,
+  url: `https://res.cloudinary.com/demo/image/upload/v1/${FOLDER}/img${n}.jpg`,
+  bytes: 1000,
+  createdAt: hoursAgo(ageHours),
+});
+const ids = (r) => r.orphans.map((img) => img.publicId);
 
 async function createProductWith(images, extra = {}) {
   const [category, brand] = await Promise.all([createCategoryDoc(), createBrandDoc()]);
@@ -54,10 +60,13 @@ describe('cleanupOrphanImages', () => {
 
     expect(cloud.deleteImages).toHaveBeenCalledTimes(1);
     expect(cloud.deleteImages).toHaveBeenCalledWith([`${FOLDER}/img5`, `${FOLDER}/img6`]);
+    expect(ids(r)).toEqual([`${FOLDER}/img5`, `${FOLDER}/img6`]);
+    expect(r.orphans[0]).toEqual(cloudFile(5)); // kèm url, bytes để trang admin hiện ảnh
     expect(r).toMatchObject({
       scanned: 7,
       tooNew: 1,
-      orphans: [`${FOLDER}/img5`, `${FOLDER}/img6`],
+      totalBytes: 2000,
+      safetyTripped: false,
       deleted: [`${FOLDER}/img5`, `${FOLDER}/img6`],
       failed: [],
       dryRun: false,
@@ -70,14 +79,14 @@ describe('cleanupOrphanImages', () => {
       { publicId: `${FOLDER}/b`, createdAt: new Date(hoursAgo(24).getTime() + 1000) },
     ]);
     const r = await cleanupOrphanImages({ minAgeHours: 24, now: NOW });
-    expect(r.orphans).toEqual([`${FOLDER}/a`]);
+    expect(ids(r)).toEqual([`${FOLDER}/a`]);
     expect(r.tooNew).toBe(1);
   });
 
   it('createdAt không đọc được -> không xóa', async () => {
     vi.mocked(cloud.listImages).mockResolvedValue([{ publicId: `${FOLDER}/x`, createdAt: new Date('lỗi') }]);
     const r = await cleanupOrphanImages({ now: NOW });
-    expect(r.orphans).toEqual([]);
+    expect(ids(r)).toEqual([]);
     expect(cloud.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -93,7 +102,7 @@ describe('cleanupOrphanImages', () => {
     await createProductWith([cloudImage(1)]);
     vi.mocked(cloud.listImages).mockResolvedValue([cloudFile(1)]);
     const r = await cleanupOrphanImages({ now: NOW });
-    expect(r.orphans).toEqual([]);
+    expect(ids(r)).toEqual([]);
     expect(cloud.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -112,7 +121,7 @@ describe('cleanupOrphanImages', () => {
       return [cloudFile(1)];
     });
     const r = await cleanupOrphanImages({ now: NOW });
-    expect(r.orphans).toEqual([]);
+    expect(ids(r)).toEqual([]);
     expect(cloud.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -139,6 +148,29 @@ describe('cleanupOrphanImages', () => {
     vi.mocked(cloud.listImages).mockResolvedValue(files);
     const r = await cleanupOrphanImages({ now: NOW, dryRun: true });
     expect(r.orphans).toHaveLength(files.length);
+  });
+
+  it('only: chỉ xóa ảnh được chọn mà vẫn còn mồ côi; ảnh khác trả về trong skipped', async () => {
+    await createProductWith([cloudImage(2)]); // img2 vừa được gắn vào sản phẩm sau khi admin xem trước
+    vi.mocked(cloud.listImages).mockResolvedValue([cloudFile(1), cloudFile(2), cloudFile(3), cloudFile(4, 1)]);
+
+    const r = await cleanupOrphanImages({
+      now: NOW,
+      only: [`${FOLDER}/img1`, `${FOLDER}/img2`, `${FOLDER}/img4`, `${FOLDER}/khong-co`],
+    });
+
+    // img3 mồ côi nhưng admin không chọn -> không xóa; img4 còn mới -> không xóa
+    expect(cloud.deleteImages).toHaveBeenCalledWith([`${FOLDER}/img1`]);
+    expect(r.deleted).toEqual([`${FOLDER}/img1`]);
+    expect(r.skipped).toEqual([`${FOLDER}/img2`, `${FOLDER}/img4`, `${FOLDER}/khong-co`]);
+  });
+
+  it('dryRun báo safetyTripped để trang admin cảnh báo trước', async () => {
+    const files = Array.from({ length: SAFETY_MIN_COUNT + 1 }, (_, i) => cloudFile(i + 1));
+    vi.mocked(cloud.listImages).mockResolvedValue(files);
+    expect((await cleanupOrphanImages({ now: NOW, dryRun: true })).safetyTripped).toBe(true);
+    vi.mocked(cloud.listImages).mockResolvedValue(files.slice(0, 2));
+    expect((await cleanupOrphanImages({ now: NOW, dryRun: true })).safetyTripped).toBe(false);
   });
 
   it('chưa cấu hình Cloudinary -> 503', async () => {
@@ -208,7 +240,7 @@ describe('startImageCleanupJob', () => {
   });
 
   it('formatCleanupResult', () => {
-    const base = { scanned: 10, tooNew: 1, orphans: ['a', 'b'], deleted: ['a'], failed: ['b'] };
+    const base = { scanned: 10, tooNew: 1, orphans: [{}, {}], deleted: ['a'], failed: ['b'] };
     expect(formatCleanupResult({ ...base, dryRun: false })).toBe(
       '10 ảnh, đã xóa 1 ảnh mồ côi, lỗi 1, 1 ảnh mồ côi còn mới (bỏ qua)'
     );
