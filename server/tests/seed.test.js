@@ -51,4 +51,31 @@ describe('Script seed', () => {
     expect(await Product.exists({ slug: 'tu-them' })).toBeNull();
     expect(await Product.countDocuments()).toBe(seed.products.length);
   });
+
+  it('giai đoạn 3: loại da, thành phần, cách dùng, số đã bán', async () => {
+    await seedCatalog();
+    const skincare = await Category.find({ slug: { $in: ['sua-rua-mat', 'serum', 'kem-chong-nang'] } }, { _id: 1 });
+    const missingSkin = await Product.countDocuments({
+      category: { $in: skincare.map((c) => c._id) },
+      'skinTypes.0': { $exists: false },
+    });
+    expect(missingSkin).toBe(0);
+    expect(await Product.countDocuments({ skinTypes: 'dau' })).toBeGreaterThan(5);
+    // Son, nước hoa, tóc không gắn loại da
+    const son = await Product.findOne({ slug: 'son-kem-li-zero-velvet-tint' });
+    expect(son.skinTypes).toEqual([]);
+
+    const niacinamide = await Product.findOne({ slug: 'serum-niacinamide-10-zinc-1' });
+    expect(niacinamide.ingredients).toMatch(/^Hoạt chất nổi bật:\n- Niacinamide/);
+    expect(niacinamide.usage).toMatch(/serum|giọt/i);
+    expect(await Product.countDocuments({ $or: [{ ingredients: '' }, { usage: '' }] })).toBe(0);
+    expect(await Product.countDocuments({ soldCount: { $lt: 20 } })).toBe(0);
+  });
+
+  it('chạy lại không ghi đè số đã bán thật (khác 0)', async () => {
+    await seedCatalog();
+    await Product.updateOne({ slug: 'serum-niacinamide-10-zinc-1' }, { soldCount: 12345 });
+    await seedCatalog();
+    expect((await Product.findOne({ slug: 'serum-niacinamide-10-zinc-1' })).soldCount).toBe(12345);
+  });
 });
