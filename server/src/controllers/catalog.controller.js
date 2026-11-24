@@ -2,8 +2,12 @@ import * as categories from '../services/category.service.js';
 import * as brands from '../services/brand.service.js';
 import * as products from '../services/product.service.js';
 import { parseListQuery } from '../validators/catalog.validator.js';
+import { TAGS, notifyStorefront } from '../services/storefront.service.js';
 
 // Controller chỉ lo HTTP. Dữ liệu ghi đã được validate() làm sạch (xem routes).
+// Mỗi thao tác ghi của admin, sau khi lưu DB xong, báo trang khách xóa cache (notifyStorefront
+// không bao giờ ném lỗi). Đặt ở controller, không ở service, để script seed (dùng chung service)
+// không gọi sang trang khách cho từng sản phẩm.
 
 // ---------- Công khai ----------
 
@@ -34,15 +38,20 @@ export async function adminListCategories(req, res) {
 }
 
 export async function adminCreateCategory(req, res) {
-  res.status(201).json({ category: await categories.createCategory(req.body) });
+  const category = await categories.createCategory(req.body);
+  await notifyStorefront(TAGS.category);
+  res.status(201).json({ category });
 }
 
 export async function adminUpdateCategory(req, res) {
-  res.json({ category: await categories.updateCategory(req.params.id, req.body) });
+  const category = await categories.updateCategory(req.params.id, req.body);
+  await notifyStorefront(TAGS.category);
+  res.json({ category });
 }
 
 export async function adminDeleteCategory(req, res) {
   await categories.deleteCategory(req.params.id);
+  await notifyStorefront(TAGS.category);
   res.status(204).end();
 }
 
@@ -53,15 +62,20 @@ export async function adminListBrands(req, res) {
 }
 
 export async function adminCreateBrand(req, res) {
-  res.status(201).json({ brand: await brands.createBrand(req.body) });
+  const brand = await brands.createBrand(req.body);
+  await notifyStorefront(TAGS.brand);
+  res.status(201).json({ brand });
 }
 
 export async function adminUpdateBrand(req, res) {
-  res.json({ brand: await brands.updateBrand(req.params.id, req.body) });
+  const brand = await brands.updateBrand(req.params.id, req.body);
+  await notifyStorefront(TAGS.brand);
+  res.json({ brand });
 }
 
 export async function adminDeleteBrand(req, res) {
   await brands.deleteBrand(req.params.id);
+  await notifyStorefront(TAGS.brand);
   res.status(204).end();
 }
 
@@ -76,18 +90,25 @@ export async function adminGetProduct(req, res) {
 }
 
 export async function adminCreateProduct(req, res) {
-  res.status(201).json({ product: await products.createProduct(req.body) });
+  const product = await products.createProduct(req.body);
+  await notifyStorefront(TAGS.product);
+  res.status(201).json({ product });
 }
 
 export async function adminUpdateProduct(req, res) {
-  res.json({ product: await products.updateProduct(req.params.id, req.body) });
+  const product = await products.updateProduct(req.params.id, req.body);
+  await notifyStorefront(TAGS.product);
+  res.json({ product });
 }
 
 export async function adminSetProductStatus(req, res) {
-  res.json({ product: await products.setProductStatus(req.params.id, req.body.isActive) });
+  const product = await products.setProductStatus(req.params.id, req.body.isActive);
+  await notifyStorefront(TAGS.product);
+  res.json({ product });
 }
 
 export async function adminDeleteProduct(req, res) {
   await products.deleteProduct(req.params.id);
+  await notifyStorefront(TAGS.product);
   res.status(204).end();
 }
