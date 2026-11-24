@@ -49,4 +49,10 @@ export const env = {
     intervalHours: parseHours(process.env.IMAGE_CLEANUP_INTERVAL_HOURS, 24), // 0 = tắt
     minAgeHours: parseHours(process.env.IMAGE_CLEANUP_MIN_AGE_HOURS, 24),
   },
+  // Báo trang khách (Next.js) xóa cache khi admin sửa dữ liệu. Thiếu 1 trong 2 -> bỏ qua,
+  // trang khách tự cập nhật khi cache hết hạn (khoảng 1 phút).
+  storefront: {
+    url: (process.env.STOREFRONT_URL || '').replace(/\/+$/, ''),
+    revalidateSecret: process.env.REVALIDATE_SECRET || '',
+  },
 };

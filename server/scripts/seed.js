@@ -4,6 +4,7 @@
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { seedCatalog } from './seed-catalog.js';
+import { TAGS, isStorefrontConfigured, notifyStorefront } from '../src/services/storefront.service.js';
 
 const reset = process.argv.includes('--reset');
 
@@ -19,6 +20,11 @@ try {
     `OK: ${result.categories} danh mục, ${result.brands} thương hiệu, ` +
       `${result.products.total} sản phẩm (tạo mới ${result.products.created}, cập nhật ${result.products.updated})`
   );
+  // Báo trang khách xóa cache một lần cho cả đợt seed
+  if (isStorefrontConfigured()) {
+    const r = await notifyStorefront(TAGS.all);
+    console.log(r.ok ? 'Đã báo trang khách cập nhật' : 'Không báo được trang khách (sẽ tự cập nhật sau khoảng 1 phút)');
+  }
 } catch (err) {
   console.error(err.message);
   process.exitCode = 1;
