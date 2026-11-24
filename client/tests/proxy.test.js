@@ -37,7 +37,8 @@ describe("proxy (chặn route bảo vệ từ server)", () => {
     expect(res.status).toBe(307);
   });
 
-  it("matcher bao gồm /profile", () => {
+  it("matcher bao gồm /profile và /admin", () => {
     expect(config.matcher).toContain("/profile/:path*");
+    expect(config.matcher).toContain("/admin/:path*");
   });
 });

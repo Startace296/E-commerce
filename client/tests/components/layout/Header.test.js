@@ -31,7 +31,7 @@ describe("Header", () => {
     render(<Header />);
 
     expect(screen.getByText("Xin chào, Lan")).toBeInTheDocument();
-    expect(screen.queryByText("Admin")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Quản trị" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
 
@@ -52,9 +52,9 @@ describe("Header", () => {
     expect(nav.router.push).toHaveBeenCalledWith("/login");
   });
 
-  it("admin có nhãn Admin", () => {
+  it("admin có link Quản trị tới /admin", () => {
     useAuthStore.setState({ status: "authenticated", user: { name: "Boss", role: "admin" } });
     render(<Header />);
-    expect(screen.getByText("Admin")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Quản trị" })).toHaveAttribute("href", "/admin");
   });
 });
