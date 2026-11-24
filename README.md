@@ -144,6 +144,15 @@ Các commit theo thứ tự thời gian:
 | 22 | `test(client): bộ test cho loader ảnh` | |
 | 23 | `docs: README tối ưu ảnh` | |
 
+**Sửa lỗi và cải thiện sau Giai đoạn 2:**
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 24 | `fix(client): form đăng nhập kẹt "Đang đăng nhập..." sau khi đăng xuất` | Next 16 giữ trang đã rời kèm state; form phải tự reset khi thành công |
+| 25 | `fix(client): xóa token cũ còn sót trong localStorage` | Key `auth` từ bản trước khi dùng cookie |
+| 26 | `fix(server): test không đọc cấu hình Cloudinary từ server/.env của máy` | |
+| 27 | `feat(client): lối vào trang quản trị rõ ràng cho admin` | Nút "Trang quản trị" trên header, admin đăng nhập xong vào thẳng `/admin` |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -165,6 +174,7 @@ Giai đoạn 2:
 14. **Job dọn ảnh mồ côi** trên Cloudinary
 15. **Nút dọn ảnh mồ côi** ở trang `/admin`
 16. **Tối ưu ảnh**: `next/image` + biến đổi ảnh của Cloudinary
+17. **Lối vào trang quản trị**: nút "Trang quản trị" trên header, admin đăng nhập xong vào thẳng `/admin`
 
 ---
 
@@ -291,9 +301,9 @@ Tham số `?redirect=` được kiểm tra bằng [`safeRedirect`](client/src/li
 | Trang | Chức năng |
 |---|---|
 | `/register` | Đăng ký: kiểm tra dữ liệu ở client, hiện lỗi từ server theo từng field, đăng ký xong đăng nhập luôn |
-| `/login` | Đăng nhập: hiện lỗi sai mật khẩu và lỗi rate limit, quay về trang `?redirect=` sau khi đăng nhập |
+| `/login` | Đăng nhập: hiện lỗi sai mật khẩu và lỗi rate limit. Đăng nhập xong: có `?redirect=` thì quay về trang đó; không có thì **admin vào thẳng `/admin`**, user thường về trang chủ ([`afterLoginPath`](client/src/lib/redirect.js)) |
 | `/profile` | **Route bảo vệ**: thông tin tài khoản, form đổi mật khẩu, nút "Đăng xuất khỏi tất cả thiết bị" |
-| Header | Hiện "Xin chào, {tên}", link **Quản trị** (với admin), nút Đăng xuất; hiện Đăng nhập / Đăng ký khi chưa đăng nhập |
+| Header | Hiện "Xin chào, {tên}", nút **Trang quản trị** (với admin), nút Đăng xuất; hiện Đăng nhập / Đăng ký khi chưa đăng nhập |
 
 Người đã đăng nhập vào `/login` hoặc `/register` sẽ được chuyển đi.
 
@@ -386,7 +396,7 @@ Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], v
 | `/admin/products/new`, `/admin/products/[id]/edit` | **Form sản phẩm**: thông tin chung, danh mục, thương hiệu, nhiều ảnh (đổi thứ tự bằng ← →, ảnh đầu là ảnh chính), bảng biến thể (thêm / xóa dòng; SKU để trống thì tự sinh) |
 | `/admin/categories`, `/admin/brands` | Bảng + form thêm / sửa cùng màn hình. Thương hiệu có logo. Nút Xóa bị khóa khi còn sản phẩm |
 
-- **Bảo vệ 3 lớp:** `proxy.js` chặn khi không có cookie; `AuthGuard adminOnly` đưa user thường về trang chủ; API `/api/admin/*` tự kiểm tra lại quyền (`403`). Header hiện link **Quản trị** cho admin.
+- **Bảo vệ 3 lớp:** `proxy.js` chặn khi không có cookie; `AuthGuard adminOnly` đưa user thường về trang chủ; API `/api/admin/*` tự kiểm tra lại quyền (`403`). Header hiện nút **Trang quản trị** cho admin.
 - Form kiểm tra ở client trước ([`validateProductForm`](client/src/lib/validators.js), cùng dạng key lỗi với server). Lỗi từ server (ví dụ SKU trùng) hiện đúng dưới ô của biến thể đó.
 - **Không cho lưu khi ảnh đang upload**.
 - Layout admin nằm trong `<Suspense>`: `AuthGuard` và sidebar đọc `usePathname()`, mà với route động `[id]` giá trị này chỉ có lúc request (`cacheComponents`). Không có Suspense thì `next build` lỗi.
@@ -559,7 +569,7 @@ npm test --prefix client     # chỉ client
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (118 test)**: Vitest + React Testing Library + jsdom.
+- **Client (127 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.

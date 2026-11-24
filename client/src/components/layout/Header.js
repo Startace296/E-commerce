@@ -41,11 +41,15 @@ export default function Header() {
           ) : status === "authenticated" && user ? (
             <>
               {user.role === "admin" && (
+                // Nút rõ ràng (không phải nhãn nhỏ) để admin thấy ngay lối vào trang quản trị
                 <Link
                   href="/admin"
-                  className="rounded bg-zinc-900 px-2 py-0.5 text-xs font-medium text-white hover:bg-zinc-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-medium text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
                 >
-                  Quản trị
+                  <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                    <path d="M3 3h6v6H3V3Zm8 0h6v6h-6V3ZM3 11h6v6H3v-6Zm8 0h6v6h-6v-6Z" />
+                  </svg>
+                  Trang quản trị
                 </Link>
               )}
               <Link href="/profile" className="font-medium text-zinc-800 hover:text-rose-600">

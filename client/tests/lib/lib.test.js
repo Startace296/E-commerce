@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginUrl, safeRedirect } from "@/lib/redirect";
+import { afterLoginPath, loginUrl, safeRedirect } from "@/lib/redirect";
 import { validateLogin, validateRegister } from "@/lib/validators";
 
 describe("safeRedirect", () => {
@@ -19,6 +19,22 @@ describe("safeRedirect", () => {
   it("loginUrl gắn redirect (trừ trang chủ)", () => {
     expect(loginUrl("/")).toBe("/login");
     expect(loginUrl("/profile")).toBe("/login?redirect=%2Fprofile");
+  });
+});
+
+describe("afterLoginPath", () => {
+  it("có ?redirect= hợp lệ thì luôn đi theo, kể cả admin", () => {
+    expect(afterLoginPath("/profile", "admin")).toBe("/profile");
+    expect(afterLoginPath("/admin/products", "admin")).toBe("/admin/products");
+    expect(afterLoginPath("/", "admin")).toBe("/");
+  });
+
+  it("không có / không hợp lệ: admin -> /admin, user thường -> /", () => {
+    expect(afterLoginPath(null, "admin")).toBe("/admin");
+    expect(afterLoginPath("https://evil.com", "admin")).toBe("/admin");
+    expect(afterLoginPath(null, "user")).toBe("/");
+    expect(afterLoginPath("//evil.com", "user")).toBe("/");
+    expect(afterLoginPath(undefined, undefined)).toBe("/");
   });
 });
 
