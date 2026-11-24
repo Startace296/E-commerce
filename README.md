@@ -5,7 +5,10 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **`server/`**: REST API bằng Express 5 + MongoDB (Mongoose 9)
 - **`client/`**: giao diện bằng Next.js 16 (App Router) + Tailwind CSS 4 + Zustand
 
-Hiện đã xong **Giai đoạn 1: Xác thực người dùng**.
+Đã xong:
+
+- **Giai đoạn 1: Xác thực người dùng**
+- **Giai đoạn 2: Dữ liệu sản phẩm và trang Admin cơ bản**
 
 ---
 
@@ -36,14 +39,19 @@ cp client/.env.example client/.env.local
 #    -> Sửa JWT_SECRET trong server/.env thành chuỗi ngẫu nhiên dài:
 #       node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
+#    -> Điền CLOUDINARY_* trong server/.env nếu muốn upload ảnh (xem bảng biến môi trường)
+
 # 3. Bật MongoDB (Docker)
 npm run db:up
 
-# 4. Chạy server (cổng 5000) và client (cổng 3000) cùng lúc
+# 4. Nhập dữ liệu mẫu: 9 danh mục, 12 thương hiệu, 42 sản phẩm có biến thể
+npm run seed
+
+# 5. Chạy server (cổng 5000) và client (cổng 3000) cùng lúc
 npm run dev
 ```
 
-Sau đó mở http://localhost:3000.
+Sau đó mở http://localhost:3000. Trang quản trị ở http://localhost:3000/admin (cần tài khoản admin, xem bên dưới).
 
 **Tạo tài khoản admin:** đăng ký tài khoản như bình thường trên web, rồi chạy:
 
@@ -65,6 +73,10 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `ACCESS_TOKEN_EXPIRES_IN` | `15m` | Thời hạn access token |
 | `REFRESH_TOKEN_DAYS` | `7` | Thời hạn refresh token (ngày) |
 | `TRUST_PROXY` | `loopback` | Cấu hình `trust proxy` của Express để lấy IP thật (xem mục 7) |
+| `CLOUDINARY_CLOUD_NAME` | *(trống)* | Lấy ở Cloudinary Console → Settings → API Keys. **Để trống thì API upload trả `503`**, các phần khác vẫn chạy |
+| `CLOUDINARY_API_KEY` | *(trống)* | |
+| `CLOUDINARY_API_SECRET` | *(trống)* | |
+| `CLOUDINARY_FOLDER` | `cosmetics-shop` | Thư mục chứa ảnh trên Cloudinary. Server chỉ nhận và xóa ảnh nằm trong thư mục này |
 
 **`client/.env.local`**
 
@@ -79,6 +91,8 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm run dev` | Chạy server và client cùng lúc |
 | `npm test` | Chạy toàn bộ test của server rồi client |
 | `npm run db:up` / `npm run db:down` | Bật / tắt MongoDB bằng Docker |
+| `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
+| `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
 ---
 
@@ -95,6 +109,18 @@ Các commit theo thứ tự thời gian:
 | 5 | `test(client): bộ test cho giao diện xác thực` | Test client: Vitest + React Testing Library |
 | 6 | `docs: README` | File này |
 
+**Giai đoạn 2** (nhánh `feature/giai-doan-2`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 7 | `feat(server): danh mục, thương hiệu, sản phẩm và upload ảnh` | Model, API công khai và API admin, upload Cloudinary (mục 3.11 – 3.14) |
+| 8 | `fix(server): chỉ kèm stack trace cho lỗi bất ngờ` | Lỗi có chủ đích như `503` (chưa cấu hình Cloudinary) không kèm stack, và vẫn giữ thông báo ở production |
+| 9 | `feat(server): script seed dữ liệu mẫu` | 42 sản phẩm mẫu (mục 3.15) |
+| 10 | `test(server): bộ test cho dữ liệu sản phẩm và API admin` | Kèm sửa 1 test của Giai đoạn 1 bị "Unhandled Rejection" |
+| 11 | `feat(client): trang quản trị sản phẩm` | Layout admin, quản lý danh mục, thương hiệu, sản phẩm (mục 3.16) |
+| 12 | `test(client): bộ test cho trang quản trị` | |
+| 13 | `docs: README giai đoạn 2` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -105,6 +131,14 @@ Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 6. **Đổi mật khẩu**: thu hồi mọi phiên cũ
 7. **Rate limit**: chống dò mật khẩu và spam
 8. **Tách lớp service**: controller chỉ lo HTTP, nghiệp vụ nằm trong service
+
+Giai đoạn 2:
+
+9. **Model Category, Brand, Product (có biến thể)**
+10. **API**: đọc công khai + CRUD cho admin dưới `/api/admin/*`
+11. **Upload ảnh lên Cloudinary**, dọn ảnh không còn dùng
+12. **Script seed** 42 sản phẩm mẫu
+13. **Trang admin**: sidebar, quản lý danh mục, thương hiệu, sản phẩm (form có biến thể và nhiều ảnh)
 
 ---
 
@@ -221,7 +255,7 @@ Vượt giới hạn thì trả `429` kèm thông báo tiếng Việt và các h
 | [`AuthGuard`](client/src/components/auth/AuthGuard.js) | Trình duyệt | Xử lý trường hợp cookie còn nhưng phiên đã hết hạn. Có tùy chọn `adminOnly` |
 
 > **Bảo mật thật nằm ở Express** (`protect` và `/auth/refresh`). Hai lớp trên chỉ để trải nghiệm tốt hơn: chuyển hướng nhanh, không chớp màn hình.
-> Thêm trang cần đăng nhập thì phải khai báo vào `matcher` trong `proxy.js` (ví dụ `/orders/:path*`, `/admin/:path*`).
+> Thêm trang cần đăng nhập thì phải khai báo vào `matcher` trong `proxy.js` (hiện có `/profile/:path*`, `/admin/:path*`).
 
 Tham số `?redirect=` được kiểm tra bằng [`safeRedirect`](client/src/lib/redirect.js): chỉ chấp nhận đường dẫn nội bộ, để chống open redirect.
 
@@ -232,9 +266,103 @@ Tham số `?redirect=` được kiểm tra bằng [`safeRedirect`](client/src/li
 | `/register` | Đăng ký: kiểm tra dữ liệu ở client, hiện lỗi từ server theo từng field, đăng ký xong đăng nhập luôn |
 | `/login` | Đăng nhập: hiện lỗi sai mật khẩu và lỗi rate limit, quay về trang `?redirect=` sau khi đăng nhập |
 | `/profile` | **Route bảo vệ**: thông tin tài khoản, form đổi mật khẩu, nút "Đăng xuất khỏi tất cả thiết bị" |
-| Header | Hiện "Xin chào, {tên}", nhãn Admin, nút Đăng xuất; hiện Đăng nhập / Đăng ký khi chưa đăng nhập |
+| Header | Hiện "Xin chào, {tên}", link **Quản trị** (với admin), nút Đăng xuất; hiện Đăng nhập / Đăng ký khi chưa đăng nhập |
 
 Người đã đăng nhập vào `/login` hoặc `/register` sẽ được chuyển đi.
+
+### 3.11 Model danh mục, thương hiệu, sản phẩm
+
+[`server/src/models/`](server/src/models/)
+
+| Model | Trường chính |
+|---|---|
+| `Category` | `name`, `slug` (không trùng), `description` |
+| `Brand` | `name`, `slug` (không trùng), `description`, `logo` |
+| `Product` | `name`, `slug`, `description`, `category`, `brand`, `images[]`, `variants[]`, `isActive` |
+
+**Biến thể (variant)** là một lựa chọn mua được của sản phẩm, thường là dung tích:
+
+```js
+variants: [
+  { _id, name: '35ml', sku: 'SERUM-VITAMIN-C-35ML', price: 365000, compareAtPrice: 420000, stock: 20 },
+  { _id, name: '70ml', sku: 'SERUM-VITAMIN-C-70ML', price: 620000, compareAtPrice: null,   stock: 8 },
+]
+```
+
+- Mỗi biến thể có **giá và tồn kho riêng**, và có `_id` riêng để giỏ hàng / đơn hàng ở giai đoạn sau trỏ tới đúng biến thể. Khi admin sửa sản phẩm, `_id` của biến thể cũ **được giữ nguyên**.
+- `compareAtPrice` là giá gốc (gạch ngang) khi đang giảm giá, phải lớn hơn `price`.
+- **SKU không được trùng** giữa mọi sản phẩm (unique index trên `variants.sku`). Trong cùng một sản phẩm, unique index của mảng không chặn được trùng, nên hook `pre('validate')` tự kiểm tra trùng tên biến thể và SKU.
+- Ảnh có dạng `{ url, publicId }`. Ảnh đầu tiên là ảnh đại diện. Tối đa 10 ảnh, 20 biến thể.
+- Hook `pre('validate')` tính sẵn `minPrice`, `maxPrice`, `totalStock` để lọc / sắp xếp theo giá mà không cần `$unwind`, và `searchName` (tên không dấu) để **tìm không cần gõ dấu**: gõ "kem chong nang" vẫn ra "Kem chống nắng".
+- Giá lưu bằng **số nguyên VND**.
+
+### 3.12 Slug và SKU
+
+[`server/src/services/product.service.js`](server/src/services/product.service.js)
+
+- **Slug** sinh từ tên bằng [`slugify`](server/src/utils/slugify.js): bỏ dấu tiếng Việt, đổi `đ` thành `d`. "Kem Chống Nắng 50ml" thành `kem-chong-nang-50ml`.
+  - Danh mục / thương hiệu: slug luôn theo tên, nên hai tên chỉ khác hoa thường hoặc dấu bị báo trùng (`409`).
+  - Sản phẩm: tên trùng thì slug tự thêm hậu tố `-2`, `-3`. Admin có thể tự nhập slug (trùng thì `409`). **Sửa sản phẩm mà để trống slug thì giữ slug cũ**, để link đã chia sẻ không bị hỏng.
+- **SKU** để trống thì tự sinh: `SLUG-TÊN-BIẾN-THỂ` viết hoa. SKU admin tự nhập mà trùng sản phẩm khác thì trả `409` chỉ rõ biến thể nào (`errors["variants.1.sku"]`).
+
+### 3.13 API công khai và API admin
+
+- **Công khai** (`/api/categories`, `/api/brands`, `/api/products`): không cần đăng nhập, **chỉ trả sản phẩm đang bán** (`isActive`). Lọc theo **slug** danh mục / thương hiệu, tìm theo tên, sắp xếp, phân trang (tối đa 48 / trang).
+- **Admin** (`/api/admin/*`): router gắn `protect, isAdmin` **một lần ở đầu** ([`admin.routes.js`](server/src/routes/admin.routes.js)), nên không route admin nào bị quên kiểm tra quyền. Admin thấy cả sản phẩm đang ẩn và số sản phẩm của mỗi danh mục / thương hiệu.
+- **Validate** ([`catalog.validator.js`](server/src/validators/catalog.validator.js)): chỉ giữ field cho phép (client không tự đặt được `minPrice`, `totalStock`...). Lỗi theo field có dạng `variants.0.price`, `images.2` để form hiện đúng ô. Query danh sách dạng object (`?q[$regex]=...`) bị bỏ qua, chống NoSQL injection.
+- **Không xóa được danh mục / thương hiệu còn sản phẩm** (`409`), tránh sản phẩm trỏ tới thứ không tồn tại.
+- **Ẩn sản phẩm** (`PATCH .../status`) thay vì xóa khi chỉ muốn tạm ngừng bán.
+
+### 3.14 Upload ảnh lên Cloudinary
+
+[`cloudinary.service.js`](server/src/services/cloudinary.service.js) · [`upload.middleware.js`](server/src/middlewares/upload.middleware.js) · [`ImageUploader`](client/src/components/admin/ImageUploader.js)
+
+```
+Admin chọn 3 ảnh ──► kiểm tra loại + dung lượng ở trình duyệt
+   │
+   ├─ POST /api/admin/uploads/images (ảnh 1) ─┐
+   ├─ POST /api/admin/uploads/images (ảnh 2) ─┼─ song song, mỗi request 1 ảnh, hiện % tiến độ
+   └─ POST /api/admin/uploads/images (ảnh 3) ─┘
+           │  multer giữ file trong RAM (không ghi đĩa) ──► upload_stream lên Cloudinary
+           ▼
+      { url, publicId } ──► thêm vào form
+   │
+Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], variants: [...] } ──► lưu DB
+```
+
+- **Mỗi request một ảnh**: request nhỏ, hiện được tiến độ từng ảnh, một ảnh lỗi không làm hỏng ảnh khác.
+- Nhận JPG, PNG, WEBP, AVIF, **tối đa 5MB** (quá thì `413`). Cloudinary giới hạn cạnh dài 2000px khi lưu. Chưa cấu hình Cloudinary thì trả `503` với thông báo rõ ràng.
+- Server **chỉ nhận và xóa ảnh có `publicId` nằm trong `CLOUDINARY_FOLDER`**: client không thể khiến server xóa ảnh khác trên cùng tài khoản Cloudinary.
+- **Dọn ảnh:**
+  - Bỏ một ảnh khỏi sản phẩm rồi lưu, hoặc xóa sản phẩm: server xóa ảnh trên Cloudinary **sau khi** lưu DB thành công.
+  - Bỏ ảnh vừa upload (chưa lưu) khỏi form: client gọi `DELETE /api/admin/uploads/images`.
+  - Ảnh **còn được sản phẩm hoặc thương hiệu khác dùng thì không bị xóa**.
+  - Xóa ảnh lỗi không làm hỏng thao tác của admin: sản phẩm vẫn được lưu, lỗi chỉ ghi log.
+
+### 3.15 Script seed dữ liệu mẫu
+
+[`server/scripts/seed.js`](server/scripts/seed.js) · dữ liệu ở [`seed-data.js`](server/scripts/seed-data.js)
+
+- 9 danh mục, 12 thương hiệu, **42 sản phẩm**; phần lớn có 2–3 dung tích, vài sản phẩm có giá gốc (đang giảm giá).
+- Dữ liệu seed **đi qua đúng validator và service mà API dùng**, nên chắc chắn hợp lệ như dữ liệu admin nhập.
+- **Chạy lại an toàn**: cập nhật theo slug, không tạo bản trùng, giữ `_id` biến thể, không đụng tới sản phẩm admin tự thêm. `--reset` thì xóa sạch rồi nhập lại.
+- Ảnh mẫu là ảnh giữ chỗ từ `placehold.co`, có `publicId: null`, nên không bao giờ bị xóa khỏi Cloudinary.
+
+### 3.16 Trang quản trị
+
+[`client/src/app/admin/`](client/src/app/admin/) · [`client/src/components/admin/`](client/src/components/admin/)
+
+| Trang | Chức năng |
+|---|---|
+| `/admin` | Tổng quan: số sản phẩm (kèm số đang ẩn), danh mục, thương hiệu |
+| `/admin/products` | Bảng sản phẩm: ảnh, biến thể, khoảng giá, tồn kho (hết hàng tô đỏ). Tìm không dấu, lọc trạng thái, phân trang. Bấm trạng thái để ẩn / hiện; Sửa; Xóa (có xác nhận) |
+| `/admin/products/new`, `/admin/products/[id]/edit` | **Form sản phẩm**: thông tin chung, danh mục, thương hiệu, nhiều ảnh (đổi thứ tự bằng ← →, ảnh đầu là ảnh chính), bảng biến thể (thêm / xóa dòng; SKU để trống thì tự sinh) |
+| `/admin/categories`, `/admin/brands` | Bảng + form thêm / sửa cùng màn hình. Thương hiệu có logo. Nút Xóa bị khóa khi còn sản phẩm |
+
+- **Bảo vệ 3 lớp:** `proxy.js` chặn khi không có cookie; `AuthGuard adminOnly` đưa user thường về trang chủ; API `/api/admin/*` tự kiểm tra lại quyền (`403`). Header hiện link **Quản trị** cho admin.
+- Form kiểm tra ở client trước ([`validateProductForm`](client/src/lib/validators.js), cùng dạng key lỗi với server). Lỗi từ server (ví dụ SKU trùng) hiện đúng dưới ô của biến thể đó.
+- **Không cho lưu khi ảnh đang upload**.
+- Layout admin nằm trong `<Suspense>`: `AuthGuard` và sidebar đọc `usePathname()`, mà với route động `[id]` giá trị này chỉ có lúc request (`cacheComponents`). Không có Suspense thì `next build` lỗi.
 
 ---
 
@@ -253,7 +381,36 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | PATCH | `/auth/password` | ✔ | `currentPassword, newPassword` | `200 { user }` + cookie mới |
 | GET | `/auth/me` | ✔ | | `200 { user }` |
 
-**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền · `409` email trùng · `429` quá giới hạn số lần thử.
+**Danh mục, thương hiệu, sản phẩm (công khai):**
+
+| Method | Endpoint | Query | Kết quả |
+|---|---|---|---|
+| GET | `/categories` | | `{ categories }` |
+| GET | `/brands` | | `{ brands }` |
+| GET | `/products` | `page, limit (≤48), q, category (slug), brand (slug), sort` | `{ items, page, limit, total, totalPages }`, chỉ sản phẩm đang bán |
+| GET | `/products/:slug` | | `{ product }`; sản phẩm ẩn trả `404` |
+
+`sort`: `newest` (mặc định) · `oldest` · `price-asc` · `price-desc` · `name-asc`
+
+**Admin** (tất cả cần đăng nhập và quyền admin):
+
+| Method | Endpoint | Body | Kết quả |
+|---|---|---|---|
+| GET | `/admin/categories` | | `{ categories }` kèm `productCount` |
+| POST / PUT | `/admin/categories`, `/admin/categories/:id` | `name, description` | `201` / `200 { category }` |
+| DELETE | `/admin/categories/:id` | | `204`; còn sản phẩm thì `409` |
+| GET | `/admin/brands` | | `{ brands }` kèm `productCount` |
+| POST / PUT | `/admin/brands`, `/admin/brands/:id` | `name, description, logo?` | `201` / `200 { brand }` |
+| DELETE | `/admin/brands/:id` | | `204`; còn sản phẩm thì `409` |
+| GET | `/admin/products` | Query như trên, thêm `status` (`all` / `active` / `inactive`); `category`, `brand` nhận id | Danh sách, kể cả sản phẩm ẩn |
+| GET | `/admin/products/:id` | | `{ product }` |
+| POST / PUT | `/admin/products`, `/admin/products/:id` | `name, slug?, description, category, brand, images[], variants[], isActive` | `201` / `200 { product }` |
+| PATCH | `/admin/products/:id/status` | `isActive` | Ẩn / hiện |
+| DELETE | `/admin/products/:id` | | `204`, xóa cả ảnh không còn dùng |
+| POST | `/admin/uploads/images` | multipart, field `image` | `201 { image: { url, publicId } }` |
+| DELETE | `/admin/uploads/images` | `publicId` | `204`, bỏ qua ảnh đang được dùng |
+
+**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary lỗi · `503` chưa cấu hình Cloudinary.
 
 ---
 
@@ -262,24 +419,26 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 ```
 ├── docker-compose.yml           # MongoDB
 ├── server/
-│   ├── scripts/make-admin.js    # Nâng / hạ quyền admin
+│   ├── scripts/
+│   │   ├── make-admin.js        # Nâng / hạ quyền admin
+│   │   └── seed*.js             # Dữ liệu mẫu
 │   ├── src/
 │   │   ├── config/              # env, kết nối DB
 │   │   ├── routes/              # Định nghĩa endpoint, ghép middleware
-│   │   ├── middlewares/         # protect, isAdmin, validate, rateLimit, error
+│   │   ├── middlewares/         # protect, isAdmin, validate, rateLimit, upload, error
 │   │   ├── validators/          # Kiểm tra và làm sạch dữ liệu vào
 │   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie
-│   │   ├── services/            # Nghiệp vụ (auth) và quản lý phiên (session)
-│   │   ├── models/              # User, RefreshToken
-│   │   └── utils/               # AppError, token, cookie
+│   │   ├── services/            # auth, session, category, brand, product, cloudinary
+│   │   ├── models/              # User, RefreshToken, Category, Brand, Product
+│   │   └── utils/               # AppError, token, cookie, slugify
 │   └── tests/
 └── client/
     ├── src/
-    │   ├── app/                 # Trang: /, /login, /register, /profile
-    │   ├── components/          # auth/*, layout/Header
+    │   ├── app/                 # Trang: /, /login, /register, /profile, /admin/*
+    │   ├── components/          # auth/*, admin/*, layout/Header, ui/FormField
     │   ├── services/            # Hàm gọi API
     │   ├── store/               # Zustand store
-    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect
+    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá
     │   └── proxy.js             # Chặn route bảo vệ từ server
     └── tests/
 ```
@@ -296,8 +455,12 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (97 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Bao gồm model, validator, service, middleware, toàn bộ API, xoay vòng và phát hiện token bị đánh cắp, request refresh song song, đổi mật khẩu, rate limit.
-- **Client (66 test)**: Vitest + React Testing Library + jsdom. Bao gồm store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
+- **Server (168 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+  - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
+  - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
+- **Client (98 test)**: Vitest + React Testing Library + jsdom.
+  - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
+  - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
 
 ---
 
@@ -307,3 +470,5 @@ npm test --prefix client     # chỉ client
 2. **IP thật và rate limit:** Next.js giữ nguyên header `X-Forwarded-For` client tự gửi lên. Vì vậy nếu để Next.js nhận request trực tiếp từ Internet, kẻ tấn công có thể giả IP để lách giới hạn theo IP (giới hạn theo email vẫn còn hiệu lực). **Phải đặt nginx hoặc load balancer phía trước** để ghi đè header này, rồi chỉnh `TRUST_PROXY` cho đúng số tầng proxy.
 3. Rate limit đang lưu bộ đếm trong RAM. Chạy nhiều instance thì phải chuyển sang Redis (`rate-limit-redis`).
 4. Access token cấp **cùng giây** với lúc đổi mật khẩu vẫn hợp lệ (JWT tính thời gian theo giây), nhưng hết hạn sau tối đa 15 phút và không refresh được.
+5. **Ảnh mồ côi trên Cloudinary:** admin upload ảnh rồi đóng tab mà không lưu thì ảnh vẫn nằm trên Cloudinary. Cần một job định kỳ xóa ảnh trong `CLOUDINARY_FOLDER` không được sản phẩm / thương hiệu nào dùng.
+6. Tìm kiếm sản phẩm dùng regex trên `searchName`, đủ nhanh với vài nghìn sản phẩm. Lớn hơn nữa thì chuyển sang Atlas Search hoặc text index.
