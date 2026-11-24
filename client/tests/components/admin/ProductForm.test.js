@@ -93,6 +93,30 @@ describe("ProductForm - thêm mới", () => {
     expect(await screen.findByRole("button", { name: "Đang tải ảnh..." })).toBeDisabled();
   });
 
+  it("giai đoạn 3: gửi loại da (theo thứ tự cố định), thành phần, cách dùng", async () => {
+    vi.mocked(catalog.createProduct).mockResolvedValue({ _id: "p1" });
+    render(<ProductForm />);
+    await fillBasics();
+    await userEvent.type(field("Dung tích / tên", 1), "30ml");
+    await userEvent.type(field("Giá bán (₫)", 1), "260000");
+
+    // bấm theo thứ tự ngược: body vẫn theo thứ tự SKIN_TYPES
+    await userEvent.click(screen.getByRole("checkbox", { name: "Da hỗn hợp" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Da dầu" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Da khô" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Da khô" })); // bỏ chọn lại
+    await userEvent.type(screen.getByLabelText("Thành phần"), "  Niacinamide, Zinc  ");
+    await userEvent.type(screen.getByLabelText("Cách dùng"), "Thoa 2-3 giọt{Enter}sáng và tối");
+    await userEvent.click(screen.getByRole("button", { name: "Thêm sản phẩm" }));
+
+    await waitFor(() => expect(catalog.createProduct).toHaveBeenCalled());
+    expect(vi.mocked(catalog.createProduct).mock.calls[0][0]).toMatchObject({
+      skinTypes: ["dau", "hon-hop"],
+      ingredients: "Niacinamide, Zinc",
+      usage: "Thoa 2-3 giọt\nsáng và tối",
+    });
+  });
+
   it("chỉ cho xóa biến thể khi còn hơn 1", async () => {
     render(<ProductForm />);
     expect(screen.getByRole("button", { name: "Xóa biến thể 1" })).toBeDisabled();
@@ -136,5 +160,17 @@ describe("ProductForm - sửa", () => {
     expect(body.variants).toEqual([{ _id: "v1", name: "180ml", sku: "T-180", price: "300000", compareAtPrice: null, stock: "4" }]);
     expect(body.images).toEqual([img(1), img(2)]);
     expect(body.isActive).toBe(false);
+    // Sản phẩm cũ (trước giai đoạn 3) chưa có các trường mới -> gửi giá trị rỗng, không lỗi
+    expect(body).toMatchObject({ skinTypes: [], ingredients: "", usage: "" });
+  });
+
+  it("điền sẵn loại da, thành phần, cách dùng khi sửa", async () => {
+    render(<ProductForm product={{ ...product, skinTypes: ["kho", "nhay-cam"], ingredients: "Aqua", usage: "Vỗ nhẹ" }} />);
+    expect(screen.getByRole("checkbox", { name: "Da khô" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Da nhạy cảm" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Da dầu" })).not.toBeChecked();
+    expect(screen.getByLabelText("Thành phần")).toHaveValue("Aqua");
+    expect(screen.getByLabelText("Cách dùng")).toHaveValue("Vỗ nhẹ");
+    await waitFor(() => expect(screen.getByLabelText("Danh mục *")).toHaveValue("c2"));
   });
 });

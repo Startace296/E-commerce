@@ -30,7 +30,7 @@ describe("Header", () => {
     useAuthStore.setState({ status: "authenticated", user: { name: "Lan", role: "user" } });
     render(<Header />);
 
-    expect(screen.getByText("Xin chào, Lan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tài khoản: Lan" })).toHaveAttribute("href", "/profile");
     expect(screen.queryByRole("link", { name: /quản trị/i })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
