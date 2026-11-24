@@ -25,6 +25,9 @@ export default defineConfig({
       CLOUDINARY_FOLDER: 'cosmetics-shop',
       IMAGE_CLEANUP_INTERVAL_HOURS: '24',
       IMAGE_CLEANUP_MIN_AGE_HOURS: '24',
+      // Không gọi sang trang khách thật khi chạy test
+      STOREFRONT_URL: '',
+      REVALIDATE_SECRET: '',
     },
   },
 });
