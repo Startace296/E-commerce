@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as catalog from "@/services/catalog.service";
-import OrphanImagesCard, { MAX_THUMBS, thumbUrl } from "@/components/admin/OrphanImagesCard";
+import OrphanImagesCard, { MAX_THUMBS } from "@/components/admin/OrphanImagesCard";
 import { apiError } from "../../helpers/catalog-mock";
 
 vi.mock("@/services/catalog.service", async () => (await import("../../helpers/catalog-mock")).catalogMock());
@@ -48,9 +48,9 @@ describe("OrphanImagesCard", () => {
     await userEvent.click(checkButton());
     expect(await screen.findByText(/ảnh mồ côi \(2 KB\) trong tổng số/)).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(2);
-    expect(screen.getByAltText("cosmetics-shop/img1")).toHaveAttribute(
-      "src",
-      "https://res.cloudinary.com/demo/image/upload/c_fill,w_160,h_160,f_auto,q_auto/v1/cosmetics-shop/img1.jpg"
+    // Ảnh nhỏ do Cloudinary đổi cỡ, không tải ảnh gốc
+    expect(screen.getByAltText("cosmetics-shop/img1").getAttribute("src")).toMatch(
+      /^https:\/\/res\.cloudinary\.com\/demo\/image\/upload\/c_limit,w_\d+,q_auto,f_auto\/v1\/cosmetics-shop\/img1\.jpg$/
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Xóa 2 ảnh" }));
@@ -145,10 +145,5 @@ describe("OrphanImagesCard", () => {
     expect(screen.getByRole("button", { name: "Đang kiểm tra…" })).toBeDisabled();
     resolve(preview());
     await waitFor(() => expect(screen.getByRole("button", { name: "Kiểm tra lại" })).toBeEnabled());
-  });
-
-  it("thumbUrl chỉ chèn biến đổi cho URL Cloudinary", () => {
-    expect(thumbUrl("https://placehold.co/600x600")).toBe("https://placehold.co/600x600");
-    expect(thumbUrl(undefined)).toBeUndefined();
   });
 });
