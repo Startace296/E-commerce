@@ -76,7 +76,9 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `CLOUDINARY_CLOUD_NAME` | *(trống)* | Lấy ở Cloudinary Console → Settings → API Keys. **Để trống thì API upload trả `503`**, các phần khác vẫn chạy |
 | `CLOUDINARY_API_KEY` | *(trống)* | |
 | `CLOUDINARY_API_SECRET` | *(trống)* | |
-| `CLOUDINARY_FOLDER` | `cosmetics-shop` | Thư mục chứa ảnh trên Cloudinary. Server chỉ nhận và xóa ảnh nằm trong thư mục này |
+| `CLOUDINARY_FOLDER` | `cosmetics-shop` | Thư mục chứa ảnh trên Cloudinary. Server chỉ nhận và xóa ảnh nằm trong thư mục này. **Mỗi môi trường (dev, production) nên dùng một thư mục riêng** (xem mục 3.17) |
+| `IMAGE_CLEANUP_INTERVAL_HOURS` | `24` | Chu kỳ job dọn ảnh mồ côi (giờ). `0` = tắt. Chỉ chạy khi đã cấu hình Cloudinary |
+| `IMAGE_CLEANUP_MIN_AGE_HOURS` | `24` | Chỉ xóa ảnh mồ côi đã upload quá số giờ này |
 
 **`client/.env.local`**
 
@@ -92,6 +94,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm test` | Chạy toàn bộ test của server rồi client |
 | `npm run db:up` / `npm run db:down` | Bật / tắt MongoDB bằng Docker |
 | `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
+| `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17) |
 | `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
 ---
@@ -121,6 +124,14 @@ Các commit theo thứ tự thời gian:
 | 12 | `test(client): bộ test cho trang quản trị` | |
 | 13 | `docs: README giai đoạn 2` | |
 
+**Dọn ảnh mồ côi** (nhánh `feature/don-anh-mo-coi`, đề xuất 1 sau Giai đoạn 2):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 14 | `feat(server): job dọn ảnh mồ côi trên Cloudinary` | Job định kỳ trong server + lệnh `cleanup:images` (mục 3.17) |
+| 15 | `test(server): bộ test cho job dọn ảnh mồ côi` | |
+| 16 | `docs: README dọn ảnh mồ côi` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -139,6 +150,7 @@ Giai đoạn 2:
 11. **Upload ảnh lên Cloudinary**, dọn ảnh không còn dùng
 12. **Script seed** 42 sản phẩm mẫu
 13. **Trang admin**: sidebar, quản lý danh mục, thương hiệu, sản phẩm (form có biến thể và nhiều ảnh)
+14. **Job dọn ảnh mồ côi** trên Cloudinary
 
 ---
 
@@ -337,7 +349,7 @@ Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], v
   - Bỏ một ảnh khỏi sản phẩm rồi lưu, hoặc xóa sản phẩm: server xóa ảnh trên Cloudinary **sau khi** lưu DB thành công.
   - Bỏ ảnh vừa upload (chưa lưu) khỏi form: client gọi `DELETE /api/admin/uploads/images`.
   - Ảnh **còn được sản phẩm hoặc thương hiệu khác dùng thì không bị xóa**.
-  - Xóa ảnh lỗi không làm hỏng thao tác của admin: sản phẩm vẫn được lưu, lỗi chỉ ghi log.
+  - Xóa ảnh lỗi không làm hỏng thao tác của admin: sản phẩm vẫn được lưu, lỗi chỉ ghi log. Ảnh sót lại sẽ được job ở mục 3.17 dọn sau.
 
 ### 3.15 Script seed dữ liệu mẫu
 
@@ -363,6 +375,34 @@ Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], v
 - Form kiểm tra ở client trước ([`validateProductForm`](client/src/lib/validators.js), cùng dạng key lỗi với server). Lỗi từ server (ví dụ SKU trùng) hiện đúng dưới ô của biến thể đó.
 - **Không cho lưu khi ảnh đang upload**.
 - Layout admin nằm trong `<Suspense>`: `AuthGuard` và sidebar đọc `usePathname()`, mà với route động `[id]` giá trị này chỉ có lúc request (`cacheComponents`). Không có Suspense thì `next build` lỗi.
+
+
+### 3.17 Dọn ảnh mồ côi trên Cloudinary
+
+[`imageCleanup.service.js`](server/src/services/imageCleanup.service.js) · [`imageCleanup.job.js`](server/src/jobs/imageCleanup.job.js) · [`scripts/cleanup-images.js`](server/scripts/cleanup-images.js)
+
+**Ảnh mồ côi** là ảnh nằm trong `CLOUDINARY_FOLDER` nhưng không sản phẩm (kể cả sản phẩm đang ẩn) hay thương hiệu nào dùng. Ví dụ: admin upload ảnh rồi đóng tab không lưu, hoặc lần xóa ảnh trước đó bị lỗi mạng.
+
+```
+Liệt kê ảnh trong thư mục (Cloudinary Admin API, 500 ảnh/trang)
+   │
+   ▼
+Đọc DB: mọi publicId trong Product.images và Brand.logo
+   │
+   ▼
+Ảnh không ai dùng ── upload chưa quá IMAGE_CLEANUP_MIN_AGE_HOURS? ── có ──► bỏ qua (form có thể đang mở)
+   │ không
+   ▼
+Xóa (trừ khi chạm ngưỡng an toàn)
+```
+
+- **Cách chạy:**
+  - **Tự động:** server chạy job mỗi `IMAGE_CLEANUP_INTERVAL_HOURS` giờ (mặc định 24). Lần đầu chạy sau 1 chu kỳ, không chạy lúc khởi động, để nodemon restart liên tục khi dev không gọi Cloudinary mỗi lần.
+  - **Bằng tay:** `npm run cleanup:images -- --dry-run` để xem trước; bỏ `--dry-run` để xóa. Có thêm `--min-age=<giờ>` và `--force`.
+- **Liệt kê Cloudinary trước, đọc DB sau:** ảnh được lưu vào sản phẩm trong lúc job đang chạy sẽ có mặt trong danh sách "đang dùng", không bị xóa nhầm.
+- **Ngưỡng an toàn:** nếu định xóa **hơn 10 ảnh và hơn nửa thư mục**, job dừng lại, không xóa gì (lỗi `409`). Đây là dấu hiệu server đang trỏ nhầm vào DB trống hoặc DB của môi trường khác nhưng dùng chung thư mục Cloudinary. Chạy tay với `--force` nếu chắc chắn.
+- **Vì sao mỗi môi trường cần một thư mục riêng:** job ở máy dev chỉ biết DB dev, nên sẽ coi ảnh của production (cùng thư mục) là mồ côi. Đặt ví dụ `CLOUDINARY_FOLDER=cosmetics-shop-dev` ở máy dev.
+- Job lỗi (Cloudinary sập, chạm ngưỡng...) chỉ ghi log, không làm sập server. Lần chạy trước chưa xong thì lần sau bỏ qua, không chạy chồng. Chạy nhiều instance cùng lúc vẫn an toàn: xóa ảnh đã bị xóa thì Cloudinary trả `not found`, được coi như đã xóa.
 
 ---
 
@@ -421,14 +461,16 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 ├── server/
 │   ├── scripts/
 │   │   ├── make-admin.js        # Nâng / hạ quyền admin
-│   │   └── seed*.js             # Dữ liệu mẫu
+│   │   ├── seed*.js             # Dữ liệu mẫu
+│   │   └── cleanup-images.js    # Dọn ảnh mồ côi Cloudinary bằng tay
 │   ├── src/
 │   │   ├── config/              # env, kết nối DB
 │   │   ├── routes/              # Định nghĩa endpoint, ghép middleware
 │   │   ├── middlewares/         # protect, isAdmin, validate, rateLimit, upload, error
 │   │   ├── validators/          # Kiểm tra và làm sạch dữ liệu vào
 │   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie
-│   │   ├── services/            # auth, session, category, brand, product, cloudinary
+│   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup
+│   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi)
 │   │   ├── models/              # User, RefreshToken, Category, Brand, Product
 │   │   └── utils/               # AppError, token, cookie, slugify
 │   └── tests/
@@ -455,9 +497,10 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (168 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (190 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
+  - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary.
 - **Client (98 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
@@ -470,5 +513,5 @@ npm test --prefix client     # chỉ client
 2. **IP thật và rate limit:** Next.js giữ nguyên header `X-Forwarded-For` client tự gửi lên. Vì vậy nếu để Next.js nhận request trực tiếp từ Internet, kẻ tấn công có thể giả IP để lách giới hạn theo IP (giới hạn theo email vẫn còn hiệu lực). **Phải đặt nginx hoặc load balancer phía trước** để ghi đè header này, rồi chỉnh `TRUST_PROXY` cho đúng số tầng proxy.
 3. Rate limit đang lưu bộ đếm trong RAM. Chạy nhiều instance thì phải chuyển sang Redis (`rate-limit-redis`).
 4. Access token cấp **cùng giây** với lúc đổi mật khẩu vẫn hợp lệ (JWT tính thời gian theo giây), nhưng hết hạn sau tối đa 15 phút và không refresh được.
-5. **Ảnh mồ côi trên Cloudinary:** admin upload ảnh rồi đóng tab mà không lưu thì ảnh vẫn nằm trên Cloudinary. Cần một job định kỳ xóa ảnh trong `CLOUDINARY_FOLDER` không được sản phẩm / thương hiệu nào dùng.
+5. **Cloudinary:** mỗi môi trường dùng một `CLOUDINARY_FOLDER` riêng, nếu không job dọn ảnh mồ côi ở môi trường này có thể xóa ảnh của môi trường kia (ngưỡng an toàn ở mục 3.17 chỉ chặn trường hợp xóa hàng loạt). Admin API của Cloudinary giới hạn số lần gọi mỗi giờ (gói Free: 500); job dùng 1 lần gọi cho mỗi 500 ảnh nên chạy mỗi ngày là thoải mái.
 6. Tìm kiếm sản phẩm dùng regex trên `searchName`, đủ nhanh với vài nghìn sản phẩm. Lớn hơn nữa thì chuyển sang Atlas Search hoặc text index.
