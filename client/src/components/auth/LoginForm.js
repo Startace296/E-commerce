@@ -7,7 +7,7 @@ import FormField from "@/components/ui/FormField";
 import { useAuthStore } from "@/store/authStore";
 import { login } from "@/services/auth.service";
 import { parseApiError } from "@/lib/api";
-import { safeRedirect } from "@/lib/redirect";
+import { afterLoginPath, safeRedirect } from "@/lib/redirect";
 import { validateLogin } from "@/lib/validators";
 
 const initial = { email: "", password: "" };
@@ -15,9 +15,11 @@ const initial = { email: "", password: "" };
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = safeRedirect(searchParams.get("redirect"));
+  const redirectParam = searchParams.get("redirect");
+  const redirectTo = safeRedirect(redirectParam);
 
   const status = useAuthStore((s) => s.status);
+  const role = useAuthStore((s) => s.user?.role);
   const setUser = useAuthStore((s) => s.setUser);
 
   const [values, setValues] = useState(initial);
@@ -25,10 +27,11 @@ export default function LoginForm() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Đã đăng nhập (sẵn từ trước hoặc vừa đăng nhập xong) -> rời trang login
+  // Đã đăng nhập (sẵn từ trước hoặc vừa đăng nhập xong) -> rời trang login.
+  // Không có ?redirect= thì admin vào thẳng /admin, user thường về trang chủ.
   useEffect(() => {
-    if (status === "authenticated") router.replace(redirectTo);
-  }, [status, redirectTo, router]);
+    if (status === "authenticated") router.replace(afterLoginPath(redirectParam, role));
+  }, [status, role, redirectParam, router]);
 
   const onChange = (e) => {
     const { name, value } = e.target;

@@ -10,3 +10,12 @@ export function loginUrl(currentPath) {
   if (!currentPath || currentPath === "/") return "/login";
   return `/login?redirect=${encodeURIComponent(currentPath)}`;
 }
+
+// Trang đích sau khi đăng nhập:
+// - có ?redirect= hợp lệ (vd. bị chặn ở /admin/products rồi đăng nhập) -> quay lại đúng trang đó
+// - không có: admin vào thẳng trang quản trị, user thường về trang chủ
+export function afterLoginPath(target, role) {
+  const safe = safeRedirect(target, null);
+  if (safe) return safe;
+  return role === "admin" ? "/admin" : "/";
+}

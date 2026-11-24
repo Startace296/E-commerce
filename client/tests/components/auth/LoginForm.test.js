@@ -51,6 +51,22 @@ describe("LoginForm", () => {
     await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/profile"));
   });
 
+  it("admin đăng nhập (không có ?redirect=) -> vào thẳng /admin", async () => {
+    login.mockResolvedValue({ ...user, role: "admin" });
+    render(<LoginForm />);
+    await fill("an@test.com", "secret123");
+    await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/admin"));
+    expect(nav.router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("admin có ?redirect= -> quay lại đúng trang đó", async () => {
+    resetNav({ pathname: "/login", search: "redirect=%2Fadmin%2Fproducts" });
+    login.mockResolvedValue({ ...user, role: "admin" });
+    render(<LoginForm />);
+    await fill("an@test.com", "secret123");
+    await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/admin/products"));
+  });
+
   it("bỏ qua redirect ra domain ngoài", async () => {
     resetNav({ pathname: "/login", search: "redirect=https://evil.com" });
     login.mockResolvedValue(user);
