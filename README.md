@@ -136,6 +136,14 @@ Các commit theo thứ tự thời gian:
 | 19 | `test: bộ test cho nút dọn ảnh mồ côi` | |
 | 20 | `docs: README nút dọn ảnh mồ côi` | |
 
+**Tối ưu ảnh** (nhánh `feature/toi-uu-anh`, đề xuất 2 sau Giai đoạn 2):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 21 | `feat(client): next/image với loader Cloudinary` | `CatalogImage` + loader, áp dụng cho các ảnh ở trang quản trị (mục 3.18) |
+| 22 | `test(client): bộ test cho loader ảnh` | |
+| 23 | `docs: README tối ưu ảnh` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -156,6 +164,7 @@ Giai đoạn 2:
 13. **Trang admin**: sidebar, quản lý danh mục, thương hiệu, sản phẩm (form có biến thể và nhiều ảnh)
 14. **Job dọn ảnh mồ côi** trên Cloudinary
 15. **Nút dọn ảnh mồ côi** ở trang `/admin`
+16. **Tối ưu ảnh**: `next/image` + biến đổi ảnh của Cloudinary
 
 ---
 
@@ -408,7 +417,7 @@ Xóa (trừ khi chạm ngưỡng an toàn)
 
     ```
     Bấm "Kiểm tra ảnh mồ côi" ──► GET /api/admin/maintenance/orphan-images (không xóa gì)
-       │  hiện số ảnh, dung lượng, ảnh nhỏ (Cloudinary cắt sẵn 160px)
+       │  hiện số ảnh, dung lượng, ảnh nhỏ (qua CatalogImage, mục 3.18)
        ▼
     Bấm "Xóa N ảnh" ──► hộp xác nhận ──► POST .../cleanup { publicIds: [các ảnh vừa xem] }
                                             │  server kiểm tra lại từ đầu
@@ -423,6 +432,32 @@ Xóa (trừ khi chạm ngưỡng an toàn)
 - **Ngưỡng an toàn:** nếu định xóa **hơn 10 ảnh và hơn nửa thư mục**, job dừng lại, không xóa gì (lỗi `409`). Đây là dấu hiệu server đang trỏ nhầm vào DB trống hoặc DB của môi trường khác nhưng dùng chung thư mục Cloudinary. Chạy tay với `--force` nếu chắc chắn.
 - **Vì sao mỗi môi trường cần một thư mục riêng:** job ở máy dev chỉ biết DB dev, nên sẽ coi ảnh của production (cùng thư mục) là mồ côi. Đặt ví dụ `CLOUDINARY_FOLDER=cosmetics-shop-dev` ở máy dev.
 - Job lỗi (Cloudinary sập, chạm ngưỡng...) chỉ ghi log, không làm sập server. Lần chạy trước chưa xong thì lần sau bỏ qua, không chạy chồng. Chạy nhiều instance cùng lúc vẫn an toàn: xóa ảnh đã bị xóa thì Cloudinary trả `not found`, được coi như đã xóa.
+
+
+### 3.18 Tối ưu ảnh: next/image + Cloudinary
+
+[`client/src/lib/imageLoader.js`](client/src/lib/imageLoader.js) · [`CatalogImage`](client/src/components/ui/CatalogImage.js)
+
+Mọi ảnh sản phẩm / logo hiển thị qua `<CatalogImage>` (bọc `next/image`). `next.config.mjs` khai báo `images.loaderFile`, nên **Cloudinary** đổi cỡ và nén ảnh qua URL, server Next.js không phải làm:
+
+```
+URL lưu trong DB:  https://res.cloudinary.com/<cloud>/image/upload/v1/shop/a.jpg
+next/image cần 640px ──► loader chèn biến đổi ngay sau /upload/
+                         https://res.cloudinary.com/<cloud>/image/upload/c_limit,w_640,q_auto,f_auto/v1/shop/a.jpg
+```
+
+| Biến đổi | Tác dụng |
+|---|---|
+| `w_<bề rộng>` + `c_limit` | Đúng cỡ trình duyệt cần, không phóng to ảnh nhỏ. `next/image` sinh `srcset` nhiều cỡ: điện thoại tải ảnh nhỏ, màn hình Retina tải ảnh 2x |
+| `q_auto` | Cloudinary tự chọn mức nén vừa mắt (bỏ qua prop `quality` của `next/image`) |
+| `f_auto` | Trả WebP/AVIF nếu trình duyệt hỗ trợ, không thì giữ định dạng gốc |
+
+- Đo trên Cloudinary thật với ảnh 1600px: ảnh gốc 11,5 KB PNG; qua loader ở 384px còn **1,1 KB WebP**. Ảnh chụp thật thì chênh lệch lớn hơn nhiều.
+- Ảnh giữ chỗ của dữ liệu seed (`placehold.co`) cũng được đổi cỡ theo URL. URL loader không đổi được (ảnh `blob:` xem trước khi upload, host lạ) thì `CatalogImage` hiện nguyên ảnh (`unoptimized`).
+- Mặc định lazy load. Ảnh đầu trang (ảnh chính trang chi tiết sản phẩm sau này) thì truyền `priority`.
+- **Luôn truyền `sizes` khi dùng `fill`**, ví dụ `sizes="(min-width: 768px) 25vw, 50vw"`; thiếu `sizes` thì trình duyệt coi ảnh rộng bằng màn hình và tải ảnh quá to.
+- Mỗi cỡ ảnh mới là 1 lượt biến đổi trên Cloudinary (gói Free có hạn mức theo tháng). Cỡ đã tạo được cache trên CDN, không tính lại.
+- Khi chạy test, `next.config.mjs` không được đọc, nên [`tests/setup.js`](client/tests/setup.js) truyền cùng loader qua prop `loader` để `next/image` thật chạy đúng như khi build.
 
 ---
 
@@ -499,10 +534,10 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 └── client/
     ├── src/
     │   ├── app/                 # Trang: /, /login, /register, /profile, /admin/*
-    │   ├── components/          # auth/*, admin/*, layout/Header, ui/FormField
+    │   ├── components/          # auth/*, admin/*, layout/Header, ui/FormField, ui/CatalogImage
     │   ├── services/            # Hàm gọi API
     │   ├── store/               # Zustand store
-    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá
+    │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá, imageLoader
     │   └── proxy.js             # Chặn route bảo vệ từ server
     └── tests/
 ```
@@ -523,10 +558,11 @@ npm test --prefix client     # chỉ client
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (110 test)**: Vitest + React Testing Library + jsdom.
+- **Client (118 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
+  - Tối ưu ảnh: loader Cloudinary / placehold.co, `srcset` của `next/image` thật dùng URL Cloudinary chứ không qua `/_next/image`.
 
 ---
 
