@@ -94,7 +94,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm test` | Chạy toàn bộ test của server rồi client |
 | `npm run db:up` / `npm run db:down` | Bật / tắt MongoDB bằng Docker |
 | `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
-| `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17) |
+| `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17). Cũng làm được bằng nút trên trang `/admin` |
 | `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
 ---
@@ -131,6 +131,10 @@ Các commit theo thứ tự thời gian:
 | 14 | `feat(server): job dọn ảnh mồ côi trên Cloudinary` | Job định kỳ trong server + lệnh `cleanup:images` (mục 3.17) |
 | 15 | `test(server): bộ test cho job dọn ảnh mồ côi` | |
 | 16 | `docs: README dọn ảnh mồ côi` | |
+| 17 | `feat(server): API xem trước và dọn ảnh mồ côi cho admin` | `GET/POST /api/admin/maintenance/orphan-images` |
+| 18 | `feat(client): nút dọn ảnh mồ côi ở trang quản trị` | Xem trước ảnh, xác nhận rồi xóa |
+| 19 | `test: bộ test cho nút dọn ảnh mồ côi` | |
+| 20 | `docs: README nút dọn ảnh mồ côi` | |
 
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
@@ -151,6 +155,7 @@ Giai đoạn 2:
 12. **Script seed** 42 sản phẩm mẫu
 13. **Trang admin**: sidebar, quản lý danh mục, thương hiệu, sản phẩm (form có biến thể và nhiều ảnh)
 14. **Job dọn ảnh mồ côi** trên Cloudinary
+15. **Nút dọn ảnh mồ côi** ở trang `/admin`
 
 ---
 
@@ -399,6 +404,21 @@ Xóa (trừ khi chạm ngưỡng an toàn)
 - **Cách chạy:**
   - **Tự động:** server chạy job mỗi `IMAGE_CLEANUP_INTERVAL_HOURS` giờ (mặc định 24). Lần đầu chạy sau 1 chu kỳ, không chạy lúc khởi động, để nodemon restart liên tục khi dev không gọi Cloudinary mỗi lần.
   - **Bằng tay:** `npm run cleanup:images -- --dry-run` để xem trước; bỏ `--dry-run` để xóa. Có thêm `--min-age=<giờ>` và `--force`.
+  - **Nút trên trang `/admin`** ([`OrphanImagesCard`](client/src/components/admin/OrphanImagesCard.js)):
+
+    ```
+    Bấm "Kiểm tra ảnh mồ côi" ──► GET /api/admin/maintenance/orphan-images (không xóa gì)
+       │  hiện số ảnh, dung lượng, ảnh nhỏ (Cloudinary cắt sẵn 160px)
+       ▼
+    Bấm "Xóa N ảnh" ──► hộp xác nhận ──► POST .../cleanup { publicIds: [các ảnh vừa xem] }
+                                            │  server kiểm tra lại từ đầu
+                                            ▼
+                                 { deleted, failed, skipped }
+    ```
+
+    - Chỉ xóa **đúng những ảnh admin đã xem trước**. Ảnh vừa được gắn vào sản phẩm sau lúc xem trước thì không bị xóa và nằm trong `skipped`.
+    - Chạm ngưỡng an toàn thì trang cảnh báo trước, nút đổi thành "Vẫn xóa N ảnh" (gửi `force: true`).
+    - Trang không tự kiểm tra khi mở `/admin`, vì mỗi lần kiểm tra tốn 1 lượt gọi Admin API của Cloudinary.
 - **Liệt kê Cloudinary trước, đọc DB sau:** ảnh được lưu vào sản phẩm trong lúc job đang chạy sẽ có mặt trong danh sách "đang dùng", không bị xóa nhầm.
 - **Ngưỡng an toàn:** nếu định xóa **hơn 10 ảnh và hơn nửa thư mục**, job dừng lại, không xóa gì (lỗi `409`). Đây là dấu hiệu server đang trỏ nhầm vào DB trống hoặc DB của môi trường khác nhưng dùng chung thư mục Cloudinary. Chạy tay với `--force` nếu chắc chắn.
 - **Vì sao mỗi môi trường cần một thư mục riêng:** job ở máy dev chỉ biết DB dev, nên sẽ coi ảnh của production (cùng thư mục) là mồ côi. Đặt ví dụ `CLOUDINARY_FOLDER=cosmetics-shop-dev` ở máy dev.
@@ -449,6 +469,8 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | DELETE | `/admin/products/:id` | | `204`, xóa cả ảnh không còn dùng |
 | POST | `/admin/uploads/images` | multipart, field `image` | `201 { image: { url, publicId } }` |
 | DELETE | `/admin/uploads/images` | `publicId` | `204`, bỏ qua ảnh đang được dùng |
+| GET | `/admin/maintenance/orphan-images` | | `{ scanned, tooNew, minAgeHours, totalBytes, safetyTripped, orphans: [{ publicId, url, bytes, createdAt }] }`. Chỉ xem, không xóa |
+| POST | `/admin/maintenance/orphan-images/cleanup` | `publicIds` (bắt buộc, tối đa 1000), `force` | `{ deleted, failed, skipped }`. `409` nếu chạm ngưỡng an toàn mà không có `force` |
 
 **Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary lỗi · `503` chưa cấu hình Cloudinary.
 
@@ -497,13 +519,14 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (190 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (206 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
-  - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary.
-- **Client (98 test)**: Vitest + React Testing Library + jsdom.
+  - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
+- **Client (110 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
+  - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
 
 ---
 
