@@ -80,12 +80,15 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `CLOUDINARY_FOLDER` | `cosmetics-shop` | Thư mục chứa ảnh trên Cloudinary. Server chỉ nhận và xóa ảnh nằm trong thư mục này. **Mỗi môi trường (dev, production) nên dùng một thư mục riêng** (xem mục 3.17) |
 | `IMAGE_CLEANUP_INTERVAL_HOURS` | `24` | Chu kỳ job dọn ảnh mồ côi (giờ). `0` = tắt. Chỉ chạy khi đã cấu hình Cloudinary |
 | `IMAGE_CLEANUP_MIN_AGE_HOURS` | `24` | Chỉ xóa ảnh mồ côi đã upload quá số giờ này |
+| `STOREFRONT_URL` | *(trống)* | Địa chỉ Next.js mà Express gọi tới để xóa cache trang khách, ví dụ `http://localhost:3000` (mục 3.23) |
+| `REVALIDATE_SECRET` | *(trống)* | Khóa bí mật, **giống hệt** biến cùng tên ở client, tối thiểu 16 ký tự. Trống thì trang khách tự cập nhật sau khoảng 1 phút |
 
 **`client/.env.local`**
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `API_URL` | `http://localhost:5000` | Địa chỉ Express mà Next.js chuyển tiếp `/api/*` tới |
+| `REVALIDATE_SECRET` | *(trống)* | Giống hệt `REVALIDATE_SECRET` ở server (mục 3.23) |
 
 ### Các lệnh (chạy ở thư mục gốc)
 
@@ -166,6 +169,14 @@ Các commit theo thứ tự thời gian:
 | 33 | `test(client): bộ test cho trang khách` | |
 | 34 | `docs: README giai đoạn 3` | |
 
+**Cập nhật trang khách ngay khi admin lưu** (nhánh `feature/cap-nhat-cache-ngay`, đề xuất 1 sau Giai đoạn 3):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 35 | `feat: trang khách cập nhật ngay khi admin lưu` | Express gọi `POST /internal/revalidate` của Next (mục 3.23) |
+| 36 | `test: bộ test cho xóa cache trang khách` | |
+| 37 | `docs: README cập nhật cache ngay` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -196,6 +207,7 @@ Giai đoạn 3:
 20. **Trang danh sách** có thanh lọc bên trái, bộ lọc gắn lên URL (`?brand=cocoon&skin=dau`)
 21. **Trang chi tiết**: gallery ảnh, chọn biến thể đổi giá và tồn kho, tab Mô tả / Thành phần / Cách dùng
 22. **Sản phẩm liên quan**
+23. **Trang khách cập nhật ngay khi admin lưu** (không đợi cache hết hạn)
 
 ---
 
@@ -540,7 +552,8 @@ Next.js (server) ── getProducts("brand=cocoon&limit=12") ──► 'use cach
 HTML có sẵn 12 thẻ sản phẩm
 ```
 
-- **Cache** dùng `'use cache'` + `cacheLife("catalog")` (khai báo trong `next.config.mjs`: `revalidate` 60 giây). Đo trên bản production: lần đầu 250–440 ms, các lần sau khoảng 25 ms. **Admin sửa sản phẩm thì trang khách cập nhật sau tối đa khoảng 1 phút.** Lỗi API không bị cache.
+- **Cache** dùng `'use cache'` + `cacheLife(CATALOG_CACHE)` (`revalidate` 60 giây, khai báo ngay trong `catalog.server.js`). Đo trên bản production: lần đầu 250–440 ms, các lần sau khoảng 25 ms. Lỗi API không bị cache.
+- **Admin lưu thì trang khách cập nhật ngay** (mục 3.23). Nếu chưa cấu hình hoặc Next không phản hồi, trang khách tự cập nhật sau tối đa khoảng 1 phút.
 - **`next build` không cần Express đang chạy:** dữ liệu chỉ được lấy khi có khách truy cập. Trang chủ dùng `connection()`; trang danh sách và chi tiết đọc `searchParams` / `params` trong `<Suspense>` (quy tắc của `cacheComponents`). Banner trang chủ vẫn được dựng sẵn lúc build.
 - Sản phẩm không tồn tại: trang "Không tìm thấy sản phẩm" kèm `<meta name="robots" content="noindex">`. Mã HTTP vẫn là `200` vì nội dung được gửi dần (streaming) sau khi phần khung đã gửi; Google không lập chỉ mục nhờ `noindex`.
 - API sập: trang báo "Không tải được sản phẩm" kèm nút **Thử lại** (`error.js`, dùng `retry()` của Next 16).
@@ -565,6 +578,30 @@ HTML có sẵn 12 thẻ sản phẩm
 - Breadcrumb, nhãn thương hiệu, "Phù hợp với" (loại da) đều là link sang trang danh sách đã lọc sẵn.
 - Tiêu đề trang, mô tả và ảnh Open Graph lấy theo sản phẩm (`generateMetadata`).
 - **Chưa có nút "Thêm vào giỏ"**: giỏ hàng là phần việc của giai đoạn sau.
+
+
+### 3.23 Trang khách cập nhật ngay khi admin lưu
+
+[`storefront.service.js`](server/src/services/storefront.service.js) · [`app/internal/revalidate/route.js`](client/src/app/internal/revalidate/route.js) · [`lib/revalidate.js`](client/src/lib/revalidate.js)
+
+```
+Admin bấm Lưu ──► Express: lưu DB ──► POST {STOREFRONT_URL}/internal/revalidate
+                                         header x-revalidate-secret, body { tags: ["products"] }
+                                         │
+                                         ▼
+                              Next.js: kiểm tra khóa + tag ──► revalidateTag(tag, { expire: 0 })
+                                         │
+Express trả 200 cho admin ◄──────────────┘
+Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy dữ liệu mới từ Express
+```
+
+- **Tag xóa theo loại thay đổi:** sản phẩm (thêm, sửa, ẩn / hiện, xóa) → `products`; danh mục → `categories` + `products`; thương hiệu → `brands` + `products`. Đổi tên danh mục / thương hiệu cũng phải xóa `products` vì tên hiện trên thẻ sản phẩm.
+- **`{ expire: 0 }` thay vì `"max"` như ví dụ của Next:** với `"max"`, khách đầu tiên sau khi admin lưu vẫn thấy dữ liệu cũ trong lúc Next tải ngầm. Giá và tồn kho phải đúng, nên lượt xem đầu tiên chờ lấy dữ liệu mới (khoảng 0,3–0,4 giây).
+- **Express chờ Next xóa xong (tối đa 2 giây) rồi mới trả kết quả cho admin:** khi admin thấy "đã lưu" thì cache đã sạch. Next sập hoặc chậm thì Express chỉ ghi log, thao tác của admin vẫn thành công, và trang khách tự cập nhật sau khoảng 1 phút.
+- **Gọi ở controller, không ở service:** script seed dùng chung service nên nếu đặt ở service thì seed gọi sang Next 42 lần. Seed chỉ báo **một lần** sau khi xong.
+- **Bảo mật:** khóa so sánh bằng `timingSafeEqual` (chống dò khóa qua thời gian phản hồi); chưa cấu hình khóa hoặc khóa dưới 16 ký tự thì luôn từ chối; chỉ nhận tag nằm trong danh sách (`products`, `categories`, `brands`, `product:<slug>`), tối đa 20 tag mỗi lần.
+- Đường dẫn là `/internal/revalidate`, **không** nằm dưới `/api/*`, vì `/api/*` được chuyển tiếp sang Express.
+- **Đã kiểm tra thật** (bản production): admin sửa giá 260.000 ₫ → 261.000 ₫, lượt xem ngay sau đó thấy 261.000 ₫. Đối chứng khi không cấu hình: lượt xem ngay sau đó vẫn là 260.000 ₫.
 
 ---
 
@@ -666,17 +703,19 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (235 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (242 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
+  - Cập nhật cache trang khách: gửi đúng khóa / tag, bỏ qua khi chưa cấu hình, Next lỗi / sập / quá thời gian không làm hỏng thao tác admin, mỗi thao tác ghi của admin báo đúng tag, thao tác lỗi và thao tác đọc không báo.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (158 test)**: Vitest + React Testing Library + jsdom.
+- **Client (166 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
   - Tối ưu ảnh: loader Cloudinary / placehold.co, `srcset` của `next/image` thật dùng URL Cloudinary chứ không qua `/_next/image`.
   - Giai đoạn 3: đọc / tạo URL bộ lọc, thanh lọc (bật / tắt giữ bộ lọc khác, form giá giữ bộ lọc bằng input ẩn), sắp xếp, phân trang, chip bộ lọc, thẻ sản phẩm, chọn biến thể đổi giá / tồn kho / SKU, tab (cả bàn phím), gallery, form admin có trường mới.
+  - Cập nhật cache trang khách: kiểm tra khóa (sai, thiếu, chưa cấu hình, quá ngắn), tag hợp lệ, route `POST /internal/revalidate` gọi `revalidateTag(tag, { expire: 0 })`.
 
 ---
 
@@ -688,5 +727,5 @@ npm test --prefix client     # chỉ client
 4. Access token cấp **cùng giây** với lúc đổi mật khẩu vẫn hợp lệ (JWT tính thời gian theo giây), nhưng hết hạn sau tối đa 15 phút và không refresh được.
 5. **Cloudinary:** mỗi môi trường dùng một `CLOUDINARY_FOLDER` riêng, nếu không job dọn ảnh mồ côi ở môi trường này có thể xóa ảnh của môi trường kia (ngưỡng an toàn ở mục 3.17 chỉ chặn trường hợp xóa hàng loạt). Admin API của Cloudinary giới hạn số lần gọi mỗi giờ (gói Free: 500); job dùng 1 lần gọi cho mỗi 500 ảnh nên chạy mỗi ngày là thoải mái.
 6. Tìm kiếm sản phẩm dùng regex trên `searchName`, đủ nhanh với vài nghìn sản phẩm. Lớn hơn nữa thì chuyển sang Atlas Search hoặc text index.
-7. **Cache trang khách** (mục 3.20) nằm trong bộ nhớ của server Next.js: chạy nhiều instance thì mỗi instance cache riêng. Admin sửa giá / tồn kho thì khách thấy sau tối đa khoảng 1 phút. Muốn cập nhật ngay thì cần Express gọi sang Next để xóa cache theo tag (`products`, `product:<slug>`); các tag này đã được gắn sẵn.
+7. **Cache trang khách** (mục 3.20, 3.23) nằm trong bộ nhớ của server Next.js. Chạy **nhiều instance** Next thì mỗi instance cache riêng, mà Express chỉ gọi được tới một địa chỉ `STOREFRONT_URL`: khi đó cần dùng cache dùng chung (`'use cache: remote'` + cache handler như Redis), hoặc chấp nhận các instance khác cập nhật sau khoảng 1 phút. Đặt `REVALIDATE_SECRET` là chuỗi ngẫu nhiên dài, khác nhau giữa dev và production.
 8. `API_URL` của client phải là địa chỉ **nội bộ** mà server Next.js gọi được tới Express (ví dụ `http://api:5000` trong Docker), không cần public ra Internet.
