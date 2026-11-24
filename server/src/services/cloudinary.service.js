@@ -49,17 +49,50 @@ export function uploadImage(buffer) {
   });
 }
 
+// Liệt kê toàn bộ ảnh trong thư mục của shop -> [{ publicId, createdAt }].
+// Admin API trả tối đa 500 ảnh mỗi lần, đi tiếp bằng next_cursor.
+export async function listImages() {
+  const images = [];
+  let cursor;
+  do {
+    const page = await client().api.resources({
+      type: 'upload',
+      resource_type: 'image',
+      prefix: `${env.cloudinary.folder}/`,
+      max_results: 500,
+      next_cursor: cursor,
+    });
+    for (const r of page.resources || []) {
+      if (isOwnPublicId(r.public_id)) {
+        images.push({ publicId: r.public_id, createdAt: new Date(r.created_at) });
+      }
+    }
+    cursor = page.next_cursor;
+  } while (cursor);
+  return images;
+}
+
 // Xóa nhiều ảnh, bỏ qua lỗi từng ảnh: ảnh mồ côi trên Cloudinary không đáng để làm hỏng
-// thao tác của admin (sản phẩm đã lưu/xóa xong trong DB).
+// thao tác của admin (sản phẩm đã lưu/xóa xong trong DB). Ảnh sót lại sẽ được job dọn ảnh
+// mồ côi xóa sau. Trả về { deleted, failed } để job đếm được.
 export async function deleteImages(publicIds = []) {
   const ids = [...new Set(publicIds)].filter(isOwnPublicId);
-  if (!ids.length || !isCloudinaryEnabled()) return;
+  const outcome = { deleted: [], failed: [] };
+  if (!ids.length || !isCloudinaryEnabled()) return outcome;
   const results = await Promise.allSettled(
     ids.map((id) => client().uploader.destroy(id, { resource_type: 'image' }))
   );
   results.forEach((r, i) => {
-    if (r.status === 'rejected' && env.nodeEnv !== 'test') {
-      console.error(`Không xóa được ảnh Cloudinary ${ids[i]}:`, r.reason?.message);
+    // destroy trả { result: 'not found' } nếu ảnh đã không còn: coi như đã xóa xong
+    if (r.status === 'fulfilled' && ['ok', 'not found'].includes(r.value?.result)) {
+      outcome.deleted.push(ids[i]);
+      return;
+    }
+    outcome.failed.push(ids[i]);
+    if (env.nodeEnv !== 'test') {
+      const reason = r.status === 'rejected' ? r.reason?.message : r.value?.result;
+      console.error(`Không xóa được ảnh Cloudinary ${ids[i]}:`, reason);
     }
   });
+  return outcome;
 }

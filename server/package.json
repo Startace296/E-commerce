@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "make-admin": "node scripts/make-admin.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "cleanup:images": "node scripts/cleanup-images.js"
   },
   "keywords": [],
   "author": "",

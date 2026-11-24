@@ -22,6 +22,13 @@ function parseTrustProxy(value) {
   return value;
 }
 
+// Số giờ không âm; trống/sai định dạng -> giá trị mặc định (cho phép 0 để tắt)
+export function parseHours(value, fallback) {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
@@ -36,5 +43,10 @@ export const env = {
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
     folder: process.env.CLOUDINARY_FOLDER || 'cosmetics-shop',
+  },
+  // Job dọn ảnh mồ côi trên Cloudinary (chỉ chạy khi đã cấu hình Cloudinary)
+  imageCleanup: {
+    intervalHours: parseHours(process.env.IMAGE_CLEANUP_INTERVAL_HOURS, 24), // 0 = tắt
+    minAgeHours: parseHours(process.env.IMAGE_CLEANUP_MIN_AGE_HOURS, 24),
   },
 };
