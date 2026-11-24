@@ -15,6 +15,15 @@ function mustBeValid(validator, body, label) {
   return data;
 }
 
+function contentFor(name, category) {
+  const base = seed.categoryContent[category] || { ingredients: '', usage: '' };
+  const highlights = seed.activeHighlights.filter(([re]) => re.test(name)).map(([, text]) => `- ${text}`);
+  const ingredients = highlights.length
+    ? `Hoạt chất nổi bật:\n${highlights.join('\n')}\n\nThành phần đầy đủ:\n${base.ingredients}`
+    : base.ingredients;
+  return { ingredients, usage: base.usage };
+}
+
 function placeholderImages(brandName, category) {
   const [bg, fg] = seed.categoryColors[category] || ['f4f4f5', '27272a'];
   const text = encodeURIComponent(brandName);
@@ -57,10 +66,12 @@ export async function seedCatalog({ reset = false } = {}) {
 
   let created = 0;
   let updated = 0;
-  for (const [name, brand, category, variants] of seed.products) {
+  for (const [name, brand, category, variants, skinTypes = []] of seed.products) {
     const body = {
       name,
       description: `${name} chính hãng ${brandNames[brand]}. Sản phẩm mẫu để phát triển và kiểm thử.`,
+      ...contentFor(name, category),
+      skinTypes,
       category: categoryIds[category],
       brand: brandIds[brand],
       images: placeholderImages(brandNames[brand], category),
@@ -79,9 +90,12 @@ export async function seedCatalog({ reset = false } = {}) {
       const idByName = new Map(existing.variants.map((v) => [v.name, String(v._id)]));
       data.variants = data.variants.map((v) => ({ ...v, _id: idByName.get(v.name) }));
       await updateProduct(existing._id, { ...data, slug: existing.slug });
+      // Số đã bán do đơn hàng thật cập nhật: chỉ đặt số mẫu khi còn 0, không ghi đè số thật
+      if (!existing.soldCount) await Product.updateOne({ _id: existing._id }, { soldCount: seed.sampleSoldCount(name) });
       updated++;
     } else {
-      await createProduct(data);
+      const doc = await createProduct(data);
+      await Product.updateOne({ _id: doc._id }, { soldCount: seed.sampleSoldCount(name) });
       created++;
     }
   }
