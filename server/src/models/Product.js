@@ -4,6 +4,18 @@ import { slugify } from '../utils/slugify.js';
 
 export const MAX_IMAGES = 10;
 export const MAX_VARIANTS = 20;
+export const MAX_TEXT = 5000;
+
+// Loại da sản phẩm phù hợp. Key dùng trên URL (?skin=dau), label hiển thị.
+// Client có bản sao ở client/src/lib/catalog.js: thêm loại mới thì sửa cả hai.
+// Sản phẩm không dành riêng cho da (son, nước hoa, tóc) để mảng rỗng.
+export const SKIN_TYPES = {
+  dau: 'Da dầu',
+  kho: 'Da khô',
+  'hon-hop': 'Da hỗn hợp',
+  'nhay-cam': 'Da nhạy cảm',
+  thuong: 'Da thường',
+};
 
 // Biến thể = một lựa chọn mua được của sản phẩm (thường là dung tích: 30ml, 50ml...).
 // Mỗi biến thể có giá và tồn kho riêng. Giữ _id để giỏ hàng/đơn hàng sau này trỏ tới
@@ -21,7 +33,11 @@ const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: [true, 'Vui lòng nhập tên sản phẩm'], trim: true, maxlength: 200 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    description: { type: String, trim: true, maxlength: 5000, default: '' },
+    description: { type: String, trim: true, maxlength: MAX_TEXT, default: '' },
+    // Tab "Thành phần" và "Cách dùng" ở trang chi tiết (văn bản thuần, xuống dòng giữ nguyên)
+    ingredients: { type: String, trim: true, maxlength: MAX_TEXT, default: '' },
+    usage: { type: String, trim: true, maxlength: MAX_TEXT, default: '' },
+    skinTypes: { type: [{ type: String, enum: Object.keys(SKIN_TYPES) }], default: [] },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
     brand: { type: mongoose.Schema.Types.ObjectId, ref: 'Brand', required: true },
     // Ảnh đầu tiên là ảnh đại diện
@@ -37,6 +53,9 @@ const productSchema = new mongoose.Schema(
       ],
     },
     isActive: { type: Boolean, default: true },
+    // Số đã bán, dùng cho "Bán chạy". Do hệ thống cập nhật (đơn hàng ở giai đoạn sau),
+    // admin không sửa qua form; seed đặt sẵn số mẫu.
+    soldCount: { type: Number, default: 0, min: 0 },
 
     // Tính sẵn từ variants (pre validate) để lọc/sắp xếp theo giá, tồn kho mà không cần $unwind
     minPrice: { type: Number, default: 0 },
@@ -51,6 +70,9 @@ const productSchema = new mongoose.Schema(
 productSchema.index({ category: 1, isActive: 1 });
 productSchema.index({ brand: 1, isActive: 1 });
 productSchema.index({ isActive: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, soldCount: -1 });
+productSchema.index({ isActive: 1, minPrice: 1 });
+productSchema.index({ skinTypes: 1, isActive: 1 });
 // SKU không được trùng giữa các sản phẩm (trong cùng 1 sản phẩm kiểm tra ở hook dưới,
 // vì unique index của mảng không chặn trùng trong cùng 1 document)
 productSchema.index({ 'variants.sku': 1 }, { unique: true });

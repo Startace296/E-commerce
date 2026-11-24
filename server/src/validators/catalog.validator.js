@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { slugify } from '../utils/slugify.js';
 import { isOwnPublicId } from '../services/cloudinary.service.js';
-import { MAX_IMAGES, MAX_VARIANTS } from '../models/Product.js';
+import { MAX_IMAGES, MAX_TEXT, MAX_VARIANTS, SKIN_TYPES } from '../models/Product.js';
 
 // Validator thuần: nhận body thô, trả { errors, data }. Chỉ giữ các field cho phép
 // (client không tự đặt được slug sai, minPrice, totalStock...). Lỗi theo field dạng
@@ -125,7 +125,21 @@ export function validateProduct(body = {}) {
   if (!errors.name && !slug && !slugify(name)) errors.name = 'Tên sản phẩm phải có chữ hoặc số';
 
   const description = str(body.description);
-  if (description.length > 5000) errors.description = 'Mô tả tối đa 5000 ký tự';
+  if (description.length > MAX_TEXT) errors.description = `Mô tả tối đa ${MAX_TEXT} ký tự`;
+  const ingredients = str(body.ingredients);
+  if (ingredients.length > MAX_TEXT) errors.ingredients = `Thành phần tối đa ${MAX_TEXT} ký tự`;
+  const usage = str(body.usage);
+  if (usage.length > MAX_TEXT) errors.usage = `Cách dùng tối đa ${MAX_TEXT} ký tự`;
+
+  // Loại da: mảng key trong SKIN_TYPES, bỏ trùng. Thiếu field = [] (sản phẩm không dành riêng cho da)
+  let skinTypes = [];
+  if (body.skinTypes !== undefined && !Array.isArray(body.skinTypes)) {
+    errors.skinTypes = 'Loại da không hợp lệ';
+  } else if ((body.skinTypes || []).some((k) => !Object.hasOwn(SKIN_TYPES, k))) {
+    errors.skinTypes = 'Loại da không hợp lệ';
+  } else {
+    skinTypes = [...new Set(body.skinTypes || [])];
+  }
 
   const category = str(body.category);
   if (!category) errors.category = 'Vui lòng chọn danh mục';
@@ -173,7 +187,7 @@ export function validateProduct(body = {}) {
 
   return {
     errors,
-    data: { name, slug, description, category, brand, images, variants, isActive },
+    data: { name, slug, description, ingredients, usage, skinTypes, category, brand, images, variants, isActive },
   };
 }
 
@@ -190,7 +204,29 @@ export const PRODUCT_SORTS = {
   'price-asc': { minPrice: 1, _id: 1 },
   'price-desc': { minPrice: -1, _id: -1 },
   'name-asc': { name: 1, _id: 1 },
+  'best-selling': { soldCount: -1, _id: -1 },
 };
+
+const MAX_FILTER_VALUES = 20;
+const MAX_PRICE_FILTER = 1_000_000_000;
+
+// "cocoon,klairs" hoặc ?brand=cocoon&brand=klairs (Express đọc thành mảng) -> ['cocoon', 'klairs']
+function parseList(value) {
+  const raw = Array.isArray(value) ? value : [value];
+  const items = raw
+    .filter((v) => typeof v === 'string')
+    .flatMap((v) => v.split(','))
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set(items)].slice(0, MAX_FILTER_VALUES);
+}
+
+// Giá lọc: số nguyên >= 0, sai định dạng -> bỏ qua (không lỗi)
+function parsePrice(value) {
+  if (typeof value !== 'string' || !/^\d{1,10}$/.test(value.trim())) return null;
+  const n = Number(value);
+  return n <= MAX_PRICE_FILTER ? n : null;
+}
 
 export function parseListQuery(query = {}, { maxLimit = 100, defaultLimit = 20 } = {}) {
   const intOr = (v, def) => {
@@ -201,14 +237,21 @@ export function parseListQuery(query = {}, { maxLimit = 100, defaultLimit = 20 }
   const limit = Math.min(intOr(query.limit, defaultLimit), maxLimit);
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
   const sort = Object.hasOwn(PRODUCT_SORTS, query.sort) ? query.sort : 'newest';
-  const pick = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  let minPrice = parsePrice(query.minPrice);
+  let maxPrice = parsePrice(query.maxPrice);
+  // Nhập ngược (từ 500k đến 100k) -> đảo lại thay vì trả rỗng
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
   return {
     page,
     limit,
     q,
     sort,
-    category: pick(query.category),
-    brand: pick(query.brand),
+    // Nhiều giá trị = HOẶC: ?brand=cocoon,klairs -> sản phẩm của Cocoon hoặc Klairs
+    category: parseList(query.category),
+    brand: parseList(query.brand),
+    skin: parseList(query.skin).filter((k) => Object.hasOwn(SKIN_TYPES, k)),
+    minPrice,
+    maxPrice,
     status: ['active', 'inactive'].includes(query.status) ? query.status : 'all',
   };
 }

@@ -23,6 +23,10 @@ export async function publicGetProduct(req, res) {
   res.json({ product: await products.getProductBySlug(req.params.slug) });
 }
 
+export async function publicRelatedProducts(req, res) {
+  res.json({ items: await products.getRelatedProducts(req.params.slug) });
+}
+
 // ---------- Admin: danh mục ----------
 
 export async function adminListCategories(req, res) {
