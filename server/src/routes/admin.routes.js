@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as c from '../controllers/catalog.controller.js';
 import { deleteUploadedImage, uploadProductImage } from '../controllers/upload.controller.js';
+import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/maintenance.controller.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
@@ -8,6 +9,7 @@ import {
   validateBrand,
   validateCategory,
   validateProduct,
+  validateOrphanCleanup,
   validateProductStatus,
 } from '../validators/catalog.validator.js';
 
@@ -36,5 +38,14 @@ router.delete('/products/:id', c.adminDeleteProduct);
 
 router.post('/uploads/images', requireCloudinary, singleImage('image'), uploadProductImage);
 router.delete('/uploads/images', requireCloudinary, deleteUploadedImage);
+
+// Dọn ảnh mồ côi trên Cloudinary (nút ở trang /admin)
+router.get('/maintenance/orphan-images', requireCloudinary, previewOrphanImages);
+router.post(
+  '/maintenance/orphan-images/cleanup',
+  requireCloudinary,
+  validate(validateOrphanCleanup),
+  cleanupOrphanImagesHandler
+);
 
 export default router;

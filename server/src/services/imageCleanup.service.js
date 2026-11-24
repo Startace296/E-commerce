@@ -10,6 +10,10 @@ import { deleteImages, isCloudinaryEnabled, listImages } from './cloudinary.serv
 export const SAFETY_MIN_COUNT = 10;
 export const SAFETY_MAX_RATIO = 0.5;
 
+export function tripsSafety(orphanCount, scanned) {
+  return orphanCount > SAFETY_MIN_COUNT && orphanCount > scanned * SAFETY_MAX_RATIO;
+}
+
 // Tất cả publicId đang được dùng (kể cả sản phẩm đang ẩn)
 async function referencedPublicIds() {
   const [productIds, brandIds] = await Promise.all([
@@ -23,12 +27,18 @@ async function referencedPublicIds() {
  * Tìm và xóa ảnh mồ côi: ảnh trong CLOUDINARY_FOLDER mà không sản phẩm / thương hiệu nào dùng.
  * Ảnh mới upload chưa quá `minAgeHours` được bỏ qua: có thể admin đang mở form chưa lưu.
  *
- * @returns {{ scanned, tooNew, orphans: string[], deleted: string[], failed: string[], dryRun }}
+ * `only`: chỉ xét các publicId này (nút trên trang admin: chỉ xóa đúng những ảnh admin đã
+ * xem trước). Ảnh trong `only` mà giờ không còn là ảnh mồ côi (vừa được gắn vào sản phẩm)
+ * thì không bị xóa và được trả về trong `skipped`.
+ *
+ * @returns {{ scanned, tooNew, minAgeHours, orphans: {publicId,url,bytes,createdAt}[],
+ *   totalBytes, safetyTripped, deleted: string[], failed: string[], skipped: string[], dryRun }}
  */
 export async function cleanupOrphanImages({
   dryRun = false,
   force = false,
   minAgeHours = env.imageCleanup.minAgeHours,
+  only,
   now = new Date(),
 } = {}) {
   if (!isCloudinaryEnabled()) throw new AppError('Chưa cấu hình Cloudinary', 503);
@@ -40,28 +50,47 @@ export async function cleanupOrphanImages({
 
   const cutoff = now.getTime() - minAgeHours * 3600 * 1000;
   let tooNew = 0;
-  const orphans = [];
+  let orphans = [];
   for (const img of images) {
     if (inUse.has(img.publicId)) continue;
     if (!(img.createdAt.getTime() <= cutoff)) {
       tooNew += 1; // createdAt lỗi (NaN) cũng rơi vào đây: không xóa khi không chắc
       continue;
     }
-    orphans.push(img.publicId);
+    orphans.push(img);
   }
 
-  const result = { scanned: images.length, tooNew, orphans, deleted: [], failed: [], dryRun };
+  let skipped = [];
+  if (only) {
+    const wanted = new Set(only);
+    orphans = orphans.filter((img) => wanted.has(img.publicId));
+    const found = new Set(orphans.map((img) => img.publicId));
+    skipped = [...wanted].filter((id) => !found.has(id));
+  }
+
+  const result = {
+    scanned: images.length,
+    tooNew,
+    minAgeHours,
+    orphans,
+    totalBytes: orphans.reduce((sum, img) => sum + (img.bytes || 0), 0),
+    safetyTripped: tripsSafety(orphans.length, images.length),
+    deleted: [],
+    failed: [],
+    skipped,
+    dryRun,
+  };
   if (dryRun || !orphans.length) return result;
 
-  if (!force && orphans.length > SAFETY_MIN_COUNT && orphans.length > images.length * SAFETY_MAX_RATIO) {
+  if (!force && result.safetyTripped) {
     throw new AppError(
       `Dừng: định xóa ${orphans.length}/${images.length} ảnh (quá nửa thư mục). ` +
-        'Kiểm tra MONGO_URI và CLOUDINARY_FOLDER có đúng môi trường không, ' +
-        'rồi chạy lại với --force nếu chắc chắn.',
+        'Kiểm tra MONGO_URI và CLOUDINARY_FOLDER có đúng môi trường không. ' +
+        'Chắc chắn thì xóa bắt buộc (--force / nút "Vẫn xóa").',
       409
     );
   }
 
-  const { deleted, failed } = await deleteImages(orphans);
+  const { deleted, failed } = await deleteImages(orphans.map((img) => img.publicId));
   return { ...result, deleted, failed };
 }

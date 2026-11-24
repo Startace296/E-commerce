@@ -49,7 +49,7 @@ export function uploadImage(buffer) {
   });
 }
 
-// Liệt kê toàn bộ ảnh trong thư mục của shop -> [{ publicId, createdAt }].
+// Liệt kê toàn bộ ảnh trong thư mục của shop -> [{ publicId, url, bytes, createdAt }].
 // Admin API trả tối đa 500 ảnh mỗi lần, đi tiếp bằng next_cursor.
 export async function listImages() {
   const images = [];
@@ -64,7 +64,12 @@ export async function listImages() {
     });
     for (const r of page.resources || []) {
       if (isOwnPublicId(r.public_id)) {
-        images.push({ publicId: r.public_id, createdAt: new Date(r.created_at) });
+        images.push({
+          publicId: r.public_id,
+          url: r.secure_url,
+          bytes: r.bytes ?? 0,
+          createdAt: new Date(r.created_at),
+        });
       }
     }
     cursor = page.next_cursor;

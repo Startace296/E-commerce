@@ -23,7 +23,7 @@ try {
   await connectDB();
   console.log(`Thư mục Cloudinary: ${env.cloudinary.folder}, bỏ qua ảnh mới hơn ${minAgeHours} giờ`);
   const result = await cleanupOrphanImages({ dryRun, force, minAgeHours });
-  const list = dryRun ? result.orphans : result.deleted;
+  const list = dryRun ? result.orphans.map((img) => img.publicId) : result.deleted;
   list.forEach((id) => console.log(`  ${dryRun ? 'sẽ xóa' : 'đã xóa'} ${id}`));
   result.failed.forEach((id) => console.log(`  LỖI ${id}`));
   console.log(`${dryRun ? 'Chạy thử' : 'OK'}: ${formatCleanupResult(result)}`);
