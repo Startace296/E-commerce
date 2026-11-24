@@ -53,11 +53,11 @@ describe('loginUser', () => {
 
   it('sai mật khẩu / email không tồn tại -> cùng lỗi 401, không tạo phiên', async () => {
     await createUser({ email: 'login@test.com', password: 'secret123' });
-    const wrongPw = loginUser({ email: 'login@test.com', password: 'wrong' });
-    const noUser = loginUser({ email: 'ghost@test.com', password: 'secret123' });
-
-    await expect(wrongPw).rejects.toMatchObject({ statusCode: 401, message: 'Email hoặc mật khẩu không đúng' });
-    await expect(noUser).rejects.toMatchObject({ statusCode: 401, message: 'Email hoặc mật khẩu không đúng' });
+    // await từng lời gọi: tạo 2 promise cùng lúc thì promise thứ 2 có thể reject
+    // trước khi được await -> Vitest báo "Unhandled Rejection"
+    const expected = { statusCode: 401, message: 'Email hoặc mật khẩu không đúng' };
+    await expect(loginUser({ email: 'login@test.com', password: 'wrong' })).rejects.toMatchObject(expected);
+    await expect(loginUser({ email: 'ghost@test.com', password: 'secret123' })).rejects.toMatchObject(expected);
     expect(await RefreshToken.countDocuments()).toBe(0);
   });
 });

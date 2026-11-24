@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import FormField from "./FormField";
+import FormField from "@/components/ui/FormField";
 import { useAuthStore } from "@/store/authStore";
 import { login } from "@/services/auth.service";
 import { parseApiError } from "@/lib/api";

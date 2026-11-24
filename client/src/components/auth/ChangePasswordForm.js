@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import FormField from "./FormField";
+import FormField from "@/components/ui/FormField";
 import { useAuthStore } from "@/store/authStore";
 import { changePassword } from "@/services/auth.service";
 import { parseApiError } from "@/lib/api";

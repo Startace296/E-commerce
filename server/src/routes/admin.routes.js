@@ -1,0 +1,40 @@
+import { Router } from 'express';
+import * as c from '../controllers/catalog.controller.js';
+import { deleteUploadedImage, uploadProductImage } from '../controllers/upload.controller.js';
+import { protect, isAdmin } from '../middlewares/auth.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
+import {
+  validateBrand,
+  validateCategory,
+  validateProduct,
+  validateProductStatus,
+} from '../validators/catalog.validator.js';
+
+const router = Router();
+
+// Mọi route bên dưới: phải đăng nhập VÀ là admin. Đặt một lần ở đầu router
+// để không route nào bị quên kiểm tra quyền.
+router.use(protect, isAdmin);
+
+router.get('/categories', c.adminListCategories);
+router.post('/categories', validate(validateCategory), c.adminCreateCategory);
+router.put('/categories/:id', validate(validateCategory), c.adminUpdateCategory);
+router.delete('/categories/:id', c.adminDeleteCategory);
+
+router.get('/brands', c.adminListBrands);
+router.post('/brands', validate(validateBrand), c.adminCreateBrand);
+router.put('/brands/:id', validate(validateBrand), c.adminUpdateBrand);
+router.delete('/brands/:id', c.adminDeleteBrand);
+
+router.get('/products', c.adminListProducts);
+router.get('/products/:id', c.adminGetProduct);
+router.post('/products', validate(validateProduct), c.adminCreateProduct);
+router.put('/products/:id', validate(validateProduct), c.adminUpdateProduct);
+router.patch('/products/:id/status', validate(validateProductStatus), c.adminSetProductStatus);
+router.delete('/products/:id', c.adminDeleteProduct);
+
+router.post('/uploads/images', requireCloudinary, singleImage('image'), uploadProductImage);
+router.delete('/uploads/images', requireCloudinary, deleteUploadedImage);
+
+export default router;

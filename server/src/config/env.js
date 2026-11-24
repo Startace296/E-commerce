@@ -30,4 +30,11 @@ export const env = {
   accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m',
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS) || 7,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  // Không bắt buộc: thiếu thì API upload trả 503, các phần khác vẫn chạy
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    folder: process.env.CLOUDINARY_FOLDER || 'cosmetics-shop',
+  },
 };

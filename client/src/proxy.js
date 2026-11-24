@@ -19,7 +19,8 @@ export function proxy(request) {
 }
 
 // Danh sách trang cần đăng nhập. Thêm route mới cần bảo vệ vào đây
-// (ví dụ "/orders/:path*", "/checkout/:path*", "/admin/:path*").
+// (ví dụ "/orders/:path*", "/checkout/:path*").
+// Quyền admin không kiểm tra ở đây (proxy không đọc token): AuthGuard adminOnly + API lo.
 export const config = {
-  matcher: ["/profile/:path*"],
+  matcher: ["/profile/:path*", "/admin/:path*"],
 };
