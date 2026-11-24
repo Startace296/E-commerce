@@ -27,3 +27,47 @@ export function validateChangePassword({ currentPassword, newPassword, confirmPa
   if (confirmPassword !== newPassword) errors.confirmPassword = "Mật khẩu nhập lại không khớp";
   return errors;
 }
+
+// ---------- Sản phẩm (admin) ----------
+export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+
+// Trả lỗi cho 1 file trước khi upload, null nếu hợp lệ
+export function checkImageFile(file) {
+  if (!IMAGE_TYPES.includes(file.type)) return `${file.name}: chỉ nhận JPG, PNG, WEBP, AVIF`;
+  if (file.size > MAX_IMAGE_SIZE) return `${file.name}: ảnh tối đa 5MB`;
+  return null;
+}
+
+const isBlank = (v) => v === undefined || v === null || String(v).trim() === "";
+const isNonNegInt = (v) => /^\d+$/.test(String(v).trim());
+
+// Lỗi trả về cùng dạng key với server ("variants.0.price") để form hiển thị chung một cách
+export function validateProductForm({ name, category, brand, variants }) {
+  const errors = {};
+  if (!name.trim()) errors.name = "Vui lòng nhập tên sản phẩm";
+  if (!category) errors.category = "Vui lòng chọn danh mục";
+  if (!brand) errors.brand = "Vui lòng chọn thương hiệu";
+  if (!variants.length) errors.variants = "Cần ít nhất 1 biến thể";
+
+  const names = new Set();
+  variants.forEach((v, i) => {
+    const key = (f) => `variants.${i}.${f}`;
+    const n = v.name.trim().toLowerCase();
+    if (!n) errors[key("name")] = "Nhập tên biến thể (vd. 50ml)";
+    else if (names.has(n)) errors[key("name")] = "Tên biến thể bị trùng";
+    names.add(n);
+
+    if (isBlank(v.price)) errors[key("price")] = "Nhập giá";
+    else if (!isNonNegInt(v.price)) errors[key("price")] = "Giá phải là số nguyên ≥ 0";
+
+    if (!isBlank(v.compareAtPrice)) {
+      if (!isNonNegInt(v.compareAtPrice)) errors[key("compareAtPrice")] = "Giá gốc phải là số nguyên";
+      else if (!errors[key("price")] && Number(v.compareAtPrice) <= Number(v.price)) {
+        errors[key("compareAtPrice")] = "Giá gốc phải lớn hơn giá bán";
+      }
+    }
+    if (!isBlank(v.stock) && !isNonNegInt(v.stock)) errors[key("stock")] = "Tồn kho phải là số nguyên ≥ 0";
+  });
+  return errors;
+}

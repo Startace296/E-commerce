@@ -41,7 +41,12 @@ export default function Header() {
           ) : status === "authenticated" && user ? (
             <>
               {user.role === "admin" && (
-                <span className="rounded bg-zinc-900 px-2 py-0.5 text-xs font-medium text-white">Admin</span>
+                <Link
+                  href="/admin"
+                  className="rounded bg-zinc-900 px-2 py-0.5 text-xs font-medium text-white hover:bg-zinc-700"
+                >
+                  Quản trị
+                </Link>
               )}
               <Link href="/profile" className="font-medium text-zinc-800 hover:text-rose-600">
                 Xin chào, {user.name}
