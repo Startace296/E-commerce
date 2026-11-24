@@ -18,6 +18,8 @@ export const catalogMock = () => ({
   deleteProduct: vi.fn(),
   uploadImage: vi.fn(),
   deleteUploadedImage: vi.fn(),
+  previewOrphanImages: vi.fn(),
+  cleanupOrphanImages: vi.fn(),
 });
 
 // jsdom không có URL.createObjectURL (dùng để xem trước ảnh trước khi upload)

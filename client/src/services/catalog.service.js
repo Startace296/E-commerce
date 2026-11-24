@@ -77,3 +77,16 @@ export async function uploadImage(file, onProgress) {
 export async function deleteUploadedImage(publicId) {
   await api.delete("/admin/uploads/images", { data: { publicId } });
 }
+
+// ---------- Dọn ảnh mồ côi ----------
+// Xem trước ảnh trên Cloudinary không còn sản phẩm / thương hiệu nào dùng (không xóa gì)
+export async function previewOrphanImages() {
+  const { data } = await api.get("/admin/maintenance/orphan-images");
+  return data;
+}
+
+// Xóa đúng các ảnh đã xem trước. Server kiểm tra lại: ảnh vừa được dùng sẽ nằm trong `skipped`.
+export async function cleanupOrphanImages(publicIds, { force = false } = {}) {
+  const { data } = await api.post("/admin/maintenance/orphan-images/cleanup", { publicIds, force });
+  return data;
+}

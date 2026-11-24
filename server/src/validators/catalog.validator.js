@@ -212,3 +212,24 @@ export function parseListQuery(query = {}, { maxLimit = 100, defaultLimit = 20 }
     status: ['active', 'inactive'].includes(query.status) ? query.status : 'all',
   };
 }
+
+// POST /api/admin/maintenance/orphan-images/cleanup { publicIds: string[], force?: boolean }
+// Bắt buộc gửi danh sách: admin chỉ xóa đúng những ảnh đã xem trước.
+export const MAX_CLEANUP_IDS = 1000;
+
+export function validateOrphanCleanup(body = {}) {
+  const errors = {};
+  const { publicIds, force } = body;
+  let ids = [];
+  if (!Array.isArray(publicIds) || !publicIds.length) {
+    errors.publicIds = 'Chưa chọn ảnh nào để xóa';
+  } else if (publicIds.length > MAX_CLEANUP_IDS) {
+    errors.publicIds = `Tối đa ${MAX_CLEANUP_IDS} ảnh mỗi lần`;
+  } else if (!publicIds.every(isOwnPublicId)) {
+    errors.publicIds = 'Có ảnh không thuộc thư mục của shop';
+  } else {
+    ids = [...new Set(publicIds)];
+  }
+  if (force !== undefined && typeof force !== 'boolean') errors.force = 'force phải là true/false';
+  return { errors, data: { publicIds: ids, force: force === true } };
+}

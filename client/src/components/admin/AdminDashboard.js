@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { adminListBrands, adminListCategories, adminListProducts } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
+import OrphanImagesCard from "./OrphanImagesCard";
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
@@ -55,6 +56,7 @@ export default function AdminDashboard() {
       <Link href="/admin/products/new" className="mt-6 inline-block rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">
         + Thêm sản phẩm
       </Link>
+      <OrphanImagesCard />
     </>
   );
 }
