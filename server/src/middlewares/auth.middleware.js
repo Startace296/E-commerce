@@ -1,0 +1,52 @@
+import mongoose from 'mongoose';
+import User from '../models/User.js';
+import AppError from '../utils/AppError.js';
+import { verifyAccessToken } from '../utils/token.js';
+import { ACCESS_COOKIE } from '../utils/authCookie.js';
+
+// Lấy access token từ cookie httpOnly (trình duyệt). Header "Authorization: Bearer" chỉ là
+// phương án dự phòng cho client không dùng cookie (Postman, app mobile...).
+function getAccessToken(req) {
+  const fromCookie = req.cookies?.[ACCESS_COOKIE];
+  if (fromCookie) return fromCookie;
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  return scheme === 'Bearer' && token ? token : null;
+}
+
+// Yêu cầu đã đăng nhập: verify chữ ký + hạn của access token (JWT).
+// Hết hạn -> 401, client tự gọi /auth/refresh rồi gửi lại request.
+// Express 5 tự chuyển lỗi của async middleware sang errorHandler.
+export async function protect(req, res, next) {
+  const token = getAccessToken(req);
+  if (!token) throw new AppError('Bạn chưa đăng nhập', 401);
+
+  let payload;
+  try {
+    payload = verifyAccessToken(token);
+  } catch (err) {
+    const msg = err.name === 'TokenExpiredError' ? 'Phiên đăng nhập đã hết hạn' : 'Token không hợp lệ';
+    throw new AppError(msg, 401);
+  }
+
+  if (!mongoose.isValidObjectId(payload.id)) throw new AppError('Token không hợp lệ', 401);
+
+  const user = await User.findById(payload.id).select('+passwordChangedAt');
+  if (!user) throw new AppError('Tài khoản không còn tồn tại', 401);
+
+  // Mật khẩu đã đổi sau khi token được cấp -> token cũ (của thiết bị khác) hết hiệu lực ngay,
+  // không phải chờ tới 15 phút. Refresh token của các thiết bị đó cũng đã bị thu hồi.
+  if (user.changedPasswordAfter(payload.iat)) {
+    throw new AppError('Mật khẩu đã được thay đổi, vui lòng đăng nhập lại', 401);
+  }
+
+  req.user = user;
+  next();
+}
+
+// Dùng sau protect
+export function isAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return next(new AppError('Bạn không có quyền truy cập', 403));
+  }
+  next();
+}

@@ -1,0 +1,58 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+
+export const ROLES = ['user', 'admin'];
+const SALT_ROUNDS = 10;
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: [true, 'Vui lòng nhập họ tên'], trim: true, maxlength: 50 },
+    email: {
+      type: String,
+      required: [true, 'Vui lòng nhập email'],
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^\S+@\S+\.\S+$/, 'Email không hợp lệ'],
+    },
+    password: {
+      type: String,
+      required: [true, 'Vui lòng nhập mật khẩu'],
+      minlength: [6, 'Mật khẩu tối thiểu 6 ký tự'],
+      select: false,
+    },
+    role: { type: String, enum: ROLES, default: 'user' },
+    // Thời điểm đổi mật khẩu gần nhất. Access token cấp trước thời điểm này bị từ chối.
+    passwordChangedAt: { type: Date, select: false },
+  },
+  { timestamps: true }
+);
+
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
+  if (!this.isNew) this.passwordChangedAt = new Date();
+});
+
+// JWT ghi iat theo giây -> so sánh ở độ chính xác giây.
+// Token cấp CÙNG giây với lúc đổi mật khẩu vẫn hợp lệ (để phiên mới cấp ngay sau đó dùng được).
+userSchema.methods.changedPasswordAfter = function (jwtIat) {
+  if (!this.passwordChangedAt) return false;
+  return Math.floor(this.passwordChangedAt.getTime() / 1000) > jwtIat;
+};
+
+userSchema.methods.matchPassword = function (plain) {
+  return bcrypt.compare(plain, this.password);
+};
+
+// Không bao giờ trả password ra ngoài, kể cả khi đã select('+password')
+userSchema.set('toJSON', {
+  transform(doc, ret) {
+    delete ret.password;
+    delete ret.passwordChangedAt;
+    delete ret.__v;
+    return ret;
+  },
+});
+
+export default mongoose.models.User || mongoose.model('User', userSchema);
