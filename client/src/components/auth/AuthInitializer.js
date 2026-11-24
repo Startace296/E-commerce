@@ -3,11 +3,15 @@
 import { useEffect } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { getMe } from "@/services/auth.service";
+import { clearLegacyAuthStorage } from "@/lib/legacyStorage";
 
 // Đặt 1 lần trong root layout. Khi mở trang, hỏi server "tôi là ai?" qua /auth/me
 // (cookie httpOnly tự gửi kèm). Có user -> authenticated, không -> unauthenticated.
 export default function AuthInitializer() {
   useEffect(() => {
+    // Dọn token cũ trong localStorage do bản trước khi dùng cookie để lại
+    clearLegacyAuthStorage();
+
     let cancelled = false;
 
     getMe()

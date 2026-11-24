@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { nav, resetNav } from "../../helpers/navigation-mock";
 import { useAuthStore } from "@/store/authStore";
@@ -56,5 +56,20 @@ describe("RegisterForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Email đã được sử dụng");
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(useAuthStore.getState().status).toBe("unauthenticated");
+  });
+
+  it("đăng ký rồi đăng xuất: form được giữ lại (Next.js giữ trang ẩn) phải sạch, nút không kẹt", async () => {
+    register.mockResolvedValue({ _id: "1", name: "An", email: "an@test.com", role: "user" });
+    render(<RegisterForm />);
+    await fillForm({ name: "An", email: "an@test.com", password: "secret123", confirm: "secret123" });
+
+    expect(screen.getByRole("button", { name: "Đang tạo tài khoản..." })).toBeDisabled();
+    expect(screen.getByLabelText("Mật khẩu")).toHaveValue("");
+    expect(screen.getByLabelText("Nhập lại mật khẩu")).toHaveValue("");
+
+    act(() => useAuthStore.getState().clearUser());
+
+    expect(screen.getByRole("button", { name: "Đăng ký" })).toBeEnabled();
+    expect(screen.getByLabelText("Họ tên")).toHaveValue("");
   });
 });

@@ -49,6 +49,12 @@ export default function RegisterForm() {
         email: values.email.trim(),
         password: values.password,
       });
+      // Reset form ngay khi thành công. Next.js (cacheComponents) GIỮ trang này ở dạng ẩn
+      // kèm state khi chuyển trang; nếu không reset, lần sau quay lại (vd. sau khi đăng xuất)
+      // sẽ thấy form cũ: nút kẹt ở trạng thái đang gửi, mật khẩu cũ vẫn nằm trong ô.
+      // Trong lúc chờ chuyển trang, nút vẫn khóa nhờ status === "authenticated".
+      setValues(initial);
+      setSubmitting(false);
       // Đăng ký xong đăng nhập luôn
       setUser(user); // effect ở trên sẽ chuyển trang
     } catch (err) {
@@ -58,6 +64,9 @@ export default function RegisterForm() {
       setSubmitting(false);
     }
   };
+
+  // Đang gửi, hoặc đã đăng nhập và đang chờ chuyển trang
+  const busy = submitting || status === "authenticated";
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -103,10 +112,10 @@ export default function RegisterForm() {
       />
       <button
         type="submit"
-        disabled={submitting}
+        disabled={busy}
         className="mt-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {submitting ? "Đang tạo tài khoản..." : "Đăng ký"}
+        {busy ? "Đang tạo tài khoản..." : "Đăng ký"}
       </button>
       <p className="text-center text-sm text-zinc-600">
         Đã có tài khoản?{" "}

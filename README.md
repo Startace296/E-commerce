@@ -210,6 +210,7 @@ Vượt giới hạn thì trả `429` kèm thông báo tiếng Việt và các h
 ### 3.8 Store và gọi API phía client
 
 - **Store** ([`client/src/store/authStore.js`](client/src/store/authStore.js), Zustand): chỉ giữ `user` và `status` (`loading` / `authenticated` / `unauthenticated`). **Không lưu token**, cũng không ghi gì vào localStorage.
+- Trình duyệt từng chạy bản đầu (trước khi chuyển sang cookie) còn key `auth` trong localStorage chứa token cũ. [`AuthInitializer`](client/src/components/auth/AuthInitializer.js) xóa key này mỗi khi mở app ([`legacyStorage.js`](client/src/lib/legacyStorage.js)).
 - **[`AuthInitializer`](client/src/components/auth/AuthInitializer.js)**: khi mở trang, gọi `/auth/me` để biết đã đăng nhập hay chưa.
 - **Axios** ([`client/src/lib/api.js`](client/src/lib/api.js)): gặp `401` thì tự gọi `/auth/refresh` rồi gửi lại request. Nhiều request cùng bị 401 một lúc thì **chỉ gọi refresh một lần**. Refresh thất bại thì chuyển trạng thái sang `unauthenticated`.
 

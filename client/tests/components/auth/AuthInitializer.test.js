@@ -28,4 +28,28 @@ describe("AuthInitializer", () => {
     render(<AuthInitializer />);
     await waitFor(() => expect(useAuthStore.getState().status).toBe("unauthenticated"));
   });
+
+  it("xóa key 'auth' cũ trong localStorage (bản trước khi dùng cookie), không đụng key khác", async () => {
+    localStorage.setItem("auth", JSON.stringify({ state: { token: "eyJ.old", user: { name: "Lan" } }, version: 0 }));
+    localStorage.setItem("khac", "giu-nguyen");
+    getMe.mockResolvedValue({ name: "Lan", role: "user" });
+    render(<AuthInitializer />);
+
+    expect(localStorage.getItem("auth")).toBeNull();
+    expect(localStorage.getItem("khac")).toBe("giu-nguyen");
+    await waitFor(() => expect(useAuthStore.getState().status).toBe("authenticated"));
+  });
+
+  it("storage bị chặn (ném lỗi) -> vẫn chạy bình thường", async () => {
+    const spy = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    getMe.mockRejectedValue({ response: { status: 401 } });
+    try {
+      render(<AuthInitializer />);
+      await waitFor(() => expect(useAuthStore.getState().status).toBe("unauthenticated"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

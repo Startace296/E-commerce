@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { nav, resetNav } from "../../helpers/navigation-mock";
 import { useAuthStore } from "@/store/authStore";
@@ -82,5 +82,35 @@ describe("LoginForm", () => {
     useAuthStore.setState({ status: "authenticated", user });
     render(<LoginForm />);
     await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/"));
+  });
+
+  // Next.js (cacheComponents) giữ trang /login ở dạng ẩn kèm state sau khi chuyển trang.
+  // Đăng xuất rồi quay lại /login là thấy lại CHÍNH form này (không mount lại).
+  it("đăng nhập rồi đăng xuất: form được giữ lại phải sạch, nút không kẹt 'Đang đăng nhập...'", async () => {
+    login.mockResolvedValue(user);
+    render(<LoginForm />);
+    await fill("an@test.com", "secret123");
+
+    // Đang chờ chuyển trang: nút vẫn khóa, mật khẩu đã bị xóa khỏi ô
+    expect(screen.getByRole("button", { name: "Đang đăng nhập..." })).toBeDisabled();
+    expect(screen.getByLabelText("Mật khẩu")).toHaveValue("");
+    expect(screen.getByLabelText("Email")).toHaveValue("");
+
+    act(() => useAuthStore.getState().clearUser()); // đăng xuất, component vẫn còn
+
+    expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeEnabled();
+    expect(screen.getByLabelText("Mật khẩu")).toHaveValue("");
+
+    // Đăng nhập lại được bình thường
+    nav.router.replace.mockClear();
+    await fill("an@test.com", "secret123");
+    expect(login).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("đã đăng nhập sẵn mà vào /login: nút khóa trong lúc chuyển trang", () => {
+    useAuthStore.setState({ status: "authenticated", user });
+    render(<LoginForm />);
+    expect(screen.getByRole("button", { name: "Đang đăng nhập..." })).toBeDisabled();
   });
 });
