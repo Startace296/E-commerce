@@ -16,6 +16,15 @@ export default defineConfig({
       REFRESH_TOKEN_DAYS: '7',
       // Giá trị giả để env.js không báo thiếu; kết nối thật do tests/setup.js quản lý
       MONGO_URI: 'mongodb://127.0.0.1:1/unused',
+      // Ghim cấu hình Cloudinary: dotenv không ghi đè biến đã có, nên server/.env của máy
+      // (vd. CLOUDINARY_FOLDER=cosmetics-shop-dev, key thật) không lọt vào test.
+      // Test dùng thư mục mặc định và không bao giờ gọi Cloudinary thật.
+      CLOUDINARY_CLOUD_NAME: '',
+      CLOUDINARY_API_KEY: '',
+      CLOUDINARY_API_SECRET: '',
+      CLOUDINARY_FOLDER: 'cosmetics-shop',
+      IMAGE_CLEANUP_INTERVAL_HOURS: '24',
+      IMAGE_CLEANUP_MIN_AGE_HOURS: '24',
     },
   },
 });
