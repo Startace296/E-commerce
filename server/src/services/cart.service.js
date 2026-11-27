@@ -151,3 +151,49 @@ export async function clearCart(userId) {
   await Cart.updateOne({ user: userId }, { $set: { items: [] } });
   return describeCart(null);
 }
+
+// ---------- Giỏ hàng của khách chưa đăng nhập (lưu ở trình duyệt) ----------
+
+/** Xem giỏ của khách chưa đăng nhập: cùng định dạng với getCart, giá / tồn kho đọc mới từ DB */
+export async function previewItems(items) {
+  // Dòng giỏ ở trình duyệt chưa có _id: dùng variantId làm id dòng
+  return describeCart({
+    items: items.map((i) => ({ _id: i.variantId, product: i.productId, variant: i.variantId, quantity: i.quantity })),
+  });
+}
+
+/**
+ * Đăng nhập xong: gộp giỏ ở trình duyệt vào giỏ của tài khoản.
+ * Cộng thêm vào số đã có, không vượt tồn kho / MAX_LINE_QUANTITY; bỏ món ngừng bán, hết hàng.
+ * @returns {{ cart, notes: string[] }} notes: các món không thêm được hoặc bị giảm số lượng
+ */
+export async function mergeItems(userId, items) {
+  const products = await Product.find({ _id: { $in: items.map((i) => i.productId) } });
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+  let notes = [];
+
+  const cart = await mutateCart(userId, (c) => {
+    notes = []; // mutateCart có thể chạy lại khi xung đột
+    for (const g of items) {
+      const product = byId.get(String(g.productId));
+      const variant = product?.isActive ? product.variants.id(g.variantId) : null;
+      if (!variant) {
+        notes.push(`${product?.name ?? 'Một sản phẩm'} đã ngừng bán nên không được thêm vào giỏ`);
+        continue;
+      }
+      const label = `${product.name} (${variant.name})`;
+      const line = c.items.find((i) => i.product.equals(product._id) && i.variant.equals(variant._id));
+      const current = line?.quantity ?? 0;
+      const wanted = Math.min(current + g.quantity, variant.stock, MAX_LINE_QUANTITY);
+      if (wanted <= current) {
+        notes.push(variant.stock <= 0 ? `${label} đã hết hàng` : `${label}: giỏ hàng đã có đủ số lượng còn lại (${variant.stock})`);
+        continue;
+      }
+      if (wanted < current + g.quantity) notes.push(`${label} chỉ còn ${variant.stock} sản phẩm, giỏ hàng có ${wanted}`);
+      if (line) line.quantity = wanted;
+      else if (c.items.length >= MAX_CART_LINES) notes.push(`Giỏ hàng đã đủ ${MAX_CART_LINES} sản phẩm, không thêm được ${label}`);
+      else c.items.push({ product: product._id, variant: variant._id, quantity: wanted });
+    }
+  });
+  return { cart: await describeCart(cart), notes };
+}

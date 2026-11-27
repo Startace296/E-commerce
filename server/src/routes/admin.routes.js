@@ -2,6 +2,8 @@ import { Router } from 'express';
 import * as c from '../controllers/catalog.controller.js';
 import { deleteUploadedImage, uploadProductImage } from '../controllers/upload.controller.js';
 import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/maintenance.controller.js';
+import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../controllers/adminOrder.controller.js';
+import { validateOrderStatus } from '../validators/shop.validator.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
@@ -38,6 +40,11 @@ router.delete('/products/:id', c.adminDeleteProduct);
 
 router.post('/uploads/images', requireCloudinary, singleImage('image'), uploadProductImage);
 router.delete('/uploads/images', requireCloudinary, deleteUploadedImage);
+
+// Đơn hàng
+router.get('/orders', adminListOrders);
+router.get('/orders/:orderNumber', adminGetOrder);
+router.patch('/orders/:orderNumber/status', validate(validateOrderStatus), adminUpdateOrderStatus);
 
 // Dọn ảnh mồ côi trên Cloudinary (nút ở trang /admin)
 router.get('/maintenance/orphan-images', requireCloudinary, previewOrphanImages);

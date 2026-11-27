@@ -4,9 +4,16 @@ import { protect } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { orderLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validateAddress, validateProfile } from '../validators/account.validator.js';
-import { validateCancel, validateCartAdd, validateCartQuantity, validateCheckout } from '../validators/shop.validator.js';
+import {
+  validateCancel,
+  validateCartAdd,
+  validateCartItems,
+  validateCartPreview,
+  validateCartQuantity,
+  validateCheckout,
+} from '../validators/shop.validator.js';
 
-// Mọi route ở đây cần đăng nhập (protect đặt một lần cho cả router)
+// Mọi route ở đây cần đăng nhập (protect đặt một lần cho cả router), trừ /cart/preview
 
 export const accountRoutes = Router()
   .use(protect)
@@ -18,7 +25,10 @@ export const accountRoutes = Router()
   .patch('/addresses/:id/default', c.setDefaultAddress);
 
 export const cartRoutes = Router()
+  // Giỏ của khách chưa đăng nhập nằm ở trình duyệt: server chỉ tính giá / tồn kho, không lưu gì
+  .post('/preview', validate(validateCartPreview), c.previewCart)
   .use(protect)
+  .post('/merge', validate(validateCartItems), c.mergeCart)
   .get('/', c.getCart)
   .delete('/', c.clearCart)
   .post('/items', validate(validateCartAdd), c.addCartItem)

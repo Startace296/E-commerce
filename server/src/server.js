@@ -2,6 +2,7 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { startImageCleanupJob } from './jobs/imageCleanup.job.js';
+import { startOrderAutoCancelJob } from './jobs/orderAutoCancel.job.js';
 
 async function start() {
   try {
@@ -13,10 +14,15 @@ async function start() {
     if (cleanupJob) {
       console.log(`Dọn ảnh mồ côi Cloudinary mỗi ${env.imageCleanup.intervalHours} giờ`);
     }
+    const autoCancelJob = startOrderAutoCancelJob();
+    if (autoCancelJob) {
+      console.log(`Tự hủy đơn chờ xác nhận quá ${env.orderAutoCancel.afterHours} giờ`);
+    }
 
     const shutdown = async (signal) => {
       console.log(`${signal} received, shutting down...`);
       cleanupJob?.stop();
+      autoCancelJob?.stop();
       server.close(async () => {
         await disconnectDB();
         process.exit(0);

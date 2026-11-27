@@ -9,7 +9,19 @@ export const ORDER_STATUSES = {
   delivered: 'Đã giao',
   cancelled: 'Đã hủy',
 };
-export const CANCELLABLE_STATUSES = ['pending'];
+export const CANCELLABLE_STATUSES = ['pending']; // khách tự hủy
+
+// Chuyển trạng thái hợp lệ (admin). Hủy ở bất kỳ bước nào trước "Đã giao" đều hoàn kho.
+export const ORDER_TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['shipping', 'cancelled'],
+  shipping: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+
+// Ai đổi trạng thái: khách, admin, hay hệ thống (tự hủy đơn quá hạn)
+export const STATUS_ACTORS = ['customer', 'admin', 'system'];
 export const PAYMENT_METHODS = { cod: 'Thanh toán khi nhận hàng (COD)' };
 
 // Dòng đơn hàng: CHỤP LẠI tên, biến thể, giá, ảnh tại thời điểm mua. Sau này admin đổi giá,
@@ -35,6 +47,7 @@ const statusEntrySchema = new mongoose.Schema(
     status: { type: String, enum: Object.keys(ORDER_STATUSES), required: true },
     at: { type: Date, default: Date.now },
     note: { type: String, default: '' },
+    by: { type: String, enum: STATUS_ACTORS, default: 'customer' },
   },
   { _id: false }
 );
@@ -55,12 +68,15 @@ const orderSchema = new mongoose.Schema(
     statusHistory: { type: [statusEntrySchema], default: [] },
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, trim: true, maxlength: 300, default: '' },
+    cancelledBy: { type: String, enum: [...STATUS_ACTORS, null], default: null },
   },
   { timestamps: true }
 );
 
 // Lịch sử đơn của một user, mới nhất trước
 orderSchema.index({ user: 1, createdAt: -1 });
+// Trang quản lý đơn (lọc theo trạng thái) và job tự hủy đơn "Chờ xác nhận" quá hạn
+orderSchema.index({ status: 1, createdAt: -1 });
 
 orderSchema.set('toJSON', {
   transform(doc, ret) {
