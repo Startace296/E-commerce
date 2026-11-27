@@ -28,6 +28,10 @@ export default defineConfig({
       // Không gọi sang trang khách thật khi chạy test
       STOREFRONT_URL: '',
       REVALIDATE_SECRET: '',
+      // Không gửi email thật, không bật job tự hủy đơn khi test
+      SMTP_HOST: '',
+      ORDER_AUTO_CANCEL_HOURS: '72',
+      MONGO_TRANSACTIONS: 'auto',
     },
   },
 });
