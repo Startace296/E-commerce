@@ -2,6 +2,7 @@ import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import AuthInitializer from "@/components/auth/AuthInitializer";
+import CartSync from "@/components/cart/CartSync";
 
 const beVietnam = Be_Vietnam_Pro({
   variable: "--font-be-vietnam",
@@ -22,6 +23,7 @@ export default function RootLayout({ children }) {
     <html lang="vi" className={`${beVietnam.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <AuthInitializer />
+        <CartSync />
         <Header />
         {children}
       </body>

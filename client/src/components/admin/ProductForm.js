@@ -97,6 +97,9 @@ export default function ProductForm({ product = null }) {
       skinTypes: Object.keys(SKIN_TYPES).filter((k) => values.skinTypes.includes(k)),
       images,
       variants: variants.map(rowToVariant),
+      // Sửa: gửi thời điểm sản phẩm được tải. Có đơn hàng trừ kho trong lúc đang sửa thì server
+      // trả 409, không để tồn kho cũ trong form ghi đè số mới.
+      ...(isEdit && product.updatedAt && { updatedAt: product.updatedAt }),
     };
 
     setSubmitting(true);

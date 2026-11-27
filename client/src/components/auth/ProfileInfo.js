@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { logoutAll } from "@/services/auth.service";
 import { parseApiError } from "@/lib/api";
 import ChangePasswordForm from "./ChangePasswordForm";
+import ProfileForm from "@/components/account/ProfileForm";
+import AddressBook from "@/components/account/AddressBook";
 
 export default function ProfileInfo() {
   const router = useRouter();
@@ -30,24 +33,36 @@ export default function ProfileInfo() {
     }
   };
 
-  const rows = [
-    ["Họ tên", user.name],
-    ["Email", user.email],
-    ["Vai trò", user.role === "admin" ? "Quản trị viên" : "Khách hàng"],
-    ["Ngày tham gia", user.createdAt ? new Date(user.createdAt).toLocaleDateString("vi-VN") : "—"],
-  ];
-
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">Tài khoản của tôi</h1>
-      <dl className="mt-6 divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 px-5 py-3 text-sm">
-            <dt className="text-zinc-500">{label}</dt>
-            <dd className="font-medium text-zinc-900">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Tài khoản của tôi</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {user.role === "admin" ? "Quản trị viên" : "Khách hàng"}
+            {user.createdAt && ` · Tham gia ${new Date(user.createdAt).toLocaleDateString("vi-VN")}`}
+          </p>
+        </div>
+        <Link href="/orders" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:border-rose-300 hover:text-rose-700">
+          Đơn hàng của tôi →
+        </Link>
+      </div>
+
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5" aria-labelledby="profile-heading">
+        <h2 id="profile-heading" className="text-sm font-semibold text-zinc-900">
+          Thông tin cá nhân
+        </h2>
+        {/* key: user đổi (vd. đăng nhập tài khoản khác) thì form điền lại */}
+        <ProfileForm key={user._id} user={user} />
+      </section>
+
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5" aria-labelledby="address-heading">
+        <h2 id="address-heading" className="text-sm font-semibold text-zinc-900">
+          Sổ địa chỉ
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600">Địa chỉ mặc định được chọn sẵn khi đặt hàng.</p>
+        <AddressBook />
+      </section>
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-zinc-900">Đổi mật khẩu</h2>

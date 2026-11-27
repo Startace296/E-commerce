@@ -1,0 +1,20 @@
+// Trạng thái đơn hàng (khớp server/src/models/Order.js)
+export const ORDER_STATUS = {
+  pending: { label: "Chờ xác nhận", tone: "bg-amber-100 text-amber-800" },
+  confirmed: { label: "Đã xác nhận", tone: "bg-sky-100 text-sky-800" },
+  shipping: { label: "Đang giao", tone: "bg-indigo-100 text-indigo-800" },
+  delivered: { label: "Đã giao", tone: "bg-emerald-100 text-emerald-800" },
+  cancelled: { label: "Đã hủy", tone: "bg-zinc-200 text-zinc-700" },
+};
+
+export const PAYMENT_METHODS = { cod: "Thanh toán khi nhận hàng (COD)" };
+
+// Khách chỉ tự hủy được khi đơn chưa được xác nhận
+export const canCancel = (status) => status === "pending";
+
+export const statusLabel = (status) => ORDER_STATUS[status]?.label ?? status;
+
+const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+export const formatDateTime = (value) => (value ? dateTime.format(new Date(value)) : "—");
+
+export const formatAddress = (a) => (a ? [a.street, a.ward, a.district, a.province].filter(Boolean).join(", ") : "");
