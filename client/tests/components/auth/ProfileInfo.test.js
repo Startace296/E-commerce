@@ -8,8 +8,10 @@ import ProfileInfo from "@/components/auth/ProfileInfo";
 
 vi.mock("next/navigation", async () => (await import("../../helpers/navigation-mock")).navigationMock());
 vi.mock("@/services/auth.service", () => ({ logoutAll: vi.fn(), changePassword: vi.fn() }));
+// Sổ địa chỉ / sửa hồ sơ trong trang: không gọi API thật (test riêng ở tests/components/account)
+vi.mock("@/services/shop.service", () => ({ listAddresses: vi.fn(async () => []), updateProfile: vi.fn() }));
 
-const user = { name: "Lan", email: "lan@test.com", role: "user", createdAt: "2026-01-15T00:00:00Z" };
+const user = { _id: "u1", name: "Lan", email: "lan@test.com", phone: "0912345678", role: "user", createdAt: "2026-01-15T00:00:00Z" };
 
 beforeEach(() => {
   resetNav({ pathname: "/profile" });
@@ -17,11 +19,15 @@ beforeEach(() => {
 });
 
 describe("ProfileInfo", () => {
-  it("hiển thị thông tin user", () => {
+  it("hiển thị thông tin user (sửa được họ tên, SĐT; email chỉ xem), sổ địa chỉ, link đơn hàng", async () => {
     render(<ProfileInfo />);
-    expect(screen.getByText("Lan")).toBeInTheDocument();
-    expect(screen.getByText("lan@test.com")).toBeInTheDocument();
-    expect(screen.getByText("Khách hàng")).toBeInTheDocument();
+    expect(screen.getByLabelText("Họ tên")).toHaveValue("Lan");
+    expect(screen.getByLabelText("Số điện thoại")).toHaveValue("0912345678");
+    expect(screen.getByLabelText("Email")).toHaveValue("lan@test.com");
+    expect(screen.getByLabelText("Email")).toBeDisabled();
+    expect(screen.getByText(/Khách hàng/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Đơn hàng của tôi/ })).toHaveAttribute("href", "/orders");
+    expect(await screen.findByText("Chưa có địa chỉ nào.")).toBeInTheDocument();
   });
 
   it("đăng xuất khỏi tất cả thiết bị sau khi xác nhận", async () => {
