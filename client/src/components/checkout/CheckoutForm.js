@@ -9,6 +9,7 @@ import FormField from "@/components/ui/FormField";
 import { CartSummary } from "@/components/cart/CartView";
 import { getCart, listAddresses, placeOrder } from "@/services/shop.service";
 import { useCartStore } from "@/store/cartStore";
+import { waitForGuestMerge } from "@/lib/guestCart";
 import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { formatAddress, PAYMENT_METHODS } from "@/lib/orders";
@@ -43,7 +44,8 @@ export default function CheckoutForm() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getCart(), listAddresses()])
+    // Vừa đăng nhập từ giỏ của khách: chờ gộp giỏ xong rồi mới tải, tránh thấy "giỏ trống"
+    Promise.all([waitForGuestMerge().then(() => getCart()), listAddresses()])
       .then(([c, list]) => {
         if (cancelled) return;
         setCart(c);

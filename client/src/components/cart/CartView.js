@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import CatalogImage from "@/components/ui/CatalogImage";
 import QuantityStepper from "./QuantityStepper";
-import { getCart, removeCartItem, updateCartItem } from "@/services/shop.service";
+import { getCart, previewCart, removeCartItem, updateCartItem } from "@/services/shop.service";
+import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
+import { guestCart, waitForGuestMerge } from "@/lib/guestCart";
 import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { productUrl } from "@/lib/catalog";
@@ -101,15 +103,23 @@ function CartLine({ item, busy, onQuantity, onRemove }) {
   );
 }
 
+// Giỏ hàng cho cả 2 trường hợp:
+// - Đã đăng nhập: giỏ của tài khoản (chờ gộp giỏ trình duyệt xong, nếu vừa đăng nhập)
+// - Chưa đăng nhập: giỏ ở trình duyệt, giá / tồn kho hỏi server; đặt hàng cần đăng nhập
 export default function CartView() {
+  const status = useAuthStore((s) => s.status);
+  const isGuest = status === "unauthenticated";
   const syncFrom = useCartStore((s) => s.syncFrom);
+  const mergeNotes = useCartStore((s) => s.mergeNotes);
   const [cart, setCart] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
 
   useEffect(() => {
+    if (status === "loading") return undefined;
     let cancelled = false;
-    getCart()
+    const load = isGuest ? previewCart(guestCart.items()) : waitForGuestMerge().then(() => getCart());
+    load
       .then((c) => {
         if (cancelled) return;
         setCart(c);
@@ -119,7 +129,20 @@ export default function CartView() {
     return () => {
       cancelled = true;
     };
-  }, [syncFrom]);
+  }, [status, isGuest, syncFrom]);
+
+  // Thông báo gộp giỏ chỉ hiện một lần
+  useEffect(() => () => useCartStore.getState().clearMergeNotes(), []);
+
+  // Khách chưa đăng nhập: sửa giỏ ở trình duyệt rồi hỏi lại server giá / tồn kho
+  const guestAction = (mutate) => async () => {
+    mutate();
+    return previewCart(guestCart.items());
+  };
+  const onQuantity = (item, q) =>
+    run(item._id, isGuest ? guestAction(() => guestCart.setQuantity(item.variantId, q)) : () => updateCartItem(item._id, q));
+  const onRemove = (item) =>
+    run(item._id, isGuest ? guestAction(() => guestCart.remove(item.variantId)) : () => removeCartItem(item._id));
 
   const run = async (itemId, action) => {
     setBusyId(itemId);
@@ -135,7 +158,7 @@ export default function CartView() {
     }
   };
 
-  if (!cart) {
+  if (!cart || status === "loading") {
     return error ? (
       <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
         {error}
@@ -159,6 +182,16 @@ export default function CartView() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <section className="rounded-xl border border-zinc-200 bg-white px-5">
+        {mergeNotes.length > 0 && (
+          <div role="status" className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p className="font-medium">Giỏ hàng trước khi đăng nhập đã được gộp vào tài khoản:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {mergeNotes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {error && (
           <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
@@ -170,8 +203,8 @@ export default function CartView() {
               key={item._id}
               item={item}
               busy={busyId === item._id}
-              onQuantity={(q) => run(item._id, () => updateCartItem(item._id, q))}
-              onRemove={() => run(item._id, () => removeCartItem(item._id))}
+              onQuantity={(q) => onQuantity(item, q)}
+              onRemove={() => onRemove(item)}
             />
           ))}
         </ul>
@@ -184,7 +217,17 @@ export default function CartView() {
               Một số sản phẩm đã hết hàng hoặc không đủ số lượng. Vui lòng sửa lại trước khi đặt hàng.
             </p>
           )}
-          {cart.canCheckout ? (
+          {isGuest && cart.canCheckout ? (
+            <>
+              <Link
+                href="/login?redirect=%2Fcheckout"
+                className="mt-4 block rounded-lg bg-rose-600 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-rose-700"
+              >
+                Đăng nhập để đặt hàng
+              </Link>
+              <p className="mt-2 text-center text-xs text-zinc-500">Giỏ hàng sẽ được chuyển vào tài khoản sau khi đăng nhập.</p>
+            </>
+          ) : cart.canCheckout ? (
             <Link
               href="/checkout"
               className="mt-4 block rounded-lg bg-rose-600 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-rose-700"
