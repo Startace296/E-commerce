@@ -77,6 +77,15 @@ export const changePasswordLimiter = createLimiter({
   message: 'Bạn đã nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });
 
+// Đặt hàng: 10 đơn / 10 phút / tài khoản (kể cả đơn lỗi) -> chống script tạo đơn rác giữ kho.
+// Đặt SAU protect.
+export const orderLimiter = createLimiter({
+  windowMs: 10 * MIN,
+  limit: 10,
+  keyGenerator: (req) => `order|${req.user?._id}`,
+  message: 'Bạn đặt hàng quá nhiều lần. Vui lòng thử lại sau ít phút.',
+});
+
 // Dùng trong test để mỗi test bắt đầu với bộ đếm sạch
 export async function resetRateLimits() {
   await Promise.all(stores.map((s) => s.resetAll()));

@@ -185,9 +185,21 @@ export function validateProduct(body = {}) {
     errors.isActive = 'Trạng thái không hợp lệ';
   }
 
+  // Khi sửa: thời điểm sản phẩm được tải vào form (updatedAt). Server từ chối nếu sản phẩm đã đổi
+  // từ lúc đó (vd. khách đặt hàng làm giảm tồn kho), tránh form ghi đè tồn kho cũ lên số mới.
+  let expectedUpdatedAt;
+  if (body.updatedAt !== undefined) {
+    const t = typeof body.updatedAt === 'string' ? new Date(body.updatedAt) : null;
+    if (!t || Number.isNaN(t.getTime())) errors.updatedAt = 'Thời điểm cập nhật không hợp lệ';
+    else expectedUpdatedAt = t;
+  }
+
   return {
     errors,
-    data: { name, slug, description, ingredients, usage, skinTypes, category, brand, images, variants, isActive },
+    data: {
+      name, slug, description, ingredients, usage, skinTypes, category, brand, images, variants, isActive,
+      ...(expectedUpdatedAt && { expectedUpdatedAt }),
+    },
   };
 }
 
