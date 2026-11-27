@@ -10,6 +10,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 1: Xác thực người dùng**
 - **Giai đoạn 2: Dữ liệu sản phẩm và trang Admin cơ bản**
 - **Giai đoạn 3: Phía khách xem sản phẩm**
+- **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 
 ---
 
@@ -177,6 +178,16 @@ Các commit theo thứ tự thời gian:
 | 36 | `test: bộ test cho xóa cache trang khách` | |
 | 37 | `docs: README cập nhật cache ngay` | |
 
+**Giai đoạn 4** (nhánh `feature/giai-doan-4`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 38 | `feat(server): giỏ hàng, đặt hàng, hủy đơn, hồ sơ và sổ địa chỉ` | Model Cart, Order; API `/api/cart`, `/api/orders`, `/api/account` (mục 3.24 – 3.27) |
+| 39 | `test(server): bộ test cho giỏ hàng, đặt hàng, sổ địa chỉ` | |
+| 40 | `feat(client): giỏ hàng, thanh toán, đơn hàng, hồ sơ` | Trang `/cart`, `/checkout`, `/orders`, `/profile` (mục 3.28) |
+| 41 | `test(client): bộ test cho giỏ hàng, thanh toán, đơn hàng, hồ sơ` | |
+| 42 | `docs: README giai đoạn 4` | |
+
 Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
 
 1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
@@ -208,6 +219,16 @@ Giai đoạn 3:
 21. **Trang chi tiết**: gallery ảnh, chọn biến thể đổi giá và tồn kho, tab Mô tả / Thành phần / Cách dùng
 22. **Sản phẩm liên quan**
 23. **Trang khách cập nhật ngay khi admin lưu** (không đợi cache hết hạn)
+
+Giai đoạn 4:
+
+24. **Model Cart, Order**
+25. **API giỏ hàng**: thêm, sửa số lượng, xóa, kiểm tra tồn kho
+26. **Trang giỏ hàng**, badge số lượng trên header, nút "Thêm vào giỏ" ở trang chi tiết
+27. **Trang thanh toán**: địa chỉ (chọn trong sổ hoặc nhập mới), ghi chú, COD
+28. **API tạo đơn**: lấy giá từ DB, kiểm tra tồn kho, trừ kho, lưu giá tại thời điểm mua, xóa giỏ
+29. **Đặt hàng thành công, lịch sử đơn, chi tiết đơn, hủy đơn (hoàn kho)**
+30. **Trang hồ sơ**: sửa thông tin, đổi mật khẩu, sổ địa chỉ
 
 ---
 
@@ -603,6 +624,79 @@ Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy d�
 - Đường dẫn là `/internal/revalidate`, **không** nằm dưới `/api/*`, vì `/api/*` được chuyển tiếp sang Express.
 - **Đã kiểm tra thật** (bản production): admin sửa giá 260.000 ₫ → 261.000 ₫, lượt xem ngay sau đó thấy 261.000 ₫. Đối chứng khi không cấu hình: lượt xem ngay sau đó vẫn là 260.000 ₫.
 
+
+### 3.24 Giỏ hàng
+
+[`Cart.js`](server/src/models/Cart.js) · [`cart.service.js`](server/src/services/cart.service.js)
+
+- **Mỗi user một giỏ, lưu trên server** (theo tài khoản, dùng được trên nhiều thiết bị). Khách chưa đăng nhập bấm "Thêm vào giỏ" sẽ được đưa sang đăng nhập rồi quay lại đúng sản phẩm.
+- **Giỏ chỉ lưu sản phẩm, biến thể, số lượng; không lưu giá.** Mỗi lần xem giỏ, giá và tồn kho được đọc mới từ Product. Admin đổi giá thì giỏ hiện giá mới.
+- **Kiểm tra tồn kho:** thêm vào giỏ tính cả số đã có trong giỏ ("Chỉ còn 5 sản phẩm (giỏ hàng đã có 4)"). Tăng số lượng vượt tồn kho thì `409`; giảm số lượng luôn được phép. Tối đa 99 mỗi loại, 50 loại mỗi giỏ.
+- **Trạng thái từng dòng** khi xem giỏ: `ok` · `insufficient` (còn ít hơn số trong giỏ) · `out_of_stock` · `unavailable` (sản phẩm bị ẩn / xóa). Chỉ dòng `ok` được tính tiền; còn dòng khác thì `canCheckout = false`, nút đặt hàng bị khóa.
+- **Hai request sửa giỏ cùng lúc** (2 tab bấm "Thêm"): Cart bật `optimisticConcurrency`, request lưu sau bị báo lỗi phiên bản và tự làm lại, không mất số lượng.
+- **Phí giao hàng** (một chỗ duy nhất: [`pricing.js`](server/src/services/pricing.js)): 30.000 ₫, miễn phí từ 500.000 ₫. Giỏ hàng trả sẵn `subtotal`, `shippingFee`, `total` để client không tự tính.
+- Mọi API giỏ hàng trả về **cả giỏ**, client cập nhật badge từ `count` (tổng số lượng).
+
+### 3.25 Đặt hàng
+
+[`Order.js`](server/src/models/Order.js) · [`order.service.js`](server/src/services/order.service.js)
+
+```
+POST /api/orders { addressId | address, note, paymentMethod: "cod", expectedTotal }
+   │
+   ▼
+1. Lấy giỏ ra VÀ làm trống trong một lệnh (findOneAndUpdate)
+   └─ bấm "Đặt hàng" 2 lần / 2 tab: request sau thấy giỏ trống -> 400, không tạo 2 đơn
+2. Đọc giá, tồn kho HIỆN TẠI từ DB (bỏ qua mọi giá client gửi)
+   ├─ có món ngừng bán / không đủ hàng -> 409 liệt kê từng món
+   └─ tổng tiền khác expectedTotal (giá vừa đổi) -> 409 "tổng tiền mới là ..."
+3. Trừ kho từng món bằng lệnh có điều kiện:
+     updateOne({ variants: { $elemMatch: { _id, stock: { $gte: qty } } } }, { $inc: { stock: -qty, soldCount: +qty } })
+   └─ 2 khách mua món cuối cùng lúc: chỉ 1 lệnh khớp điều kiện, kho không bao giờ âm
+4. Lưu đơn: CHỤP LẠI tên, biến thể, SKU, ảnh, giá tại thời điểm mua
+5. Báo trang khách xóa cache (tồn kho, số đã bán vừa đổi)
+
+Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về giỏ
+```
+
+- **Không dùng transaction** của MongoDB: MongoDB chạy bằng Docker ở máy dev là standalone, không hỗ trợ transaction. Thay vào đó mỗi bước tự đảm bảo an toàn (lệnh có điều kiện, hoàn lại khi lỗi). Test có kịch bản 2 khách tranh món cuối, bấm đặt 2 lần cùng lúc, và trừ kho thất bại giữa chừng.
+- **Mã đơn** dạng `DH261127K3F9QZ` (DH + ngày + 6 ký tự, bỏ các ký tự dễ nhầm 0/O, 1/I/L).
+- **Trạng thái:** Chờ xác nhận → Đã xác nhận → Đang giao → Đã giao, hoặc Đã hủy. Mỗi lần đổi được ghi vào `statusHistory`. Giai đoạn này khách chỉ tạo và hủy; chuyển các trạng thái khác là việc của trang quản lý đơn (giai đoạn sau).
+- **Địa chỉ** trong đơn là bản chụp: sửa sổ địa chỉ sau đó không làm đổi đơn cũ. Có thể lưu địa chỉ vừa nhập vào sổ (`saveAddress`), không lưu trùng.
+- **Giới hạn**: 10 lần đặt hàng / 10 phút / tài khoản (chống tạo đơn rác để giữ kho).
+- **Admin sửa sản phẩm trong lúc có đơn hàng:** form sửa gửi kèm `updatedAt` lúc mở form. Nếu sản phẩm đã đổi từ lúc đó (ví dụ đơn hàng vừa trừ kho), server trả `409` và yêu cầu tải lại; nếu không, tồn kho cũ trong form sẽ ghi đè số đã bị trừ.
+
+### 3.26 Lịch sử, chi tiết, hủy đơn
+
+- Khách chỉ xem được đơn **của mình**; đơn của người khác trả `404` (không lộ là có tồn tại).
+- **Hủy đơn** chỉ khi còn "Chờ xác nhận". Đổi trạng thái có điều kiện trong một lệnh (`findOneAndUpdate({ status: "pending" })`) rồi mới hoàn kho, nên bấm hủy 2 lần cũng chỉ hoàn kho 1 lần. Hoàn kho trừ lại số đã bán; sản phẩm đã bị xóa thì bỏ qua phần hoàn kho của món đó, đơn vẫn hiện đúng nhờ dữ liệu đã chụp.
+
+### 3.27 Hồ sơ và sổ địa chỉ
+
+[`account.service.js`](server/src/services/account.service.js) · [`account.validator.js`](server/src/validators/account.validator.js)
+
+- Sửa **họ tên, số điện thoại**. Email chỉ xem (đổi email cần xác minh email mới, chưa làm).
+- **Số điện thoại** di động Việt Nam: nhận khoảng trắng, dấu chấm, gạch nối, `+84`; lưu dạng `0912345678`.
+- **Sổ địa chỉ** nằm trong User, tối đa 10 địa chỉ, luôn có đúng 1 địa chỉ mặc định (địa chỉ đầu tiên tự là mặc định; xóa địa chỉ mặc định thì địa chỉ khác thay thế). Địa chỉ mặc định được chọn sẵn ở trang thanh toán.
+- Đổi mật khẩu và "Đăng xuất khỏi tất cả thiết bị" giữ nguyên từ Giai đoạn 1.
+
+### 3.28 Giao diện giỏ hàng, thanh toán, đơn hàng
+
+| Trang | Nội dung |
+|---|---|
+| Trang chi tiết sản phẩm | Chọn số lượng (tối đa = tồn kho) + "Thêm vào giỏ hàng"; thông báo kèm link "Xem giỏ hàng" |
+| Header | Icon giỏ hàng + **badge** tổng số lượng (99+); link "Đơn hàng" |
+| `/cart` | Từng dòng: ảnh, phân loại, giá, ô số lượng, xóa, cảnh báo hết hàng / không đủ; tạm tính, phí giao, gợi ý "mua thêm X để miễn phí giao hàng" |
+| `/checkout` | Chọn địa chỉ trong sổ hoặc nhập địa chỉ mới (+ lưu vào sổ), ghi chú, COD, tóm tắt đơn. Gửi kèm tổng tiền đang thấy; giá đổi thì báo lỗi và tải lại giỏ |
+| `/checkout/success?order=...` | Cảm ơn, mã đơn, tổng tiền, địa chỉ (đọc lại từ server, không tin URL) |
+| `/orders` | Lịch sử đơn mới nhất trước, trạng thái, ảnh xem trước, "Xem thêm" |
+| `/orders/[mã đơn]` | Sản phẩm với giá lúc mua, địa chỉ, ghi chú, lịch sử trạng thái, hủy đơn kèm lý do |
+| `/profile` | Thông tin cá nhân, sổ địa chỉ, đổi mật khẩu, bảo mật |
+
+- Các trang này cần đăng nhập: thêm `/cart`, `/checkout`, `/orders` vào `proxy.js` và bọc `AuthGuard`.
+- [`CartSync`](client/src/components/cart/CartSync.js) trong layout: đăng nhập xong lấy số lượng giỏ cho badge, đăng xuất về 0. Store chỉ giữ **số lượng**, nội dung giỏ luôn lấy từ server.
+- Ô số lượng: nút -/+ cập nhật ngay; gõ trực tiếp chỉ gửi khi rời ô hoặc nhấn Enter (không gọi API theo từng phím).
+
 ---
 
 ## 4. Danh sách API
@@ -635,6 +729,23 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 - `minPrice`, `maxPrice`: số nguyên VND.
 - `sort`: `newest` (mặc định) · `oldest` · `price-asc` · `price-desc` · `name-asc` · `best-selling`
 
+**Giỏ hàng, đơn hàng, tài khoản** (tất cả cần đăng nhập, chỉ thao tác trên dữ liệu của chính mình):
+
+| Method | Endpoint | Body | Kết quả |
+|---|---|---|---|
+| GET | `/cart` | | `{ cart: { items, count, subtotal, shippingFee, total, freeShippingMin, canCheckout } }` |
+| POST | `/cart/items` | `productId, variantId, quantity?` | `201 { cart }`; vượt tồn kho `409` |
+| PATCH | `/cart/items/:itemId` | `quantity` | `{ cart }` |
+| DELETE | `/cart/items/:itemId`, `/cart` | | `{ cart }` (xóa một dòng / cả giỏ) |
+| POST | `/orders` | `addressId` hoặc `address {...}` + `saveAddress?`, `note?`, `paymentMethod: "cod"`, `expectedTotal?` | `201 { order }`; giỏ trống `400`; hết hàng / giá đổi `409`; quá 10 đơn / 10 phút `429` |
+| GET | `/orders` | Query `page, limit (≤50)` | `{ items, page, limit, total, totalPages }` |
+| GET | `/orders/:orderNumber` | | `{ order }`; đơn của người khác `404` |
+| POST | `/orders/:orderNumber/cancel` | `reason?` | `{ order }`; không còn "Chờ xác nhận" thì `409` |
+| PATCH | `/account/profile` | `name, phone` | `{ user }` |
+| GET / POST | `/account/addresses` | `fullName, phone, province, district, ward, street, isDefault?` | `{ addresses }` / `201 { address, addresses }`; đủ 10 địa chỉ `409` |
+| PUT / DELETE | `/account/addresses/:id` | như trên | `{ address, addresses }` / `{ addresses }` |
+| PATCH | `/account/addresses/:id/default` | | `{ addresses }` |
+
 **Admin** (tất cả cần đăng nhập và quyền admin):
 
 | Method | Endpoint | Body | Kết quả |
@@ -647,7 +758,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | DELETE | `/admin/brands/:id` | | `204`; còn sản phẩm thì `409` |
 | GET | `/admin/products` | Query như trên, thêm `status` (`all` / `active` / `inactive`); `category`, `brand` nhận id | Danh sách, kể cả sản phẩm ẩn |
 | GET | `/admin/products/:id` | | `{ product }` |
-| POST / PUT | `/admin/products`, `/admin/products/:id` | `name, slug?, description, ingredients, usage, skinTypes[], category, brand, images[], variants[], isActive` | `201` / `200 { product }`. `soldCount` gửi lên bị bỏ qua |
+| POST / PUT | `/admin/products`, `/admin/products/:id` | `name, slug?, description, ingredients, usage, skinTypes[], category, brand, images[], variants[], isActive`, khi sửa thêm `updatedAt?` | `201` / `200 { product }`. `soldCount` gửi lên bị bỏ qua. `updatedAt` khác bản hiện tại (sản phẩm vừa đổi) thì `409` |
 | PATCH | `/admin/products/:id/status` | `isActive` | Ẩn / hiện |
 | DELETE | `/admin/products/:id` | | `204`, xóa cả ảnh không còn dùng |
 | POST | `/admin/uploads/images` | multipart, field `image` | `201 { image: { url, publicId } }` |
@@ -673,18 +784,20 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   ├── routes/              # Định nghĩa endpoint, ghép middleware
 │   │   ├── middlewares/         # protect, isAdmin, validate, rateLimit, upload, error
 │   │   ├── validators/          # Kiểm tra và làm sạch dữ liệu vào
-│   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie
-│   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup
+│   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie (shop: giỏ, đơn, tài khoản)
+│   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup,
+│   │   │                        # cart, order, account, pricing (phí giao hàng), storefront
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi)
-│   │   ├── models/              # User, RefreshToken, Category, Brand, Product
+│   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order
 │   │   └── utils/               # AppError, token, cookie, slugify
 │   └── tests/
 └── client/
     ├── src/
-    │   ├── app/                 # Trang: /, /products, /products/[slug], /login, /register, /profile, /admin/*
-    │   ├── components/          # auth/*, admin/*, shop/* (trang khách), layout/Header, ui/FormField, ui/CatalogImage
+    │   ├── app/                 # Trang: /, /products, /products/[slug], /cart, /checkout, /orders, /login, /register, /profile, /admin/*
+    │   ├── components/          # auth/*, admin/*, shop/* (trang khách), cart/*, checkout/*, orders/*, account/*,
+    │   │                        # layout/Header, ui/FormField, ui/CatalogImage
     │   ├── services/            # Hàm gọi API
-    │   ├── store/               # Zustand store
+    │   ├── store/               # Zustand: authStore (user), cartStore (số lượng cho badge)
     │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá, imageLoader,
     │   │                        # catalog (bộ lọc <-> URL), catalog.server (lấy dữ liệu + cache)
     │   └── proxy.js             # Chặn route bảo vệ từ server
@@ -703,19 +816,21 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (242 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (282 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
   - Cập nhật cache trang khách: gửi đúng khóa / tag, bỏ qua khi chưa cấu hình, Next lỗi / sập / quá thời gian không làm hỏng thao tác admin, mỗi thao tác ghi của admin báo đúng tag, thao tác lỗi và thao tác đọc không báo.
+  - Giai đoạn 4: giỏ hàng (cộng dồn, vượt tồn kho tính cả số trong giỏ, trạng thái từng dòng, giá luôn mới, 2 request thêm cùng lúc, của người khác 404); đặt hàng (giá lấy từ DB dù client gửi giá giả, trừ kho + số đã bán, giá lúc mua giữ nguyên khi admin đổi giá, giỏ trống, không đủ hàng thì không trừ kho và giỏ giữ nguyên, giá đổi so với `expectedTotal`, **2 khách tranh món cuối chỉ 1 người mua được**, **bấm đặt 2 lần chỉ tạo 1 đơn**, trừ kho thất bại giữa chừng thì hoàn kho); hủy đơn (hoàn kho, hủy 2 lần chỉ hoàn 1 lần, không hủy được đơn đã xác nhận / của người khác); hồ sơ, sổ địa chỉ (mặc định, tối đa 10, của người khác 404); admin sửa sản phẩm bằng form cũ không ghi đè tồn kho vừa bị trừ. Đã thử cố ý bỏ điều kiện trừ kho: đúng các test liên quan báo lỗi.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (166 test)**: Vitest + React Testing Library + jsdom.
+- **Client (201 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
   - Tối ưu ảnh: loader Cloudinary / placehold.co, `srcset` của `next/image` thật dùng URL Cloudinary chứ không qua `/_next/image`.
   - Giai đoạn 3: đọc / tạo URL bộ lọc, thanh lọc (bật / tắt giữ bộ lọc khác, form giá giữ bộ lọc bằng input ẩn), sắp xếp, phân trang, chip bộ lọc, thẻ sản phẩm, chọn biến thể đổi giá / tồn kho / SKU, tab (cả bàn phím), gallery, form admin có trường mới.
   - Cập nhật cache trang khách: kiểm tra khóa (sai, thiếu, chưa cấu hình, quá ngắn), tag hợp lệ, route `POST /internal/revalidate` gọi `revalidateTag(tag, { expire: 0 })`.
+  - Giai đoạn 4: ô số lượng, thêm vào giỏ (chưa đăng nhập thì sang đăng nhập, hết hàng, lỗi tồn kho), badge giỏ hàng, đồng bộ badge khi đăng nhập / đăng xuất, trang giỏ (sửa, xóa, cảnh báo, khóa đặt hàng), thanh toán (chọn địa chỉ mặc định, địa chỉ mới, lỗi từng ô, 409 tải lại giỏ, giỏ trống), đặt hàng thành công, lịch sử đơn, chi tiết + hủy đơn, sửa hồ sơ, sổ địa chỉ.
 
 ---
 
@@ -729,3 +844,5 @@ npm test --prefix client     # chỉ client
 6. Tìm kiếm sản phẩm dùng regex trên `searchName`, đủ nhanh với vài nghìn sản phẩm. Lớn hơn nữa thì chuyển sang Atlas Search hoặc text index.
 7. **Cache trang khách** (mục 3.20, 3.23) nằm trong bộ nhớ của server Next.js. Chạy **nhiều instance** Next thì mỗi instance cache riêng, mà Express chỉ gọi được tới một địa chỉ `STOREFRONT_URL`: khi đó cần dùng cache dùng chung (`'use cache: remote'` + cache handler như Redis), hoặc chấp nhận các instance khác cập nhật sau khoảng 1 phút. Đặt `REVALIDATE_SECRET` là chuỗi ngẫu nhiên dài, khác nhau giữa dev và production.
 8. `API_URL` của client phải là địa chỉ **nội bộ** mà server Next.js gọi được tới Express (ví dụ `http://api:5000` trong Docker), không cần public ra Internet.
+9. **Đặt hàng không dùng transaction** (mục 3.25). Nếu server bị tắt đột ngột đúng giữa lúc trừ kho và lưu đơn, kho có thể bị trừ mà không có đơn (hiếm). Khi production dùng MongoDB replica set (Atlas luôn là replica set) thì nên chuyển bước 3 – 4 sang transaction.
+10. Đơn "Chờ xác nhận" giữ hàng cho tới khi bị hủy. Cần trang quản lý đơn cho admin (xác nhận / hủy) và có thể thêm job tự hủy đơn quá lâu không xác nhận.
