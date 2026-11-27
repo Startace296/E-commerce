@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { defaultVariant, discountPercent, stockStatus } from "@/lib/catalog";
+import AddToCart from "@/components/cart/AddToCart";
 
 const TONE = {
   in: "text-emerald-700",
@@ -10,7 +11,8 @@ const TONE = {
   out: "text-zinc-500",
 };
 
-// Chọn biến thể (dung tích / màu): đổi giá, giá gốc, % giảm, tồn kho, SKU theo biến thể đang chọn.
+// Chọn biến thể (dung tích / màu): đổi giá, giá gốc, % giảm, tồn kho, SKU theo biến thể đang chọn,
+// rồi chọn số lượng và thêm vào giỏ.
 export default function ProductPurchase({ product }) {
   const [selectedId, setSelectedId] = useState(() => defaultVariant(product)?._id);
   const variant = product.variants.find((v) => v._id === selectedId) || product.variants[0];
@@ -73,6 +75,9 @@ export default function ProductPurchase({ product }) {
           {variant.sku}
         </dd>
       </dl>
+
+      {/* key: đổi biến thể thì số lượng và thông báo về lại ban đầu */}
+      <AddToCart key={variant._id} product={product} variant={variant} />
     </div>
   );
 }

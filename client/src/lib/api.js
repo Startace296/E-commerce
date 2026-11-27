@@ -69,9 +69,9 @@ api.interceptors.response.use(
 export function parseApiError(error, fallback = "Đã có lỗi xảy ra, vui lòng thử lại") {
   const data = error?.response?.data;
   if (!error?.response) {
-    return { message: "Không kết nối được máy chủ", fieldErrors: {} };
+    return { message: "Không kết nối được máy chủ", fieldErrors: {}, status: 0 };
   }
-  return { message: data?.message || fallback, fieldErrors: data?.errors || {} };
+  return { message: data?.message || fallback, fieldErrors: data?.errors || {}, status: error.response.status };
 }
 
 export default api;

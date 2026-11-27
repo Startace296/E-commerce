@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { savedAddressSchema } from './schemas/address.schema.js';
 
 export const ROLES = ['user', 'admin'];
+export const MAX_ADDRESSES = 10;
 const SALT_ROUNDS = 10;
 
 const userSchema = new mongoose.Schema(
@@ -22,6 +24,13 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     role: { type: String, enum: ROLES, default: 'user' },
+    phone: { type: String, trim: true, maxlength: 15, default: '' },
+    // Sổ địa chỉ giao hàng (tối đa MAX_ADDRESSES), tối đa 1 địa chỉ isDefault
+    addresses: {
+      type: [savedAddressSchema],
+      default: [],
+      validate: [(v) => v.length <= MAX_ADDRESSES, `Tối đa ${MAX_ADDRESSES} địa chỉ`],
+    },
     // Thời điểm đổi mật khẩu gần nhất. Access token cấp trước thời điểm này bị từ chối.
     passwordChangedAt: { type: Date, select: false },
   },

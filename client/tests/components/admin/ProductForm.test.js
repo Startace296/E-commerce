@@ -136,6 +136,7 @@ describe("ProductForm - sửa", () => {
     category: "c2",
     brand: { _id: "b1", name: "Klairs" },
     isActive: false,
+    updatedAt: "2026-11-27T10:00:00.000Z",
     images: [img(1), img(2)],
     variants: [{ _id: "v1", name: "180ml", sku: "T-180", price: 345000, compareAtPrice: null, stock: 4 }],
   };
@@ -160,6 +161,8 @@ describe("ProductForm - sửa", () => {
     expect(body.variants).toEqual([{ _id: "v1", name: "180ml", sku: "T-180", price: "300000", compareAtPrice: null, stock: "4" }]);
     expect(body.images).toEqual([img(1), img(2)]);
     expect(body.isActive).toBe(false);
+    // Giai đoạn 4: gửi updatedAt để server chặn ghi đè tồn kho vừa bị đơn hàng trừ
+    expect(body.updatedAt).toBe("2026-11-27T10:00:00.000Z");
     // Sản phẩm cũ (trước giai đoạn 3) chưa có các trường mới -> gửi giá trị rỗng, không lỗi
     expect(body).toMatchObject({ skinTypes: [], ingredients: "", usage: "" });
   });

@@ -18,9 +18,9 @@ export function proxy(request) {
   return NextResponse.redirect(url);
 }
 
-// Danh sách trang cần đăng nhập. Thêm route mới cần bảo vệ vào đây
-// (ví dụ "/orders/:path*", "/checkout/:path*").
+// Danh sách trang cần đăng nhập. Thêm route mới cần bảo vệ vào đây.
+// Giỏ hàng lưu trên server theo tài khoản nên /cart cũng cần đăng nhập.
 // Quyền admin không kiểm tra ở đây (proxy không đọc token): AuthGuard adminOnly + API lo.
 export const config = {
-  matcher: ["/profile/:path*", "/admin/:path*"],
+  matcher: ["/profile/:path*", "/admin/:path*", "/cart/:path*", "/checkout/:path*", "/orders/:path*"],
 };

@@ -71,3 +71,44 @@ export function validateProductForm({ name, category, brand, variants }) {
   });
   return errors;
 }
+
+// ---------- Hồ sơ, địa chỉ (cùng quy tắc với server/src/validators/account.validator.js) ----------
+
+// Di động Việt Nam: 10 số, đầu 03/05/07/08/09; chấp nhận khoảng trắng, dấu chấm, gạch nối, +84
+export function normalizePhone(raw) {
+  const compact = String(raw ?? "").trim().replace(/[\s.-]/g, "").replace(/^\+84/, "0");
+  return /^0[35789]\d{8}$/.test(compact) ? compact : null;
+}
+const PHONE_ERROR = "Số điện thoại không hợp lệ (10 số, vd. 0912345678)";
+
+export const EMPTY_ADDRESS = { fullName: "", phone: "", province: "", district: "", ward: "", street: "" };
+const ADDRESS_RULES = {
+  fullName: ["họ tên người nhận", 50],
+  province: ["tỉnh / thành phố", 100],
+  district: ["quận / huyện", 100],
+  ward: ["phường / xã", 100],
+  street: ["số nhà, tên đường", 200],
+};
+
+export function validateAddressForm(values) {
+  const errors = {};
+  for (const [field, [label, max]] of Object.entries(ADDRESS_RULES)) {
+    const v = (values[field] ?? "").trim();
+    if (!v) errors[field] = `Vui lòng nhập ${label}`;
+    else if (v.length > max) errors[field] = `Tối đa ${max} ký tự`;
+  }
+  if (!(values.phone ?? "").trim()) errors.phone = "Vui lòng nhập số điện thoại";
+  else if (!normalizePhone(values.phone)) errors.phone = PHONE_ERROR;
+  return errors;
+}
+
+export function validateProfileForm({ name, phone }) {
+  const errors = {};
+  if (!name.trim()) errors.name = "Vui lòng nhập họ tên";
+  else if (name.trim().length > 50) errors.name = "Họ tên tối đa 50 ký tự";
+  if (phone.trim() && !normalizePhone(phone)) errors.phone = PHONE_ERROR;
+  return errors;
+}
+
+/** Bỏ khoảng trắng thừa trước khi gửi */
+export const trimAddress = (a) => Object.fromEntries(Object.keys(EMPTY_ADDRESS).map((k) => [k, (a[k] ?? "").trim()]));

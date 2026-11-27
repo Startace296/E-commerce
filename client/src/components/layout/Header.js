@@ -5,6 +5,7 @@ import Form from "next/form";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { useCartStore } from "@/store/cartStore";
 import { logout } from "@/services/auth.service";
 
 export default function Header() {
@@ -12,6 +13,7 @@ export default function Header() {
   const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
   const clearUser = useAuthStore((s) => s.clearUser);
+  const cartCount = useCartStore((s) => s.count);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const onLogout = async () => {
@@ -55,6 +57,26 @@ export default function Header() {
         </Form>
 
         <nav className="ml-auto flex shrink-0 items-center gap-3 text-sm sm:ml-0">
+          {/* Giỏ hàng: luôn hiện; chưa đăng nhập thì /cart chuyển sang trang đăng nhập */}
+          <Link
+            href="/cart"
+            aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : "Giỏ hàng"}
+            className="relative flex h-9 w-9 items-center justify-center rounded-full text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.76L20.5 8H6.2" />
+              <circle cx="9.5" cy="19.5" r="1.3" />
+              <circle cx="17" cy="19.5" r="1.3" />
+            </svg>
+            {cartCount > 0 && (
+              <span
+                data-testid="cart-badge"
+                className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-semibold leading-none text-white"
+              >
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
+          </Link>
           {status === "loading" ? (
             // Giữ chỗ để header không "nhảy" trong lúc chờ /auth/me
             <span aria-hidden className="h-8 w-40 animate-pulse rounded bg-zinc-100" />
@@ -74,6 +96,9 @@ export default function Header() {
                   <span className="md:hidden">Quản trị</span>
                 </Link>
               )}
+              <Link href="/orders" className="hidden font-medium text-zinc-700 hover:text-rose-600 lg:block">
+                Đơn hàng
+              </Link>
               <Link
                 href="/profile"
                 aria-label={`Tài khoản: ${user.name}`}

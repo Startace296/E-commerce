@@ -199,8 +199,16 @@ export async function createProduct(data) {
   return Product.create({ ...data, slug, variants });
 }
 
-export async function updateProduct(id, data) {
+export async function updateProduct(id, { expectedUpdatedAt, ...data }) {
   const product = await findByIdOr404(Product, id, NOT_FOUND);
+  // Sản phẩm đã đổi kể từ lúc admin mở form (đơn hàng trừ kho, admin khác vừa sửa...) -> không
+  // cho lưu đè, nếu không tồn kho trong form (số cũ) sẽ ghi đè số đã bị trừ.
+  if (expectedUpdatedAt && product.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+    throw new AppError(
+      'Sản phẩm vừa được thay đổi (có thể do khách đặt hàng làm đổi tồn kho). Vui lòng tải lại trang để lấy số mới nhất rồi sửa lại.',
+      409
+    );
+  }
   await assertRefsExist(data);
 
   // Sửa mà không nhập slug -> giữ slug cũ (không làm hỏng link đã chia sẻ)
