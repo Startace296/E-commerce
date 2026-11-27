@@ -173,6 +173,40 @@ describe('PUT /api/admin/products/:id', () => {
     return res.body.product;
   }
 
+  it('giai đoạn 4: form cũ (updatedAt khác) không được ghi đè tồn kho vừa bị đơn hàng trừ -> 409', async () => {
+    const p = await createOne();
+    const put = (updatedAt) =>
+      request(app)
+        .put(`/api/admin/products/${p._id}`)
+        .set(auth)
+        .send(
+          productBody({
+            category: category._id,
+            brand: brand._id,
+            variants: p.variants.map(({ _id, name, price }) => ({ _id, name, price, stock: 50 })),
+            updatedAt,
+          })
+        );
+
+    // Mô phỏng đơn hàng trừ kho sau khi admin đã mở form (cùng kiểu lệnh với order.service)
+    await new Promise((r) => setTimeout(r, 5));
+    await Product.updateOne(
+      { _id: p._id, 'variants._id': p.variants[1]._id },
+      { $inc: { 'variants.$.stock': -1, totalStock: -1, soldCount: 1 } }
+    );
+
+    const stale = await put(p.updatedAt);
+    expect(stale.status).toBe(409);
+    expect(stale.body.message).toMatch(/tải lại/);
+    expect((await Product.findById(p._id)).variants[1].stock).toBe(1); // không bị ghi đè thành 50
+
+    // Tải lại (updatedAt mới) thì lưu được; không gửi updatedAt (API cũ) vẫn lưu được
+    const fresh = await Product.findById(p._id);
+    expect((await put(fresh.updatedAt.toISOString())).status).toBe(200);
+    expect((await put(undefined)).status).toBe(200);
+    expect((await put('không-phải-ngày')).status).toBe(400);
+  });
+
   it('giữ _id biến thể cũ, thêm biến thể mới, xóa biến thể bị bỏ', async () => {
     const p = await createOne();
     const [v30] = p.variants;
