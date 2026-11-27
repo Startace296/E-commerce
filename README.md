@@ -17,7 +17,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 ## Mục lục
 
 1. [Cài đặt và chạy](#1-cài-đặt-và-chạy)
-2. [Lịch sử commit và tính năng](#2-lịch-sử-commit-và-tính-năng)
+2. [Đã làm và lịch sử commit](#2-đã-làm-và-lịch-sử-commit)
 3. [Cách hoạt động của từng tính năng](#3-cách-hoạt-động-của-từng-tính-năng)
 4. [Danh sách API](#4-danh-sách-api)
 5. [Cấu trúc thư mục](#5-cấu-trúc-thư-mục)
@@ -104,7 +104,141 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 
 ---
 
-## 2. Lịch sử commit và tính năng
+## 2. Đã làm và lịch sử commit
+
+### 2.1 Đã làm theo từng giai đoạn
+
+Phần này tóm tắt những gì đã làm. Cách làm chi tiết nằm ở mục 3.
+
+#### Giai đoạn 1: Xác thực người dùng
+
+**Server:**
+
+- Model User: mật khẩu được băm bằng bcrypt, database không lưu mật khẩu gốc. API không bao giờ trả mật khẩu về.
+- Đăng ký, đăng nhập:
+  - Không ai tự đăng ký làm admin được: server bỏ qua `role` client gửi lên.
+  - Sai mật khẩu và email chưa đăng ký báo cùng một câu, để người ngoài không dò được email nào đã có tài khoản.
+  - Dữ liệu gửi lên được kiểm tra, sai thì báo lỗi theo từng ô.
+- Phân quyền: `protect` (phải đăng nhập), `isAdmin` (phải là admin).
+- Token lưu trong cookie httpOnly: JavaScript trên trình duyệt không đọc được, nên lỗi XSS cũng không lấy được token.
+- Access token 15 phút + refresh token 7 ngày, hết hạn thì tự gia hạn. Phần an toàn:
+  - Mỗi lần gia hạn thì cấp refresh token mới, token cũ không dùng được nữa.
+  - Token cũ bị dùng lại (dấu hiệu bị đánh cắp): đăng xuất tài khoản khỏi mọi thiết bị.
+  - Hai tab cùng gia hạn một lúc thì không bị đá ra.
+- Đăng xuất (token bị vô hiệu thật trên server, không chỉ xóa ở trình duyệt) và đăng xuất khỏi mọi thiết bị.
+- Đổi mật khẩu: các thiết bị khác bị đăng xuất ngay, không phải chờ token hết hạn.
+- Giới hạn số lần thử: đăng nhập sai 5 lần / 15 phút, và 20 lần / giờ cho một email dù đổi IP; đăng ký 10 lần / giờ; đổi mật khẩu sai 5 lần / 15 phút.
+- Code chia lớp: validator → service → controller → route.
+
+**Giao diện:**
+
+| Trang | Nội dung |
+|---|---|
+| `/register` | Báo lỗi từng ô, đăng ký xong đăng nhập luôn |
+| `/login` | Báo sai mật khẩu, báo bị khóa tạm vì thử quá nhiều. Đăng nhập xong quay lại trang đang xem |
+| `/profile` | Thông tin tài khoản, đổi mật khẩu, đăng xuất khỏi mọi thiết bị |
+
+- Header hiện "Xin chào, {tên}" và nút Đăng xuất.
+- Trang cần đăng nhập bị chặn ngay từ server Next (`proxy.js`), không bị chớp màn hình. Phiên hết hạn giữa chừng thì tự gia hạn ngầm; nhiều request hết hạn cùng lúc cũng chỉ gia hạn một lần.
+
+#### Giai đoạn 2: Dữ liệu sản phẩm và trang Admin cơ bản
+
+**Server:**
+
+- Model danh mục, thương hiệu, sản phẩm. Sản phẩm có nhiều phân loại (thường là dung tích, ví dụ 35ml / 70ml); mỗi phân loại có giá, giá gốc (khi giảm giá), tồn kho và SKU riêng.
+- Slug tự sinh từ tên tiếng Việt: "Kem Chống Nắng 50ml" thành `kem-chong-nang-50ml`. Sửa sản phẩm mà để trống slug thì giữ slug cũ, nên link đã chia sẻ không bị hỏng.
+- SKU để trống thì tự sinh. SKU trùng với sản phẩm khác thì báo đúng ô của phân loại đó.
+- Tìm sản phẩm không cần gõ dấu: "kem chong nang" vẫn ra "Kem chống nắng".
+- API công khai chỉ trả sản phẩm đang bán. API admin nằm dưới `/api/admin/*`, kiểm tra quyền một lần ở đầu nên không route nào bị quên.
+- Không xóa được danh mục / thương hiệu còn sản phẩm. Muốn tạm ngừng bán thì ẩn sản phẩm thay vì xóa.
+- Upload ảnh lên Cloudinary: JPG, PNG, WEBP, AVIF, tối đa 5MB. Bỏ ảnh khỏi sản phẩm hoặc xóa sản phẩm thì ảnh trên Cloudinary bị xóa theo, trừ khi ảnh còn được nơi khác dùng.
+- Script seed: 9 danh mục, 12 thương hiệu, 42 sản phẩm. Chạy lại nhiều lần không tạo bản trùng.
+- Lệnh `make-admin` để nâng / hạ quyền admin.
+
+**Giao diện:**
+
+| Trang | Nội dung |
+|---|---|
+| `/admin` | Tổng quan: số sản phẩm (kèm số đang ẩn), danh mục, thương hiệu |
+| `/admin/products` | Bảng sản phẩm, tìm kiếm, lọc trạng thái, ẩn / hiện, sửa, xóa. Hết hàng tô đỏ |
+| `/admin/products/new`, `/admin/products/[id]/edit` | Form sản phẩm: nhiều ảnh (đổi thứ tự, ảnh đầu là ảnh chính), bảng phân loại thêm / xóa dòng |
+| `/admin/categories`, `/admin/brands` | Thêm / sửa / xóa ngay trên một màn hình. Thương hiệu có logo |
+
+- Upload nhiều ảnh song song, hiện % của từng ảnh. Ảnh đang upload thì chưa cho lưu.
+- Header có nút "Trang quản trị" cho admin; admin đăng nhập xong vào thẳng `/admin`.
+- User thường vào `/admin` bị đưa về trang chủ, gọi thẳng API admin bị từ chối (`403`).
+
+#### Sau Giai đoạn 2
+
+- **Dọn ảnh mồ côi:** ảnh đã upload lên Cloudinary nhưng không sản phẩm nào dùng (ví dụ admin upload rồi đóng tab) được dọn tự động mỗi 24 giờ, hoặc bằng lệnh `cleanup:images`, hoặc bằng nút trên trang `/admin` (xem trước rồi mới xóa). Chỉ xóa ảnh đã upload quá 24 giờ. Nếu định xóa quá nửa thư mục thì dừng lại, vì đó là dấu hiệu server đang trỏ nhầm database.
+- **Tối ưu ảnh:** Cloudinary tự đổi cỡ, nén và trả WebP / AVIF theo trình duyệt. Điện thoại tải ảnh nhỏ, màn hình Retina tải ảnh nét. Ví dụ một ảnh 11,5 KB còn 1,1 KB.
+- **Sửa lỗi:** form đăng nhập bị kẹt ở "Đang đăng nhập..." sau khi đăng xuất; xóa token cũ còn sót trong localStorage từ bản đầu.
+
+#### Giai đoạn 3: Phía khách xem sản phẩm
+
+**Server:**
+
+- Sản phẩm có thêm loại da phù hợp, thành phần, cách dùng và số đã bán.
+- Lọc theo danh mục, thương hiệu, loại da, khoảng giá. Trong một nhóm là "hoặc", giữa các nhóm là "và": `?brand=cocoon,klairs&skin=dau` là (Cocoon hoặc Klairs) và hợp da dầu.
+- Sắp xếp: mới nhất, cũ nhất, giá tăng / giảm, tên, bán chạy.
+- Khách tự sửa URL linh tinh cũng không làm hỏng trang: giá trị lạ bị bỏ qua.
+- Sản phẩm liên quan (tối đa 8): ưu tiên cùng danh mục, rồi cùng thương hiệu, rồi cùng loại da. Không lặp, không có sản phẩm đang ẩn.
+- Dữ liệu mẫu có thêm loại da, thành phần, cách dùng (là dữ liệu mẫu, không phải thông tin chính thức của hãng).
+
+**Giao diện:**
+
+| Trang | Nội dung |
+|---|---|
+| `/` | Banner, chọn nhanh loại da, 8 sản phẩm mới, 8 sản phẩm bán chạy, thương hiệu |
+| `/products` | Thanh lọc bên trái, chip bộ lọc đang bật, "Xóa tất cả", sắp xếp, phân trang |
+| `/products/[slug]` | Gallery ảnh; chọn phân loại thì đổi giá, % giảm, tồn kho, SKU; tab Mô tả / Thành phần / Cách dùng; sản phẩm liên quan |
+
+- Bộ lọc nằm trên URL: chia sẻ link, bookmark, bấm Back đều giữ đúng bộ lọc. Lọc vẫn chạy khi JavaScript chưa tải xong.
+- HTML trả về đã có sẵn sản phẩm (tốt cho SEO). Dữ liệu được cache khoảng 1 phút.
+- Sản phẩm không tồn tại thì hiện trang "Không tìm thấy sản phẩm". API sập thì hiện thông báo kèm nút "Thử lại".
+- Trên điện thoại, thanh lọc gập lại sau nút "Bộ lọc".
+- Form sản phẩm ở trang admin có thêm ô loại da, thành phần, cách dùng.
+
+#### Sau Giai đoạn 3
+
+- **Trang khách cập nhật ngay khi admin lưu:** admin sửa giá thì khách mở trang tiếp theo thấy giá mới ngay, không phải đợi cache 1 phút. Nếu server Next không phản hồi thì thao tác của admin vẫn thành công, trang khách tự cập nhật sau khoảng 1 phút.
+
+#### Giai đoạn 4: Giỏ hàng và Đặt hàng
+
+**Server:**
+
+- Model Cart: mỗi tài khoản một giỏ, lưu trên server. Giỏ chỉ lưu sản phẩm, phân loại và số lượng; giá luôn đọc mới từ DB, nên admin đổi giá thì giỏ hiện giá mới.
+- Model Order: mã đơn dạng `DH261127K3F9QZ`. Đơn chụp lại tên, phân loại, giá và ảnh tại lúc mua, cùng địa chỉ giao hàng. Đơn có trạng thái và lịch sử trạng thái.
+- API giỏ hàng: thêm, sửa số lượng, xóa.
+  - Kiểm tra tồn kho tính cả số đã có trong giỏ, ví dụ "Chỉ còn 5 sản phẩm (giỏ hàng đã có 4)".
+  - Từng dòng có trạng thái: còn hàng / không đủ / hết hàng / ngừng bán.
+- API tạo đơn: lấy giá từ DB (bỏ qua giá client gửi), kiểm tra tồn kho, trừ kho, lưu giá tại thời điểm mua, xóa giỏ. Phần an toàn:
+  - Hai khách mua món cuối cùng lúc: chỉ một người mua được, kho không bị âm.
+  - Bấm "Đặt hàng" hai lần: chỉ tạo một đơn.
+  - Lỗi giữa chừng: hoàn kho và trả các món về giỏ.
+  - Giá đổi trong lúc khách đang thanh toán: báo lỗi kèm tổng tiền mới, không âm thầm tính giá khác.
+  - Giới hạn 10 lần đặt hàng / 10 phút / tài khoản.
+- Hủy đơn: chỉ khi đơn còn "Chờ xác nhận". Hủy thì hoàn kho, và bấm hủy hai lần cũng chỉ hoàn kho một lần.
+- Hồ sơ: sửa họ tên, số điện thoại (`+84 912…` được lưu thành `0912…`). Sổ địa chỉ tối đa 10 địa chỉ, luôn có một địa chỉ mặc định.
+- Admin sửa sản phẩm bằng form mở từ trước khi có đơn hàng trừ kho: server báo cần tải lại, không để tồn kho cũ trong form ghi đè số đã bị trừ.
+
+**Giao diện:**
+
+- Trang chi tiết sản phẩm có ô số lượng và nút "Thêm vào giỏ hàng". Khách chưa đăng nhập bấm nút thì được đưa sang đăng nhập rồi quay lại đúng sản phẩm.
+- Header: icon giỏ hàng có badge số lượng, và link "Đơn hàng".
+
+Các trang mới:
+
+| Trang | Nội dung |
+|---|---|
+| `/cart` | Sửa số lượng, xóa, cảnh báo hết hàng, gợi ý "mua thêm X để miễn phí giao hàng" |
+| `/checkout` | Chọn địa chỉ trong sổ (chọn sẵn địa chỉ mặc định) hoặc nhập địa chỉ mới, ghi chú, COD |
+| `/checkout/success` | Trang đặt hàng thành công |
+| `/orders` | Lịch sử đơn |
+| `/orders/[mã]` | Chi tiết đơn, hủy đơn kèm lý do |
+| `/profile` | Sửa thông tin cá nhân, sổ địa chỉ, đổi mật khẩu (giữ như cũ) |
+
+### 2.2 Lịch sử commit
 
 Các commit theo thứ tự thời gian:
 
@@ -187,48 +321,6 @@ Các commit theo thứ tự thời gian:
 | 40 | `feat(client): giỏ hàng, thanh toán, đơn hàng, hồ sơ` | Trang `/cart`, `/checkout`, `/orders`, `/profile` (mục 3.28) |
 | 41 | `test(client): bộ test cho giỏ hàng, thanh toán, đơn hàng, hồ sơ` | |
 | 42 | `docs: README giai đoạn 4` | |
-
-Các tính năng của Giai đoạn 1 được xây theo thứ tự sau:
-
-1. **Đăng ký / đăng nhập**: model User, JWT, bcrypt
-2. **Middleware phân quyền**: `protect` (đã đăng nhập), `isAdmin` (là admin)
-3. **Giao diện**: trang Đăng ký, Đăng nhập, Header hiển thị tên và nút Đăng xuất, route bảo vệ
-4. **Chuyển token từ localStorage sang cookie httpOnly**, kèm `proxy.js` chặn route bảo vệ ngay từ server
-5. **Access token + refresh token**: xoay vòng (rotation), phát hiện token bị đánh cắp, đăng xuất mọi thiết bị
-6. **Đổi mật khẩu**: thu hồi mọi phiên cũ
-7. **Rate limit**: chống dò mật khẩu và spam
-8. **Tách lớp service**: controller chỉ lo HTTP, nghiệp vụ nằm trong service
-
-Giai đoạn 2:
-
-9. **Model Category, Brand, Product (có biến thể)**
-10. **API**: đọc công khai + CRUD cho admin dưới `/api/admin/*`
-11. **Upload ảnh lên Cloudinary**, dọn ảnh không còn dùng
-12. **Script seed** 42 sản phẩm mẫu
-13. **Trang admin**: sidebar, quản lý danh mục, thương hiệu, sản phẩm (form có biến thể và nhiều ảnh)
-14. **Job dọn ảnh mồ côi** trên Cloudinary
-15. **Nút dọn ảnh mồ côi** ở trang `/admin`
-16. **Tối ưu ảnh**: `next/image` + biến đổi ảnh của Cloudinary
-17. **Lối vào trang quản trị**: nút "Trang quản trị" trên header, admin đăng nhập xong vào thẳng `/admin`
-
-Giai đoạn 3:
-
-18. **API danh sách sản phẩm**: phân trang, tìm kiếm, lọc giá / thương hiệu / danh mục / loại da, sắp xếp (có "Bán chạy")
-19. **Trang chủ**: banner, sản phẩm mới, bán chạy, thương hiệu
-20. **Trang danh sách** có thanh lọc bên trái, bộ lọc gắn lên URL (`?brand=cocoon&skin=dau`)
-21. **Trang chi tiết**: gallery ảnh, chọn biến thể đổi giá và tồn kho, tab Mô tả / Thành phần / Cách dùng
-22. **Sản phẩm liên quan**
-23. **Trang khách cập nhật ngay khi admin lưu** (không đợi cache hết hạn)
-
-Giai đoạn 4:
-
-24. **Model Cart, Order**
-25. **API giỏ hàng**: thêm, sửa số lượng, xóa, kiểm tra tồn kho
-26. **Trang giỏ hàng**, badge số lượng trên header, nút "Thêm vào giỏ" ở trang chi tiết
-27. **Trang thanh toán**: địa chỉ (chọn trong sổ hoặc nhập mới), ghi chú, COD
-28. **API tạo đơn**: lấy giá từ DB, kiểm tra tồn kho, trừ kho, lưu giá tại thời điểm mua, xóa giỏ
-29. **Đặt hàng thành công, lịch sử đơn, chi tiết đơn, hủy đơn (hoàn kho)**
-30. **Trang hồ sơ**: sửa thông tin, đổi mật khẩu, sổ địa chỉ
 
 ---
 
@@ -598,7 +690,7 @@ HTML có sẵn 12 thẻ sản phẩm
 - **Tab Mô tả / Thành phần / Cách dùng** theo chuẩn WAI-ARIA (phím ← → Home End). Nội dung hiển thị dạng văn bản, không render HTML (không lo chèn mã độc). Trống thì ghi "Đang cập nhật."
 - Breadcrumb, nhãn thương hiệu, "Phù hợp với" (loại da) đều là link sang trang danh sách đã lọc sẵn.
 - Tiêu đề trang, mô tả và ảnh Open Graph lấy theo sản phẩm (`generateMetadata`).
-- **Chưa có nút "Thêm vào giỏ"**: giỏ hàng là phần việc của giai đoạn sau.
+- Ô số lượng và nút "Thêm vào giỏ hàng" có từ Giai đoạn 4 (mục 3.28).
 
 
 ### 3.23 Trang khách cập nhật ngay khi admin lưu
