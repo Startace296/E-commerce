@@ -71,12 +71,20 @@ describe("AddToCart", () => {
     expect(useCartStore.getState().count).toBe(2);
   });
 
-  it("chưa đăng nhập: chuyển sang đăng nhập rồi quay lại đúng sản phẩm, không gọi API", async () => {
+  it("chưa đăng nhập: lưu vào giỏ ở trình duyệt (cộng dồn, không vượt tồn kho), cập nhật badge, không gọi API", async () => {
     useAuthStore.setState({ status: "unauthenticated", user: null });
     render(<AddToCart product={product} variant={variant} />);
+    await userEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
     await userEvent.click(screen.getByRole("button", { name: "Thêm vào giỏ hàng" }));
-    expect(nav.router.push).toHaveBeenCalledWith("/login?redirect=%2Fproducts%2Ftoner-bi-dao");
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm 2 sản phẩm vào giỏ hàng");
+    expect(JSON.parse(localStorage.getItem("guestCart"))).toEqual([{ productId: "p1", variantId: "v1", quantity: 2 }]);
+    expect(useCartStore.getState().count).toBe(2);
     expect(shop.addToCart).not.toHaveBeenCalled();
+
+    // tồn kho 3, giỏ đã có 2 -> thêm 2 nữa bị chặn
+    await userEvent.click(screen.getByRole("button", { name: "Thêm vào giỏ hàng" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chỉ còn 3 sản phẩm (giỏ hàng đã có 2)");
+    expect(JSON.parse(localStorage.getItem("guestCart"))[0].quantity).toBe(2);
   });
 
   it("server báo không đủ hàng -> hiện lỗi; số lượng tối đa = tồn kho; hết hàng -> nút khóa", async () => {
