@@ -51,6 +51,25 @@ export const env = {
   },
   // Báo trang khách (Next.js) xóa cache khi admin sửa dữ liệu. Thiếu 1 trong 2 -> bỏ qua,
   // trang khách tự cập nhật khi cache hết hạn (khoảng 1 phút).
+  // Transaction khi đặt / hủy đơn: "auto" = dùng nếu MongoDB hỗ trợ (replica set, Atlas),
+  // "off" = luôn tắt (dùng cách tự hoàn kho khi lỗi, như MongoDB standalone)
+  mongoTransactions: process.env.MONGO_TRANSACTIONS === 'off' ? 'off' : 'auto',
+  // Tự hủy đơn "Chờ xác nhận" quá lâu (hoàn kho). 0 = tắt.
+  orderAutoCancel: {
+    afterHours: parseHours(process.env.ORDER_AUTO_CANCEL_HOURS, 72),
+    intervalMinutes: parseHours(process.env.ORDER_AUTO_CANCEL_INTERVAL_MINUTES, 60),
+  },
+  // Email (SMTP). Thiếu SMTP_HOST -> không gửi, chỉ ghi log (đặt hàng vẫn thành công).
+  mail: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.MAIL_FROM || 'Cosmetics Shop <no-reply@cosmetics-shop.local>',
+  },
+  // Địa chỉ trang web khách mở được (link trong email). Khác STOREFRONT_URL (địa chỉ nội bộ).
+  publicSiteUrl: (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   storefront: {
     url: (process.env.STOREFRONT_URL || '').replace(/\/+$/, ''),
     revalidateSecret: process.env.REVALIDATE_SECRET || '',

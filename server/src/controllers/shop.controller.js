@@ -2,6 +2,7 @@ import * as account from '../services/account.service.js';
 import * as cart from '../services/cart.service.js';
 import * as orders from '../services/order.service.js';
 import { TAGS, notifyStorefront } from '../services/storefront.service.js';
+import { sendOrderPlacedEmail } from '../services/orderMail.service.js';
 import { parseListQuery } from '../validators/catalog.validator.js';
 
 // Giỏ hàng, đơn hàng, hồ sơ của user đang đăng nhập (mọi route đều qua protect).
@@ -52,6 +53,16 @@ export async function removeCartItem(req, res) {
   res.json({ cart: await cart.removeItem(req.user._id, req.params.itemId) });
 }
 
+// Khách chưa đăng nhập: xem giỏ lưu ở trình duyệt (không cần đăng nhập)
+export async function previewCart(req, res) {
+  res.json({ cart: await cart.previewItems(req.body.items) });
+}
+
+// Vừa đăng nhập: gộp giỏ ở trình duyệt vào giỏ tài khoản
+export async function mergeCart(req, res) {
+  res.json(await cart.mergeItems(req.user._id, req.body.items));
+}
+
 export async function clearCart(req, res) {
   res.json({ cart: await cart.clearCart(req.user._id) });
 }
@@ -62,6 +73,8 @@ export async function placeOrder(req, res) {
   const order = await orders.placeOrder(req.user._id, req.body);
   // Tồn kho, số đã bán vừa đổi -> trang khách cập nhật ngay
   await notifyStorefront(TAGS.product);
+  // Email xác nhận: không chờ (SMTP có thể chậm vài giây), lỗi email không ảnh hưởng đơn hàng
+  sendOrderPlacedEmail(order, req.user).catch(() => {});
   res.status(201).json({ order });
 }
 

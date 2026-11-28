@@ -15,6 +15,16 @@ export async function updateCartItem(itemId, quantity) {
   const { data } = await api.patch(`/cart/items/${itemId}`, { quantity });
   return data.cart;
 }
+// Khách chưa đăng nhập: giỏ ở trình duyệt -> giá, tồn kho mới nhất (cùng định dạng getCart)
+export async function previewCart(items) {
+  const { data } = await api.post("/cart/preview", { items });
+  return data.cart;
+}
+// Vừa đăng nhập: gộp giỏ ở trình duyệt vào giỏ tài khoản -> { cart, notes }
+export async function mergeCart(items) {
+  const { data } = await api.post("/cart/merge", { items });
+  return data;
+}
 export async function removeCartItem(itemId) {
   const { data } = await api.delete(`/cart/items/${itemId}`);
   return data.cart;

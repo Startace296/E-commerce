@@ -18,3 +18,22 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyl
 export const formatDateTime = (value) => (value ? dateTime.format(new Date(value)) : "—");
 
 export const formatAddress = (a) => (a ? [a.street, a.ward, a.district, a.province].filter(Boolean).join(", ") : "");
+
+// Admin chuyển trạng thái (khớp ORDER_TRANSITIONS ở server). Hủy trước "Đã giao" thì hoàn kho.
+export const ORDER_TRANSITIONS = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["shipping", "cancelled"],
+  shipping: ["delivered", "cancelled"],
+  delivered: [],
+  cancelled: [],
+};
+
+// Nút hành động của admin theo trạng thái đích
+export const STATUS_ACTIONS = {
+  confirmed: "Xác nhận đơn",
+  shipping: "Bắt đầu giao hàng",
+  delivered: "Đã giao thành công",
+  cancelled: "Hủy đơn",
+};
+
+export const ACTOR_LABELS = { customer: "Khách hàng", admin: "Cửa hàng", system: "Hệ thống" };

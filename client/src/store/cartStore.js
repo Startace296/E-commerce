@@ -8,4 +8,8 @@ export const useCartStore = create()((set) => ({
   // Mọi API giỏ hàng trả về cả giỏ: cập nhật badge theo kết quả
   syncFrom: (cart) => set({ count: cart?.count ?? 0 }),
   reset: () => set({ count: 0 }),
+  // Thông báo khi gộp giỏ ở trình duyệt vào tài khoản (vd. "X chỉ còn 2 sản phẩm"), hiện ở trang giỏ
+  mergeNotes: [],
+  setMergeNotes: (notes) => set({ mergeNotes: notes ?? [] }),
+  clearMergeNotes: () => set({ mergeNotes: [] }),
 }));

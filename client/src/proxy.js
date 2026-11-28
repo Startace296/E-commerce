@@ -19,8 +19,8 @@ export function proxy(request) {
 }
 
 // Danh sách trang cần đăng nhập. Thêm route mới cần bảo vệ vào đây.
-// Giỏ hàng lưu trên server theo tài khoản nên /cart cũng cần đăng nhập.
+// /cart KHÔNG cần đăng nhập (khách chưa đăng nhập có giỏ ở trình duyệt); thanh toán thì cần.
 // Quyền admin không kiểm tra ở đây (proxy không đọc token): AuthGuard adminOnly + API lo.
 export const config = {
-  matcher: ["/profile/:path*", "/admin/:path*", "/cart/:path*", "/checkout/:path*", "/orders/:path*"],
+  matcher: ["/profile/:path*", "/admin/:path*", "/checkout/:path*", "/orders/:path*"],
 };

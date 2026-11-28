@@ -40,7 +40,8 @@ describe("proxy (chặn route bảo vệ từ server)", () => {
   it("matcher bao gồm /profile và /admin", () => {
     expect(config.matcher).toContain("/profile/:path*");
     expect(config.matcher).toContain("/admin/:path*");
-    // Giai đoạn 4: giỏ hàng, thanh toán, đơn hàng cần đăng nhập
-    expect(config.matcher).toEqual(expect.arrayContaining(["/cart/:path*", "/checkout/:path*", "/orders/:path*"]));
+    // Thanh toán, đơn hàng cần đăng nhập; giỏ hàng thì không (khách có giỏ ở trình duyệt)
+    expect(config.matcher).toEqual(expect.arrayContaining(["/checkout/:path*", "/orders/:path*"]));
+    expect(config.matcher).not.toContain("/cart/:path*");
   });
 });

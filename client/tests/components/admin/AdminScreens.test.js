@@ -11,6 +11,9 @@ import { apiError, stubObjectUrl } from "../../helpers/catalog-mock";
 
 vi.mock("next/navigation", async () => (await import("../../helpers/navigation-mock")).navigationMock());
 vi.mock("@/services/catalog.service", async () => (await import("../../helpers/catalog-mock")).catalogMock());
+vi.mock("@/services/adminOrder.service", () => ({
+  adminListOrders: vi.fn(async () => ({ total: 9, counts: { pending: 3, confirmed: 2, shipping: 1, delivered: 2, cancelled: 1 } })),
+}));
 
 beforeEach(() => {
   stubObjectUrl();
@@ -41,6 +44,9 @@ describe("AdminDashboard", () => {
     expect(screen.getByText("2 đang ẩn")).toBeInTheDocument();
     expect(screen.getByTestId("stat-categories")).toHaveTextContent("2");
     expect(screen.getByTestId("stat-brands")).toHaveTextContent("1");
+    // Đơn chờ xác nhận: dẫn tới danh sách đơn đã lọc sẵn
+    expect(screen.getByTestId("stat-pending-orders")).toHaveTextContent("3");
+    expect(screen.getByRole("link", { name: /Đơn chờ xác nhận/ })).toHaveAttribute("href", "/admin/orders?status=pending");
   });
 });
 
