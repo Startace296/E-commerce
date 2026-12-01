@@ -195,15 +195,28 @@ export async function adminListReviews({ page = 1, limit = 20, rating = null, st
   };
 }
 
-/** Admin trả lời đánh giá; text rỗng = xóa câu trả lời */
+/**
+ * Admin trả lời đánh giá; text rỗng = xóa câu trả lời.
+ * @returns {{ review: { _id, reply }, notify: null | { review, product, user, reply } }}
+ *   notify có giá trị khi đây là LẦN ĐẦU trả lời (để gửi email báo khách; sửa câu trả lời thì không gửi lại).
+ */
 export async function setReviewReply(id, adminId, { text }) {
   const update = text ? { $set: { reply: { text, at: new Date(), by: adminId } } } : { $set: { reply: null } };
-  // timestamps: false: trả lời không làm đánh giá của khách đổi updatedAt
-  const review = mongoose.isValidObjectId(id)
-    ? await Review.findByIdAndUpdate(id, update, { returnDocument: 'after', timestamps: false, runValidators: true })
+  // returnDocument 'before': biết trước đó đã có câu trả lời chưa. timestamps: false: không đổi updatedAt của khách.
+  const before = mongoose.isValidObjectId(id)
+    ? await Review.findByIdAndUpdate(id, update, { returnDocument: 'before', timestamps: false, runValidators: true })
+        .populate('user', 'name email')
+        .populate('product', 'name slug')
+        .lean()
     : null;
-  if (!review) throw new AppError(NOT_FOUND, 404);
-  return { _id: review._id, reply: review.reply?.text ? { text: review.reply.text, at: review.reply.at } : null };
+  if (!before) throw new AppError(NOT_FOUND, 404);
+  const after = await Review.findById(id, { reply: 1 }).lean();
+  const reply = after?.reply?.text ? { text: after.reply.text, at: after.reply.at } : null;
+  const firstReply = Boolean(reply) && !before.reply?.text;
+  return {
+    review: { _id: before._id, reply },
+    notify: firstReply && before.user && before.product ? { review: before, product: before.product, user: before.user, reply } : null,
+  };
 }
 
 /** Admin ẩn / hiện đánh giá; điểm trung bình tính lại ngay */

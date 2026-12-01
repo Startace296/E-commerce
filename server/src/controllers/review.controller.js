@@ -1,6 +1,7 @@
 import * as reviews from '../services/review.service.js';
 import { TAGS, notifyStorefront } from '../services/storefront.service.js';
 import { uploadImage } from '../services/cloudinary.service.js';
+import { sendReviewReplyEmail } from '../services/orderMail.service.js';
 import { parseReviewQuery } from '../validators/review.validator.js';
 import AppError from '../utils/AppError.js';
 
@@ -54,7 +55,10 @@ export async function adminListReviews(req, res) {
 }
 
 export async function adminReply(req, res) {
-  res.json({ review: await reviews.setReviewReply(req.params.id, req.user._id, req.body) });
+  const { review, notify } = await reviews.setReviewReply(req.params.id, req.user._id, req.body);
+  // Lần đầu trả lời: email báo khách (không chờ, lỗi email không ảnh hưởng)
+  if (notify) sendReviewReplyEmail(notify).catch(() => {});
+  res.json({ review });
 }
 
 export async function adminSetVisibility(req, res) {

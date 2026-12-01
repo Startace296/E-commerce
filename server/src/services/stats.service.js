@@ -15,6 +15,7 @@ export const TIMEZONE = 'Asia/Ho_Chi_Minh';
 const VN_OFFSET_MS = 7 * 3600 * 1000; // Việt Nam không đổi giờ theo mùa
 export const STATS_PERIODS = [3, 6, 12, 24];
 export const TOP_PRODUCTS = 5;
+export const TOP_COUPONS = 5;
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -37,7 +38,7 @@ export async function getDashboardStats({ months = 12, now = new Date() } = {}) 
   const { keys, start } = monthRange(months, now);
   const deliveredDate = { $ifNull: ['$deliveredAt', '$updatedAt'] };
 
-  const [byMonth, byStatus, topProducts, customers, buyers] = await Promise.all([
+  const [byMonth, byStatus, topProducts, customers, buyers, couponStats] = await Promise.all([
     Order.aggregate([
       { $match: { status: 'delivered' } },
       { $addFields: { _at: deliveredDate } },
@@ -72,6 +73,20 @@ export async function getDashboardStats({ months = 12, now = new Date() } = {}) 
     ]),
     User.countDocuments({ role: 'user' }),
     Order.distinct('user', { status: { $ne: 'cancelled' }, createdAt: { $gte: start, $lte: now } }),
+    // Mã giảm giá: đơn không hủy đặt trong khoảng thời gian, có dùng mã
+    Order.aggregate([
+      { $match: { status: { $ne: 'cancelled' }, createdAt: { $gte: start, $lte: now }, 'coupon.code': { $type: 'string' } } },
+      {
+        $facet: {
+          totals: [{ $group: { _id: null, orders: { $sum: 1 }, discount: { $sum: '$discount' }, sales: { $sum: '$total' } } }],
+          top: [
+            { $group: { _id: '$coupon.code', uses: { $sum: 1 }, discount: { $sum: '$discount' }, sales: { $sum: '$total' } } },
+            { $sort: { uses: -1, discount: -1, _id: 1 } },
+            { $limit: TOP_COUPONS },
+          ],
+        },
+      },
+    ]),
   ]);
 
   const monthMap = new Map(byMonth.map((r) => [r._id, r]));
@@ -99,5 +114,13 @@ export async function getDashboardStats({ months = 12, now = new Date() } = {}) 
     ordersByStatus,
     revenueByMonth,
     topProducts: topProducts.map(({ _id, ...p }) => ({ productId: _id, ...p })),
+    coupons: {
+      // Đơn không hủy có dùng mã / tổng đơn không hủy trong khoảng
+      orders: couponStats[0].totals[0]?.orders ?? 0,
+      eligibleOrders: Object.entries(ordersByStatus).reduce((sum, [s, n]) => (s === 'cancelled' ? sum : sum + n), 0),
+      discount: couponStats[0].totals[0]?.discount ?? 0,
+      sales: couponStats[0].totals[0]?.sales ?? 0, // tổng tiền khách trả của các đơn dùng mã
+      top: couponStats[0].top.map(({ _id, ...c }) => ({ code: _id, ...c })),
+    },
   };
 }

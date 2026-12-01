@@ -98,6 +98,33 @@ export async function sendOrderPlacedEmail(order, user) {
   return sendMail({ to: user.email, ...buildOrderPlacedEmail(order, user) });
 }
 
+// ---------- Cửa hàng trả lời đánh giá ----------
+
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+export function buildReviewReplyEmail({ review, product, user, reply }) {
+  const url = `${env.publicSiteUrl}/products/${encodeURIComponent(product.slug)}#reviews`;
+  const subject = `Cosmetics Shop đã trả lời đánh giá của bạn về ${product.name}`;
+  const html = layout(
+    'Cửa hàng đã trả lời đánh giá của bạn',
+    `<p>Chào ${escapeHtml(user.name)}, cảm ơn bạn đã đánh giá <b>${escapeHtml(product.name)}</b>.</p>
+    <div style="border-left:3px solid #e4e4e7;padding:4px 12px;margin:12px 0;color:#52525b;font-size:14px">
+      <p style="margin:0;color:#f59e0b">${stars(review.rating)}</p>
+      ${review.comment ? `<p style="margin:4px 0 0;white-space:pre-line">${escapeHtml(review.comment)}</p>` : ''}
+    </div>
+    <p style="margin:16px 0 4px;font-weight:600;color:#be123c">Phản hồi từ Cosmetics Shop</p>
+    <p style="margin:0;white-space:pre-line;font-size:14px">${escapeHtml(reply.text)}</p>
+    <p style="margin-top:20px"><a href="${url}" style="background:#e11d48;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Xem trên trang sản phẩm</a></p>`
+  );
+  const text = `Chào ${user.name}, Cosmetics Shop đã trả lời đánh giá của bạn về ${product.name}:\n\n${reply.text}\n\nXem: ${url}`;
+  return { subject, html, text };
+}
+
+export async function sendReviewReplyEmail(data) {
+  if (!data?.user?.email) return { ok: false, skipped: true };
+  return sendMail({ to: data.user.email, ...buildReviewReplyEmail(data) });
+}
+
 export async function sendOrderCancelledEmail(order, user) {
   if (!user?.email) return { ok: false, skipped: true };
   return sendMail({ to: user.email, ...buildOrderCancelledEmail(order, user) });
