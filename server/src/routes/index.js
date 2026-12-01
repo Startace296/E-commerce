@@ -2,8 +2,9 @@ import { Router } from 'express';
 import healthRoutes from './health.routes.js';
 import authRoutes from './auth.routes.js';
 import adminRoutes from './admin.routes.js';
-import { brandRoutes, categoryRoutes, productRoutes } from './catalog.routes.js';
-import { accountRoutes, cartRoutes, orderRoutes } from './shop.routes.js';
+import { brandRoutes, categoryRoutes, productRoutes, reviewRoutes } from './catalog.routes.js';
+import { accountRoutes, cartRoutes, couponRoutes, orderRoutes } from './shop.routes.js';
+import paymentRoutes from './payment.routes.js';
 
 const router = Router();
 router.use('/health', healthRoutes);
@@ -15,5 +16,8 @@ router.use('/admin', adminRoutes);
 router.use('/account', accountRoutes);
 router.use('/cart', cartRoutes);
 router.use('/orders', orderRoutes);
+router.use('/coupons', couponRoutes);
+router.use('/reviews', reviewRoutes);
+router.use('/payments', paymentRoutes);
 
 export default router;

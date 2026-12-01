@@ -1,0 +1,60 @@
+import * as reviews from '../services/review.service.js';
+import { TAGS, notifyStorefront } from '../services/storefront.service.js';
+import { uploadImage } from '../services/cloudinary.service.js';
+import { parseReviewQuery } from '../validators/review.validator.js';
+import AppError from '../utils/AppError.js';
+
+// Điểm trung bình hiện trên thẻ / trang sản phẩm (đã cache) -> báo trang khách cập nhật
+const refreshStorefront = () => notifyStorefront(TAGS.product);
+
+export async function listProductReviews(req, res) {
+  res.json(await reviews.listProductReviews(req.params.slug, parseReviewQuery(req.query)));
+}
+
+export async function myReview(req, res) {
+  res.json(await reviews.myReviewState(req.user._id, req.params.slug));
+}
+
+export async function createReview(req, res) {
+  const review = await reviews.createReview(req.user._id, req.params.slug, req.body);
+  await refreshStorefront();
+  res.status(201).json({ review });
+}
+
+export async function updateReview(req, res) {
+  const review = await reviews.updateReview(req.user._id, req.params.id, req.body);
+  await refreshStorefront();
+  res.json({ review });
+}
+
+export async function deleteReview(req, res) {
+  await reviews.deleteReview(req.user._id, req.params.id);
+  await refreshStorefront();
+  res.status(204).end();
+}
+
+// POST /api/reviews/images (multipart, field "image") -> { image: { url, publicId } }
+// Ảnh chỉ gắn vào đánh giá khi khách bấm Gửi; ảnh bỏ dở được job dọn ảnh mồ côi xóa sau.
+export async function uploadReviewImage(req, res) {
+  try {
+    res.status(201).json({ image: await uploadImage(req.file.buffer, { subfolder: 'reviews', maxSize: 1200 }) });
+  } catch (err) {
+    if (err?.http_code === 400) throw new AppError('File không phải ảnh hợp lệ', 400);
+    throw new AppError('Không upload được ảnh. Vui lòng thử lại.', 502);
+  }
+}
+
+// ---------- Admin ----------
+
+export async function adminListReviews(req, res) {
+  const { page, limit, rating } = parseReviewQuery(req.query, { maxLimit: 100, defaultLimit: 20 });
+  const status = ['visible', 'hidden'].includes(req.query.status) ? req.query.status : null;
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  res.json(await reviews.adminListReviews({ page, limit, rating, status, q }));
+}
+
+export async function adminSetVisibility(req, res) {
+  const review = await reviews.setReviewHidden(req.params.id, req.body);
+  await refreshStorefront();
+  res.json({ review });
+}

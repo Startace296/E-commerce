@@ -21,13 +21,15 @@ export async function assertSlugFree(Model, slug, { excludeId, field = 'name', m
 export async function deleteImagesIfUnused(publicIds = []) {
   const ids = [...new Set(publicIds.filter(Boolean))];
   if (!ids.length) return;
-  const [products, brands] = await Promise.all([
+  const [products, brands, reviews] = await Promise.all([
     mongoose.model('Product').find({ 'images.publicId': { $in: ids } }, { 'images.publicId': 1 }).lean(),
     mongoose.model('Brand').find({ 'logo.publicId': { $in: ids } }, { 'logo.publicId': 1 }).lean(),
+    mongoose.model('Review').find({ 'images.publicId': { $in: ids } }, { 'images.publicId': 1 }).lean(),
   ]);
   const inUse = new Set([
     ...products.flatMap((p) => p.images.map((img) => img.publicId)),
     ...brands.map((b) => b.logo?.publicId),
+    ...reviews.flatMap((r) => r.images.map((img) => img.publicId)),
   ]);
   await deleteImages(ids.filter((id) => !inUse.has(id)));
 }

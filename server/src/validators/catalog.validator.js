@@ -217,6 +217,7 @@ export const PRODUCT_SORTS = {
   'price-desc': { minPrice: -1, _id: -1 },
   'name-asc': { name: 1, _id: 1 },
   'best-selling': { soldCount: -1, _id: -1 },
+  'top-rated': { ratingAvg: -1, ratingCount: -1, _id: -1 },
 };
 
 const MAX_FILTER_VALUES = 20;

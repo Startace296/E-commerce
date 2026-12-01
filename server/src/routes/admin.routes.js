@@ -10,6 +10,11 @@ import {
   adminLockUserHandler,
   adminStatsHandler,
 } from '../controllers/adminUser.controller.js';
+import * as coupon from '../controllers/adminCoupon.controller.js';
+import { adminListReviews, adminSetVisibility } from '../controllers/review.controller.js';
+import { adminRetryRefund } from '../controllers/payment.controller.js';
+import { validateCoupon, validateCouponStatus } from '../validators/coupon.validator.js';
+import { validateReviewVisibility } from '../validators/review.validator.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
@@ -59,6 +64,18 @@ router.patch('/users/:id/lock', validate(validateUserLock), adminLockUserHandler
 router.get('/orders', adminListOrders);
 router.get('/orders/:orderNumber', adminGetOrder);
 router.patch('/orders/:orderNumber/status', validate(validateOrderStatus), adminUpdateOrderStatus);
+router.post('/orders/:orderNumber/refund', adminRetryRefund);
+
+// Mã giảm giá
+router.get('/coupons', coupon.list);
+router.post('/coupons', validate(validateCoupon), coupon.create);
+router.put('/coupons/:id', validate(validateCoupon), coupon.update);
+router.patch('/coupons/:id/status', validate(validateCouponStatus), coupon.setStatus);
+router.delete('/coupons/:id', coupon.remove);
+
+// Đánh giá sản phẩm
+router.get('/reviews', adminListReviews);
+router.patch('/reviews/:id/visibility', validate(validateReviewVisibility), adminSetVisibility);
 
 // Dọn ảnh mồ côi trên Cloudinary (nút ở trang /admin)
 router.get('/maintenance/orphan-images', requireCloudinary, previewOrphanImages);

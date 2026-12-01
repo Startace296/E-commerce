@@ -63,6 +63,9 @@ const productSchema = new mongoose.Schema(
     totalStock: { type: Number, default: 0 },
     // Tên không dấu, dùng để tìm kiếm: gõ "kem chong nang" vẫn ra "Kem chống nắng"
     searchName: { type: String, select: false },
+    // Điểm đánh giá trung bình (1 chữ số thập phân) và số đánh giá đang hiện; hệ thống tự tính
+    ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
+    ratingCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );
@@ -72,6 +75,7 @@ productSchema.index({ brand: 1, isActive: 1 });
 productSchema.index({ isActive: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, soldCount: -1 });
 productSchema.index({ isActive: 1, minPrice: 1 });
+productSchema.index({ isActive: 1, ratingAvg: -1, ratingCount: -1 });
 productSchema.index({ skinTypes: 1, isActive: 1 });
 // SKU không được trùng giữa các sản phẩm (trong cùng 1 sản phẩm kiểm tra ở hook dưới,
 // vì unique index của mảng không chặn trùng trong cùng 1 document)

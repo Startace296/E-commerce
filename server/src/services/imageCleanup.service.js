@@ -1,5 +1,6 @@
 import Product from '../models/Product.js';
 import Brand from '../models/Brand.js';
+import Review from '../models/Review.js';
 import { env } from '../config/env.js';
 import AppError from '../utils/AppError.js';
 import { deleteImages, isCloudinaryEnabled, listImages } from './cloudinary.service.js';
@@ -14,13 +15,14 @@ export function tripsSafety(orphanCount, scanned) {
   return orphanCount > SAFETY_MIN_COUNT && orphanCount > scanned * SAFETY_MAX_RATIO;
 }
 
-// Tất cả publicId đang được dùng (kể cả sản phẩm đang ẩn)
+// Tất cả publicId đang được dùng (kể cả sản phẩm đang ẩn, đánh giá đang bị ẩn)
 async function referencedPublicIds() {
-  const [productIds, brandIds] = await Promise.all([
+  const [productIds, brandIds, reviewIds] = await Promise.all([
     Product.distinct('images.publicId'),
     Brand.distinct('logo.publicId'),
+    Review.distinct('images.publicId'),
   ]);
-  return new Set([...productIds, ...brandIds].filter(Boolean));
+  return new Set([...productIds, ...brandIds, ...reviewIds].filter(Boolean));
 }
 
 /**

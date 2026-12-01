@@ -31,14 +31,15 @@ export function isOwnPublicId(publicId) {
 }
 
 // Upload buffer (từ multer memoryStorage) -> { url, publicId }
-export function uploadImage(buffer) {
+// subfolder: thư mục con trong CLOUDINARY_FOLDER (vd. "reviews" cho ảnh khách gửi kèm đánh giá)
+export function uploadImage(buffer, { subfolder = '', maxSize = 2000 } = {}) {
   return new Promise((resolve, reject) => {
     const stream = client().uploader.upload_stream(
       {
-        folder: env.cloudinary.folder,
+        folder: subfolder ? `${env.cloudinary.folder}/${subfolder}` : env.cloudinary.folder,
         resource_type: 'image',
-        // Ảnh gốc từ điện thoại có thể rất lớn: giới hạn cạnh dài 2000px khi lưu
-        transformation: [{ width: 2000, height: 2000, crop: 'limit' }],
+        // Ảnh gốc từ điện thoại có thể rất lớn: giới hạn cạnh dài khi lưu
+        transformation: [{ width: maxSize, height: maxSize, crop: 'limit' }],
       },
       (err, result) => {
         if (err) return reject(err);
