@@ -28,6 +28,7 @@ function itemsTable(order) {
     `<tr><td style="padding:4px 0;${bold ? 'font-weight:600' : 'color:#52525b'}">${label}</td><td style="padding:4px 0;text-align:right;${bold ? 'font-weight:600;color:#be123c' : ''}">${value}</td></tr>`;
   return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px">${rows}
     ${totalRow('Tạm tính', formatVnd(order.subtotal))}
+    ${order.discount > 0 ? totalRow(`Giảm giá${order.coupon?.code ? ` (${escapeHtml(order.coupon.code)})` : ''}`, `-${formatVnd(order.discount)}`) : ''}
     ${totalRow('Phí giao hàng', order.shippingFee === 0 ? 'Miễn phí' : formatVnd(order.shippingFee))}
     ${totalRow('Tổng cộng', formatVnd(order.total), true)}
   </table>`;
@@ -54,7 +55,7 @@ export function buildOrderPlacedEmail(order, user) {
       Cửa hàng sẽ liên hệ xác nhận sớm nhất.</p>
     ${itemsTable(order)}
     <p style="margin-top:16px;font-size:14px"><b>Giao tới:</b> ${escapeHtml(a.fullName)} · ${escapeHtml(a.phone)}<br>${escapeHtml(addressLine(a))}</p>
-    <p style="font-size:14px"><b>Thanh toán:</b> ${PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}</p>
+    <p style="font-size:14px"><b>Thanh toán:</b> ${PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}${order.payment?.status === 'paid' ? ' (đã thanh toán)' : ''}</p>
     ${order.note ? `<p style="font-size:14px"><b>Ghi chú:</b> ${escapeHtml(order.note)}</p>` : ''}
     <p style="margin-top:20px"><a href="${orderUrl(order)}" style="background:#e11d48;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Xem đơn hàng</a></p>`
   );

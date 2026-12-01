@@ -57,7 +57,8 @@ export const env = {
   // Tự hủy đơn "Chờ xác nhận" quá lâu (hoàn kho). 0 = tắt.
   orderAutoCancel: {
     afterHours: parseHours(process.env.ORDER_AUTO_CANCEL_HOURS, 72),
-    intervalMinutes: parseHours(process.env.ORDER_AUTO_CANCEL_INTERVAL_MINUTES, 60),
+    // 10 phút: đủ nhanh để hủy đơn MoMo quá hạn thanh toán (mặc định 30 phút)
+    intervalMinutes: parseHours(process.env.ORDER_AUTO_CANCEL_INTERVAL_MINUTES, 10),
   },
   // Email (SMTP). Thiếu SMTP_HOST -> không gửi, chỉ ghi log (đặt hàng vẫn thành công).
   mail: {
@@ -67,6 +68,18 @@ export const env = {
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'Cosmetics Shop <no-reply@cosmetics-shop.local>',
+  },
+  // Thanh toán MoMo. Thiếu 1 trong 3 khóa -> tắt, khách chỉ thấy COD.
+  // Môi trường thử: endpoint https://test-payment.momo.vn và khóa test công khai của MoMo (xem .env.example).
+  momo: {
+    partnerCode: process.env.MOMO_PARTNER_CODE || '',
+    accessKey: process.env.MOMO_ACCESS_KEY || '',
+    secretKey: process.env.MOMO_SECRET_KEY || '',
+    endpoint: (process.env.MOMO_ENDPOINT || 'https://test-payment.momo.vn').replace(/\/+$/, ''),
+    // Địa chỉ MoMo gọi về báo kết quả (IPN). Phải truy cập được từ Internet; mặc định PUBLIC_SITE_URL.
+    ipnUrl: process.env.MOMO_IPN_URL || '',
+    // Quá số phút này chưa thanh toán thì đơn tự hủy, hoàn kho
+    paymentTimeoutMinutes: parseHours(process.env.PAYMENT_TIMEOUT_MINUTES, 30) || 30,
   },
   // Địa chỉ trang web khách mở được (link trong email). Khác STOREFRONT_URL (địa chỉ nội bộ).
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),

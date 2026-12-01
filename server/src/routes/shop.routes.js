@@ -2,8 +2,9 @@ import { Router } from 'express';
 import * as c from '../controllers/shop.controller.js';
 import { protect } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { orderLimiter } from '../middlewares/rateLimit.middleware.js';
+import { couponLimiter, orderLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validateAddress, validateProfile } from '../validators/account.validator.js';
+import { validateCouponCheck } from '../validators/coupon.validator.js';
 import {
   validateCancel,
   validateCartAdd,
@@ -40,4 +41,7 @@ export const orderRoutes = Router()
   .get('/', c.listOrders)
   .post('/', orderLimiter, validate(validateCheckout), c.placeOrder)
   .get('/:orderNumber', c.getOrder)
-  .post('/:orderNumber/cancel', validate(validateCancel), c.cancelOrder);
+  .post('/:orderNumber/cancel', validate(validateCancel), c.cancelOrder)
+  .post('/:orderNumber/pay', orderLimiter, c.payOrder);
+
+export const couponRoutes = Router().use(protect).post('/check', couponLimiter, validate(validateCouponCheck), c.checkCoupon);

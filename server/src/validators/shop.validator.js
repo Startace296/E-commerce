@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../models/Cart.js';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.js';
 import { validateAddressFields } from './account.validator.js';
+import { isMethodEnabled } from '../services/payment.service.js';
 
 // Validator thuần cho giỏ hàng và đặt hàng.
 
@@ -37,7 +38,7 @@ export function validateCartQuantity(body = {}) {
 /**
  * POST /api/orders
  * { addressId } (địa chỉ trong sổ) HOẶC { address: {...}, saveAddress? } (địa chỉ mới),
- * note?, paymentMethod ("cod"), expectedTotal? (tổng tiền khách thấy lúc bấm đặt hàng)
+ * note?, paymentMethod ("cod" | "momo"), couponCode?, expectedTotal? (tổng tiền khách thấy lúc bấm đặt hàng)
  */
 export function validateCheckout(body = {}) {
   const errors = {};
@@ -60,7 +61,14 @@ export function validateCheckout(body = {}) {
 
   const method = body.paymentMethod ?? 'cod';
   if (!Object.hasOwn(PAYMENT_METHODS, method)) errors.paymentMethod = 'Phương thức thanh toán không hỗ trợ';
+  else if (!isMethodEnabled(method)) errors.paymentMethod = 'Phương thức thanh toán này đang tạm tắt';
   data.paymentMethod = method;
+
+  if (body.couponCode !== undefined && body.couponCode !== null && body.couponCode !== '') {
+    const code = str(body.couponCode).toUpperCase();
+    if (!/^[A-Z0-9_-]{1,30}$/.test(code)) errors.couponCode = 'Mã giảm giá không hợp lệ';
+    data.couponCode = code;
+  }
 
   if (body.expectedTotal !== undefined) {
     if (!Number.isInteger(body.expectedTotal) || body.expectedTotal < 0) errors.expectedTotal = 'Tổng tiền không hợp lệ';

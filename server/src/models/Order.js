@@ -23,7 +23,14 @@ export const ORDER_TRANSITIONS = {
 
 // Ai đổi trạng thái: khách, admin, hay hệ thống (tự hủy đơn quá hạn)
 export const STATUS_ACTORS = ['customer', 'admin', 'system'];
-export const PAYMENT_METHODS = { cod: 'Thanh toán khi nhận hàng (COD)' };
+export const PAYMENT_METHODS = { cod: 'Thanh toán khi nhận hàng (COD)', momo: 'Ví MoMo / thẻ ATM qua MoMo' };
+// Trạng thái thanh toán. COD: "Đã thanh toán" khi giao thành công.
+export const PAYMENT_STATUSES = {
+  unpaid: 'Chưa thanh toán',
+  paid: 'Đã thanh toán',
+  refunded: 'Đã hoàn tiền',
+  refund_failed: 'Hoàn tiền thất bại',
+};
 
 // Dòng đơn hàng: CHỤP LẠI tên, biến thể, giá, ảnh tại thời điểm mua. Sau này admin đổi giá,
 // đổi tên hay xóa sản phẩm thì đơn cũ vẫn hiện đúng những gì khách đã mua.
@@ -53,6 +60,28 @@ const statusEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Mỗi lần khách bấm thanh toán MoMo là một yêu cầu với orderId riêng (MoMo không cho dùng lại)
+const paymentAttemptSchema = new mongoose.Schema(
+  { orderId: { type: String, required: true }, requestId: { type: String, required: true }, at: { type: Date, default: Date.now } },
+  { _id: false }
+);
+
+const paymentSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: Object.keys(PAYMENT_STATUSES), default: 'unpaid' },
+    attempts: { type: [paymentAttemptSchema], default: [] },
+    // Hết hạn thanh toán online: quá hạn chưa trả thì đơn tự hủy
+    expiresAt: { type: Date, default: null },
+    transId: { type: String, default: null }, // mã giao dịch MoMo
+    payType: { type: String, default: null }, // qr, napas, credit, webApp...
+    paidAt: { type: Date, default: null },
+    refundedAt: { type: Date, default: null },
+    refundTransId: { type: String, default: null },
+    lastError: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     // Mã đơn cho người đọc: DH + yymmdd + 6 ký tự ngẫu nhiên, vd. DH261127K3F9QZ
@@ -62,7 +91,14 @@ const orderSchema = new mongoose.Schema(
     shippingAddress: { type: addressSnapshotSchema, required: true },
     note: { type: String, trim: true, maxlength: 500, default: '' },
     paymentMethod: { type: String, enum: Object.keys(PAYMENT_METHODS), default: 'cod' },
+    payment: { type: paymentSchema, default: () => ({}) },
     subtotal: { type: Number, required: true, min: 0 },
+    // Mã giảm giá đã dùng (chụp lại lúc đặt) và số tiền được giảm
+    coupon: {
+      type: new mongoose.Schema({ code: String, type: String, value: Number }, { _id: false }),
+      default: null,
+    },
+    discount: { type: Number, min: 0, default: 0 },
     shippingFee: { type: Number, required: true, min: 0 },
     total: { type: Number, required: true, min: 0 },
     status: { type: String, enum: Object.keys(ORDER_STATUSES), default: 'pending' },
@@ -82,6 +118,10 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 // Dashboard: doanh thu theo tháng giao hàng
 orderSchema.index({ status: 1, deliveredAt: 1 });
+// Kết quả MoMo gửi về: tìm đơn theo orderId của lần thanh toán
+orderSchema.index({ 'payment.attempts.orderId': 1 });
+// Đếm lượt dùng mã giảm giá của một khách
+orderSchema.index({ user: 1, 'coupon.code': 1 });
 
 orderSchema.set('toJSON', {
   transform(doc, ret) {

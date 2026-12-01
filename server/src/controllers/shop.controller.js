@@ -3,6 +3,9 @@ import * as cart from '../services/cart.service.js';
 import * as orders from '../services/order.service.js';
 import { TAGS, notifyStorefront } from '../services/storefront.service.js';
 import { sendOrderPlacedEmail } from '../services/orderMail.service.js';
+import * as payments from '../services/payment.service.js';
+import * as coupons from '../services/coupon.service.js';
+import AppError from '../utils/AppError.js';
 import { parseListQuery } from '../validators/catalog.validator.js';
 
 // Giỏ hàng, đơn hàng, hồ sơ của user đang đăng nhập (mọi route đều qua protect).
@@ -73,9 +76,36 @@ export async function placeOrder(req, res) {
   const order = await orders.placeOrder(req.user._id, req.body);
   // Tồn kho, số đã bán vừa đổi -> trang khách cập nhật ngay
   await notifyStorefront(TAGS.product);
+
+  if (order.paymentMethod === 'momo') {
+    // Đơn đã tạo và giữ hàng. Tạo thanh toán MoMo lỗi thì khách bấm "Thanh toán lại" ở trang đơn.
+    // Email xác nhận gửi khi thanh toán xong.
+    try {
+      const { payUrl } = await payments.startMomoPayment(order);
+      return res.status(201).json({ order, payUrl });
+    } catch (err) {
+      return res.status(201).json({ order, payUrl: null, paymentError: err.message });
+    }
+  }
   // Email xác nhận: không chờ (SMTP có thể chậm vài giây), lỗi email không ảnh hưởng đơn hàng
   sendOrderPlacedEmail(order, req.user).catch(() => {});
   res.status(201).json({ order });
+}
+
+// Thanh toán lại đơn MoMo chưa thanh toán (lần trước khách đóng trang, thanh toán lỗi...)
+export async function payOrder(req, res) {
+  res.json(await payments.retryMomoPayment(req.user._id, req.params.orderNumber));
+}
+
+// Khách nhập mã ở trang thanh toán: tính số tiền giảm theo giỏ hàng hiện tại (server tính, không tin client)
+export async function checkCoupon(req, res) {
+  const { subtotal } = await cart.getCart(req.user._id);
+  if (!subtotal) throw new AppError('Giỏ hàng đang trống', 400);
+  const { coupon, discount } = await coupons.checkCoupon(req.body.code, { userId: req.user._id, subtotal });
+  res.json({
+    coupon: { code: coupon.code, description: coupon.description, type: coupon.type, value: coupon.value, maxDiscount: coupon.maxDiscount },
+    discount,
+  });
 }
 
 export async function listOrders(req, res) {

@@ -8,6 +8,8 @@ import { formatVnd } from '../utils/format.js';
 import { runInTransaction, supportsTransactions } from '../utils/transaction.js';
 import { computeTotals } from './pricing.js';
 import { getAddressSnapshot, saveAddressIfNew } from './account.service.js';
+import { checkCoupon, claimCouponUse, releaseCouponUse } from './coupon.service.js';
+import { paymentDeadline, refundOrderPayment } from './payment.service.js';
 
 const NOT_FOUND = 'Không tìm thấy đơn hàng';
 
@@ -159,7 +161,19 @@ async function orderSteps(userId, data, shippingAddress, session, ctx) {
     throw new AppError(`Không đặt được hàng: ${problems.join('; ')}`, 409, { cart: problems });
   }
 
-  const totals = computeTotals(items.reduce((sum, i) => sum + i.lineTotal, 0));
+  const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  // Mã giảm giá: kiểm tra lại ở server (không tin số giảm client gửi), giữ một lượt dùng
+  let coupon = null;
+  let discount = 0;
+  if (data.couponCode) {
+    const checked = await checkCoupon(data.couponCode, { userId, subtotal, session });
+    await claimCouponUse(checked.coupon._id, session);
+    ctx.couponCode = checked.coupon.code;
+    coupon = { code: checked.coupon.code, type: checked.coupon.type, value: checked.coupon.value };
+    discount = checked.discount;
+  }
+
+  const totals = computeTotals(subtotal, discount);
   if (data.expectedTotal !== undefined && data.expectedTotal !== totals.total) {
     throw new AppError(
       `Giá sản phẩm vừa thay đổi, tổng tiền mới là ${formatVnd(totals.total)}. Vui lòng kiểm tra lại giỏ hàng.`,
@@ -182,11 +196,21 @@ async function orderSteps(userId, data, shippingAddress, session, ctx) {
       shippingAddress,
       note: data.note,
       paymentMethod: data.paymentMethod,
+      // Thanh toán online: giữ hàng tới hạn thanh toán, quá hạn thì đơn tự hủy và hoàn kho
+      payment: { status: 'unpaid', expiresAt: data.paymentMethod === 'momo' ? paymentDeadline() : null },
       subtotal: totals.subtotal,
+      coupon,
+      discount: totals.discount,
       shippingFee: totals.shippingFee,
       total: totals.total,
       status: 'pending',
-      statusHistory: [{ status: 'pending', note: 'Đặt hàng thành công', by: 'customer' }],
+      statusHistory: [
+        {
+          status: 'pending',
+          note: data.paymentMethod === 'momo' ? 'Đặt hàng thành công, chờ thanh toán MoMo' : 'Đặt hàng thành công',
+          by: 'customer',
+        },
+      ],
     },
     session
   );
@@ -203,14 +227,15 @@ export async function placeOrder(userId, data) {
   let order;
   if (await supportsTransactions()) {
     order = await runInTransaction((session) =>
-      orderSteps(userId, data, shippingAddress, session, { claimed: null, taken: [] })
+      orderSteps(userId, data, shippingAddress, session, { claimed: null, taken: [], couponCode: null })
     );
   } else {
-    const ctx = { claimed: null, taken: [] };
+    const ctx = { claimed: null, taken: [], couponCode: null };
     try {
       order = await orderSteps(userId, data, shippingAddress, null, ctx);
     } catch (err) {
       await returnStock(ctx.taken, null);
+      if (ctx.couponCode) await releaseCouponUse(ctx.couponCode, null).catch(() => {});
       if (ctx.claimed) await restoreCart(userId, ctx.claimed);
       throw err;
     }
@@ -234,7 +259,8 @@ async function transition(filter, to, { from, note = '', by, reason = '' }) {
     $set: {
       status: to,
       ...(to === 'cancelled' && { cancelledAt: now, cancelReason: reason, cancelledBy: by }),
-      ...(to === 'delivered' && { deliveredAt: now }),
+      // Giao thành công: COD thu tiền lúc giao; MoMo đã thanh toán từ trước
+      ...(to === 'delivered' && { deliveredAt: now, 'payment.status': 'paid' }),
     },
     $push: { statusHistory: { status: to, at: now, note, by } },
   };
@@ -243,19 +269,34 @@ async function transition(filter, to, { from, note = '', by, reason = '' }) {
       returnDocument: 'after',
       session,
     });
-    if (order && to === 'cancelled') await returnStock(order.items, session);
+    if (order && to === 'cancelled') {
+      await returnStock(order.items, session);
+      if (order.coupon?.code) await releaseCouponUse(order.coupon.code, session);
+    }
     return order;
   };
-  return (await supportsTransactions()) ? runInTransaction(run) : run(null);
+  const order = (await supportsTransactions()) ? await runInTransaction(run) : await run(null);
+  // Đơn đã thanh toán MoMo bị hủy -> hoàn tiền (gọi MoMo sau khi DB đã xong, ngoài transaction)
+  if (order && to === 'cancelled' && order.paymentMethod === 'momo' && order.payment?.status === 'paid') {
+    return refundOrderPayment(order, reason || note);
+  }
+  return order;
 }
 
 async function failTransition(filter, to) {
-  const existing = await Order.findOne(filter, { status: 1 }).lean();
+  const existing = await Order.findOne(filter, { status: 1, paymentMethod: 1, payment: 1 }).lean();
   if (!existing) throw new AppError(NOT_FOUND, 404);
   const current = ORDER_STATUSES[existing.status];
+  if (to !== 'cancelled' && existing.status === 'pending' && !isPaidOrCod(existing)) {
+    throw new AppError('Đơn chưa được thanh toán qua MoMo, chưa thể xác nhận hoặc giao hàng', 409);
+  }
   if (to === 'cancelled') throw new AppError(`Không thể hủy đơn đang ở trạng thái "${current}"`, 409);
   throw new AppError(`Không thể chuyển đơn từ "${current}" sang "${ORDER_STATUSES[to]}"`, 409);
 }
+
+// Đơn MoMo phải thanh toán xong mới được xác nhận / giao
+const isPaidOrCod = (o) => o.paymentMethod !== 'momo' || o.payment?.status === 'paid';
+const PAID_OR_COD = { $or: [{ paymentMethod: { $ne: 'momo' } }, { 'payment.status': 'paid' }] };
 
 // ---------- Khách: xem, hủy ----------
 
@@ -267,6 +308,8 @@ const summarize = (o) => ({
   orderNumber: o.orderNumber,
   status: o.status,
   total: o.total,
+  paymentMethod: o.paymentMethod ?? 'cod',
+  paymentStatus: o.payment?.status ?? 'unpaid',
   createdAt: o.createdAt,
   itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
   preview: o.items.slice(0, 3).map(({ name, variantName, image, quantity }) => ({ name, variantName, image, quantity })),
@@ -354,14 +397,15 @@ export async function adminGetOrder(orderNumber) {
 export async function adminUpdateStatus(orderNumber, { status, note = '' }) {
   const filter = { orderNumber: normalizeNumber(orderNumber) };
   const from = Object.keys(ORDER_TRANSITIONS).filter((s) => ORDER_TRANSITIONS[s].includes(status));
-  const order = await transition(filter, status, {
+  // Trừ hủy, mọi bước tiếp theo của đơn MoMo cần đã thanh toán (điều kiện nằm trong cùng lệnh cập nhật)
+  const order = await transition(status === 'cancelled' ? filter : { ...filter, ...PAID_OR_COD }, status, {
     from,
     note: note || (status === 'cancelled' ? 'Cửa hàng hủy đơn' : ''),
     reason: status === 'cancelled' ? note : '',
     by: 'admin',
   });
   if (!order) await failTransition(filter, status);
-  return order.populate('user', 'name email phone');
+  return Order.findById(order._id).populate('user', 'name email phone');
 }
 
 /** Số đơn đang chờ xác nhận (trang tổng quan admin) */
@@ -386,6 +430,26 @@ export async function autoCancelStaleOrders({ afterHours, now = new Date(), batc
   for (const { _id } of stale) {
     const reason = `Tự động hủy do quá ${afterHours} giờ chưa được xác nhận`;
     const order = await transition({ _id }, 'cancelled', { from: ['pending'], note: reason, reason, by: 'system' });
+    if (order) cancelled.push(order);
+  }
+
+  // Đơn MoMo quá hạn thanh toán. Điều kiện "chưa thanh toán" nằm trong lệnh hủy: tiền vừa về
+  // đúng lúc đó thì đơn được giữ.
+  const unpaid = await Order.find(
+    { status: 'pending', paymentMethod: 'momo', 'payment.status': 'unpaid', 'payment.expiresAt': { $lte: now } },
+    { _id: 1 }
+  )
+    .sort({ createdAt: 1 })
+    .limit(batch)
+    .lean();
+  for (const { _id } of unpaid) {
+    const reason = 'Tự động hủy do quá hạn thanh toán MoMo';
+    const order = await transition({ _id, 'payment.status': 'unpaid' }, 'cancelled', {
+      from: ['pending'],
+      note: reason,
+      reason,
+      by: 'system',
+    });
     if (order) cancelled.push(order);
   }
   return cancelled;
