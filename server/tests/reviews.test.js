@@ -5,6 +5,10 @@ vi.mock('../src/services/storefront.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   notifyStorefront: vi.fn(async () => ({ ok: true })),
 }));
+vi.mock('../src/services/mail.service.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendMail: vi.fn(async () => ({ ok: true })),
+}));
 vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isCloudinaryEnabled: vi.fn(() => true),
@@ -19,6 +23,7 @@ const { default: Review } = await import('../src/models/Review.js');
 const { displayName } = await import('../src/services/review.service.js');
 const { notifyStorefront } = await import('../src/services/storefront.service.js');
 const cloud = await import('../src/services/cloudinary.service.js');
+const { sendMail } = await import('../src/services/mail.service.js');
 const { bearer, createAdmin } = await import('./helpers.js');
 const { ADDRESS, createProductWithStock, loginAs } = await import('./shop.helpers.js');
 
@@ -256,5 +261,42 @@ describe('Admin trả lời đánh giá', () => {
 
     expect((await reply({ text: 'a'.repeat(1001) })).status).toBe(400);
     expect((await request(app).put('/api/admin/reviews/abc/reply').set(admin).send({ text: 'x' })).status).toBe(404);
+  });
+});
+
+describe('Email báo khách khi cửa hàng trả lời', () => {
+  it('lần đầu trả lời: gửi email (escape HTML, link về mục đánh giá); sửa câu trả lời / xóa thì không gửi lại', async () => {
+    await orderOf(me, serum);
+    const { review } = (await write(me, { rating: 2, comment: '<b>Hơi khô</b>' })).body;
+    const reply = (text) => request(app).put(`/api/admin/reviews/${review._id}/reply`).set(admin).send({ text });
+
+    await reply('Cảm ơn chị <3, shop sẽ tư vấn thêm ạ');
+    await vi.waitFor(() => expect(sendMail).toHaveBeenCalledTimes(1));
+    const mail = vi.mocked(sendMail).mock.calls[0][0];
+    expect(mail.to).toBe(me.user.email);
+    expect(mail.subject).toBe('Cosmetics Shop đã trả lời đánh giá của bạn về Serum B5');
+    expect(mail.html).toContain('Cảm ơn chị &lt;3, shop sẽ tư vấn thêm ạ');
+    expect(mail.html).toContain('&lt;b&gt;Hơi khô&lt;/b&gt;');
+    expect(mail.html).toContain(`/products/${serum.slug}#reviews`);
+    expect(mail.html).toContain('★★☆☆☆');
+    expect(mail.text).toContain('Cảm ơn chị <3');
+
+    await reply('Sửa lại câu trả lời');
+    await reply('');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sendMail).toHaveBeenCalledTimes(1);
+
+    // Xóa rồi trả lời lại = lần đầu mới -> gửi
+    await reply('Trả lời mới');
+    await vi.waitFor(() => expect(sendMail).toHaveBeenCalledTimes(2));
+  });
+
+  it('email lỗi vẫn lưu câu trả lời', async () => {
+    vi.mocked(sendMail).mockRejectedValueOnce(new Error('SMTP down'));
+    await orderOf(me, serum);
+    const { review } = (await write(me, { rating: 5 })).body;
+    const res = await request(app).put(`/api/admin/reviews/${review._id}/reply`).set(admin).send({ text: 'Cảm ơn!' });
+    expect(res.status).toBe(200);
+    expect(res.body.review.reply.text).toBe('Cảm ơn!');
   });
 });

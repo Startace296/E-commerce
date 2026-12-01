@@ -130,3 +130,40 @@ describe('GET /api/admin/stats', () => {
     expect((await request(app).get('/api/admin/stats?months=999').set(admin)).body.revenueByMonth).toHaveLength(12);
   });
 });
+
+describe('Thống kê mã giảm giá', () => {
+  const withCoupon = async (o, code, discount) => {
+    await Order.collection.updateOne(
+      { _id: o._id },
+      { $set: { coupon: { code, type: 'fixed', value: discount }, discount, total: o.total - discount } }
+    );
+  };
+
+  it('số lần dùng, tiền đã giảm, doanh số đơn dùng mã; không tính đơn hủy và đơn ngoài khoảng; xếp theo số lần dùng', async () => {
+    const { user } = await createUser();
+    const at = '2026-11-10T03:00:00Z';
+    await withCoupon(await order({ user, createdAt: at, items: [['serum', 'Serum', 1, 300000]] }), 'GIAM50K', 50000);
+    await withCoupon(await order({ user, status: 'pending', createdAt: at, items: [['serum', 'Serum', 1, 200000]] }), 'GIAM50K', 50000);
+    await withCoupon(await order({ user, createdAt: at, items: [['toner', 'Toner', 1, 400000]] }), 'GIAM10', 40000);
+    await withCoupon(await order({ user, status: 'cancelled', createdAt: at, items: [['toner', 'Toner', 1, 400000]] }), 'GIAM10', 40000);
+    await withCoupon(await order({ user, createdAt: '2025-06-01T00:00:00Z', items: [['son', 'Son', 1, 100000]] }), 'CU', 10000);
+    await order({ user, createdAt: at, items: [['son', 'Son', 1, 100000]] }); // không dùng mã
+
+    const { coupons } = await getDashboardStats({ months: 12, now: NOW });
+    expect(coupons).toEqual({
+      orders: 3,
+      eligibleOrders: 4,
+      discount: 140000,
+      sales: 250000 + 150000 + 360000,
+      top: [
+        { code: 'GIAM50K', uses: 2, discount: 100000, sales: 400000 },
+        { code: 'GIAM10', uses: 1, discount: 40000, sales: 360000 },
+      ],
+    });
+  });
+
+  it('chưa có đơn dùng mã: số 0, danh sách rỗng', async () => {
+    const { coupons } = await getDashboardStats({ months: 3, now: NOW });
+    expect(coupons).toEqual({ orders: 0, eligibleOrders: 0, discount: 0, sales: 0, top: [] });
+  });
+});
