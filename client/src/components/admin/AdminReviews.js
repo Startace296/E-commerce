@@ -4,12 +4,94 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Pagination from "./Pagination";
 import Stars from "@/components/ui/Stars";
-import { adminListReviews, adminSetReviewHidden } from "@/services/adminOrder.service";
+import { adminListReviews, adminReplyReview, adminSetReviewHidden } from "@/services/adminOrder.service";
 import { parseApiError } from "@/lib/api";
 import { productUrl } from "@/lib/catalog";
 import { formatDateTime } from "@/lib/orders";
 
 const PAGE_SIZE = 20;
+const MAX_REPLY = 1000;
+
+// Câu trả lời của cửa hàng: xem / viết / sửa / xóa ngay trong thẻ đánh giá
+function ReplyBox({ review, onSaved, onError }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(review.reply?.text ?? "");
+  const [saving, setSaving] = useState(false);
+  const save = async (value) => {
+    setSaving(true);
+    onError("");
+    try {
+      const { reply } = await adminReplyReview(review._id, value.trim());
+      onSaved(reply, value.trim() ? "Đã lưu câu trả lời" : "Đã xóa câu trả lời");
+      setEditing(false);
+      setText(reply?.text ?? "");
+    } catch (err) {
+      onError(parseApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    const id = `reply-${review._id}`;
+    return (
+      <div className="mt-3 flex flex-col gap-2">
+        <label htmlFor={id} className="text-xs font-medium text-zinc-700">
+          Trả lời của cửa hàng (khách và mọi người xem sản phẩm đều thấy)
+        </label>
+        <textarea id={id} rows={3} maxLength={MAX_REPLY} value={text} onChange={(e) => setText(e.target.value)} className="rounded-lg border border-zinc-300 px-3 py-2 text-sm" />
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={saving || !text.trim()}
+            onClick={() => save(text)}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+          >
+            {saving ? "Đang lưu..." : "Gửi trả lời"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(false);
+              setText(review.reply?.text ?? "");
+            }}
+            className="rounded-lg px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100"
+          >
+            Hủy
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (review.reply) {
+    return (
+      <div className="mt-3 rounded-lg border-l-2 border-rose-300 bg-zinc-50 px-3 py-2" data-testid="admin-reply">
+        <p className="text-xs font-semibold text-rose-700">
+          Cửa hàng đã trả lời <span className="font-normal text-zinc-500">· {formatDateTime(review.reply.at)}</span>
+        </p>
+        <p className="mt-1 whitespace-pre-line text-zinc-700">{review.reply.text}</p>
+        <div className="mt-1 flex gap-3 text-xs">
+          <button type="button" onClick={() => setEditing(true)} className="font-medium text-rose-600 hover:underline">
+            Sửa trả lời
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => window.confirm("Xóa câu trả lời này?") && save("")}
+            className="text-zinc-500 hover:text-red-700"
+          >
+            Xóa trả lời
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={() => setEditing(true)} className="mt-3 text-xs font-medium text-rose-600 hover:underline">
+      Trả lời
+    </button>
+  );
+}
 const TABS = [
   { key: "", label: "Tất cả", count: "all" },
   { key: "visible", label: "Đang hiện", count: "visible" },
@@ -182,6 +264,15 @@ export default function AdminReviews() {
               </div>
             )}
             {r.isHidden && r.hiddenReason && <p className="mt-2 text-xs text-zinc-500">Lý do ẩn: {r.hiddenReason}</p>}
+            <ReplyBox
+              key={r.reply?.at ?? "none"}
+              review={r}
+              onError={setError}
+              onSaved={(reply, message) => {
+                setData((d) => ({ ...d, items: d.items.map((x) => (x._id === r._id ? { ...x, reply } : x)) }));
+                setNotice(message);
+              }}
+            />
           </li>
         ))}
       </ul>

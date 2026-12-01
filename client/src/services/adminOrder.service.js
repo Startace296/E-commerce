@@ -31,6 +31,12 @@ export async function adminSetReviewHidden(id, { hidden, reason = "" }) {
   return data.review;
 }
 
+// Trả lời đánh giá; text rỗng = xóa câu trả lời -> { _id, reply }
+export async function adminReplyReview(id, text) {
+  const { data } = await api.put(`/admin/reviews/${id}/reply`, { text });
+  return data.review;
+}
+
 // Thử hoàn tiền MoMo lại (lần trước thất bại)
 export async function adminRetryRefund(orderNumber) {
   const { data } = await api.post(`/admin/orders/${encodeURIComponent(orderNumber)}/refund`);

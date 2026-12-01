@@ -34,6 +34,7 @@ const EMPTY = {
   usageLimit: "",
   perUserLimit: "1",
   isActive: true,
+  isPublic: false,
 };
 
 // Date <-> giá trị ô datetime-local (giờ máy người dùng)
@@ -89,6 +90,7 @@ function CouponForm({ initial, onSaved, onCancel }) {
       usageLimit: numOrNull(form.usageLimit),
       perUserLimit: numOrNull(form.perUserLimit),
       isActive: form.isActive,
+      isPublic: form.isPublic,
     };
     try {
       const saved = initial ? await adminUpdateCoupon(initial._id, body) : await adminCreateCoupon(body);
@@ -142,6 +144,10 @@ function CouponForm({ initial, onSaved, onCancel }) {
       <label className="mt-4 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.isActive} onChange={set("isActive")} className="h-4 w-4 accent-rose-600" />
         Đang bật
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={form.isPublic} onChange={set("isPublic")} className="h-4 w-4 accent-rose-600" />
+        Hiện ở trang thanh toán (khách thấy và bấm chọn được; tắt = mã riêng, ai biết mã mới dùng được)
       </label>
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={saving} className="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60">
@@ -269,7 +275,10 @@ export default function AdminCoupons() {
             {data?.items.map((c) => (
               <tr key={c._id} className="border-t border-zinc-100" data-testid="coupon-row">
                 <td className="px-4 py-3">
-                  <p className="font-mono font-semibold">{c.code}</p>
+                  <p className="font-mono font-semibold">
+                    {c.code}
+                    {c.isPublic && <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[11px] font-medium text-sky-800">Công khai</span>}
+                  </p>
                   {c.description && <p className="text-xs text-zinc-500">{c.description}</p>}
                 </td>
                 <td className="px-4 py-3">

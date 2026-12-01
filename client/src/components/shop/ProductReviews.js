@@ -90,6 +90,14 @@ function ReviewItem({ review }) {
           ))}
         </div>
       )}
+      {review.reply && (
+        <div className="mt-3 rounded-lg border-l-2 border-rose-300 bg-zinc-50 px-3 py-2 text-sm" data-testid="review-reply">
+          <p className="text-xs font-semibold text-rose-700">
+            Phản hồi từ Cosmetics Shop <span className="font-normal text-zinc-500">· {dateFmt.format(new Date(review.reply.at))}</span>
+          </p>
+          <p className="mt-1 whitespace-pre-line text-zinc-700">{review.reply.text}</p>
+        </div>
+      )}
     </li>
   );
 }

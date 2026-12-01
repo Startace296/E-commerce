@@ -7,7 +7,7 @@ import AddressFields from "@/components/account/AddressFields";
 import CatalogImage from "@/components/ui/CatalogImage";
 import FormField from "@/components/ui/FormField";
 import { CartSummary } from "@/components/cart/CartView";
-import { checkCoupon, getCart, getPaymentMethods, listAddresses, placeOrder } from "@/services/shop.service";
+import { checkCoupon, getAvailableCoupons, getCart, getPaymentMethods, listAddresses, placeOrder } from "@/services/shop.service";
 import { useCartStore } from "@/store/cartStore";
 import { waitForGuestMerge } from "@/lib/guestCart";
 import { parseApiError } from "@/lib/api";
@@ -18,6 +18,53 @@ import { EMPTY_ADDRESS, normalizePhone, trimAddress, validateAddressForm } from 
 
 const NEW = "new";
 const COD_ONLY = [{ key: "cod", label: PAYMENT_METHODS.cod, enabled: true }];
+const expiryFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" });
+
+// Mã đang chạy (admin bật "Hiện ở trang thanh toán"): bấm Dùng là áp mã, không cần gõ
+function AvailableCoupons({ coupons, applied, busy, onUse }) {
+  if (!coupons.length) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Mã có thể dùng</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {coupons.map((c) => {
+          const isApplied = applied === c.code;
+          return (
+            <li
+              key={c.code}
+              data-testid="available-coupon"
+              className={`flex items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2 text-sm ${
+                isApplied ? "border-emerald-400 bg-emerald-50" : c.eligible ? "border-rose-300 bg-rose-50/40" : "border-zinc-200 bg-zinc-50 text-zinc-500"
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="font-mono font-semibold">{c.code}</p>
+                <p className="text-xs">
+                  {c.eligible ? `Giảm ${formatPrice(c.discount)}` : c.reason}
+                  {c.description ? ` · ${c.description}` : ""}
+                </p>
+                {c.expiresAt && <p className="text-xs text-zinc-500">HSD {expiryFmt.format(new Date(c.expiresAt))}</p>}
+              </div>
+              {isApplied ? (
+                <span className="shrink-0 text-xs font-medium text-emerald-700">Đang dùng</span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!c.eligible || busy}
+                  onClick={() => onUse(c.code)}
+                  aria-label={`Dùng mã ${c.code}`}
+                  className="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                >
+                  Dùng
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 // Lỗi server khi gửi địa chỉ mới có dạng "address.phone" -> bỏ tiền tố để hiện đúng ô
 function splitServerErrors(fieldErrors = {}) {
@@ -49,6 +96,7 @@ export default function CheckoutForm() {
   const [coupon, setCoupon] = useState(null); // { code, description, discount }
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [available, setAvailable] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +112,11 @@ export default function CheckoutForm() {
         if (preferred) setChoice(preferred._id);
       })
       .catch((err) => !cancelled && setLoadError(parseApiError(err).message));
+    // Mã công khai tính theo giỏ: chờ gộp giỏ xong. Lỗi thì bỏ qua (khách vẫn gõ mã được).
+    waitForGuestMerge()
+      .then(() => getAvailableCoupons())
+      .then((list) => !cancelled && setAvailable(list ?? []))
+      .catch(() => {});
     // Không tải được danh sách phương thức -> vẫn đặt được COD
     getPaymentMethods()
       .then((list) => !cancelled && setMethods(list.filter((m) => m.enabled)))
@@ -101,8 +154,11 @@ export default function CheckoutForm() {
       .then((c) => {
         setCart(c);
         syncFrom(c);
-        // Giỏ đổi -> số tiền giảm có thể đổi theo: kiểm tra lại mã
+        // Giỏ đổi -> số tiền giảm có thể đổi theo: kiểm tra lại mã và danh sách mã
         if (coupon) applyCoupon(coupon.code);
+        getAvailableCoupons()
+          .then((list) => setAvailable(list ?? []))
+          .catch(() => {});
       })
       .catch(() => {});
 
@@ -385,6 +441,7 @@ export default function CheckoutForm() {
               {couponError || errors.other.couponCode}
             </p>
           )}
+          <AvailableCoupons coupons={available} applied={coupon?.code} busy={checkingCoupon} onUse={(code) => applyCoupon(code)} />
         </section>
         <CartSummary cart={summary}>
           <button

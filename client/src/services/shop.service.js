@@ -65,6 +65,11 @@ export async function confirmMomoReturn(params) {
   const { data } = await api.post("/payments/momo/return", params);
   return data; // { orderNumber, paid, paymentStatus, orderStatus, message }
 }
+// Mã công khai đang chạy -> [{ code, description, type, value, maxDiscount, minSubtotal, expiresAt, eligible, discount, reason }]
+export async function getAvailableCoupons() {
+  const { data } = await api.get("/coupons/available");
+  return data.coupons;
+}
 // -> { coupon: { code, description, type, value, maxDiscount }, discount }
 export async function checkCoupon(code) {
   const { data } = await api.post("/coupons/check", { code });
