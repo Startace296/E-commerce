@@ -16,6 +16,16 @@ export const statsOf = (months = 12, overrides = {}) => {
       { productId: "p1", name: "Nước tẩy trang Sensibio", slug: "sensibio", quantity: 40, revenue: 12_600_000 },
       { productId: "p2", name: "Toner bí đao", slug: "toner-bi-dao", quantity: 20, revenue: 3_500_000 },
     ],
+    coupons: {
+      orders: 12,
+      eligibleOrders: 80,
+      discount: 1_450_000,
+      sales: 9_800_000,
+      top: [
+        { code: "GIAM10", uses: 8, discount: 1_000_000, sales: 6_400_000 },
+        { code: "FREESHIP", uses: 4, discount: 450_000, sales: 3_400_000 },
+      ],
+    },
     ...overrides,
   };
 };
