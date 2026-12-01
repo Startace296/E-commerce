@@ -39,6 +39,10 @@ export async function protect(req, res, next) {
     throw new AppError('Mật khẩu đã được thay đổi, vui lòng đăng nhập lại', 401);
   }
 
+  // Bị khóa: 401 (không phải 403) để client coi như hết phiên -> refresh thất bại (phiên đã bị
+  // thu hồi lúc khóa) -> tự đăng xuất. 403 sẽ để giao diện kẹt ở trạng thái "đã đăng nhập".
+  if (user.isLocked) throw new AppError('Tài khoản đã bị khóa', 401);
+
   req.user = user;
   next();
 }

@@ -31,6 +31,10 @@ const userSchema = new mongoose.Schema(
       default: [],
       validate: [(v) => v.length <= MAX_ADDRESSES, `Tối đa ${MAX_ADDRESSES} địa chỉ`],
     },
+    // Admin khóa tài khoản: không đăng nhập được, mọi phiên bị thu hồi, mọi request bị từ chối
+    isLocked: { type: Boolean, default: false },
+    lockedAt: { type: Date, default: null },
+    lockReason: { type: String, trim: true, maxlength: 300, default: '' },
     // Thời điểm đổi mật khẩu gần nhất. Access token cấp trước thời điểm này bị từ chối.
     passwordChangedAt: { type: Date, select: false },
   },

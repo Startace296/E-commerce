@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "make-admin": "node scripts/make-admin.js",
     "seed": "node scripts/seed.js",
+    "seed:orders": "node scripts/seed-orders.js",
     "cleanup:images": "node scripts/cleanup-images.js"
   },
   "keywords": [],

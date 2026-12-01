@@ -6,6 +6,11 @@ import { createSession, revokeAllSessions } from './session.service.js';
 // nhận dữ liệu đã validate, trả về { user, tokens } để controller đặt cookie.
 // `meta` = { userAgent, ip } của thiết bị, lưu kèm phiên.
 
+export function lockedError(user) {
+  const reason = user.lockReason ? ` Lý do: ${user.lockReason}` : '';
+  return new AppError(`Tài khoản đã bị khóa.${reason} Vui lòng liên hệ cửa hàng nếu cần hỗ trợ.`, 403);
+}
+
 export async function registerUser({ name, email, password }, meta = {}) {
   if (await User.exists({ email })) {
     throw new AppError('Email đã được sử dụng', 409, { email: 'Email đã được sử dụng' });
@@ -23,6 +28,8 @@ export async function loginUser({ email, password }, meta = {}) {
   if (!user || !(await user.matchPassword(password))) {
     throw new AppError('Email hoặc mật khẩu không đúng', 401);
   }
+  // Báo bị khóa SAU khi đúng mật khẩu: người lạ không dò được tài khoản nào đang bị khóa
+  if (user.isLocked) throw lockedError(user);
 
   const tokens = await createSession(user._id, meta);
   return { user, tokens };
