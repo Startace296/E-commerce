@@ -131,3 +131,16 @@ describe('POST /api/admin/maintenance/orphan-images/cleanup', () => {
     expect(validateOrphanCleanup({ publicIds: many }).errors.publicIds).toMatch(/Tối đa/);
   });
 });
+
+describe('Ảnh đánh giá sản phẩm', () => {
+  it('ảnh đang gắn với đánh giá (kể cả đánh giá bị ẩn) không bị coi là ảnh mồ côi', async () => {
+    const { default: Review } = await import('../src/models/Review.js');
+    const mongoose = (await import('mongoose')).default;
+    const id = () => new mongoose.Types.ObjectId();
+    await Review.create({ product: id(), user: id(), order: id(), rating: 5, images: [file(1)], isHidden: true });
+    vi.mocked(cloud.listImages).mockResolvedValue([file(1), file(2)]);
+
+    const res = await request(app).get(PREVIEW).set(auth);
+    expect(res.body.orphans.map((o) => o.publicId)).toEqual([file(2).publicId]);
+  });
+});
