@@ -64,6 +64,83 @@ function TopProducts({ items }) {
   );
 }
 
+// Mã giảm giá trong khoảng thời gian: tóm tắt + bảng xếp hạng theo số lần dùng (thanh cùng tông theo tỉ lệ)
+function CouponStats({ data }) {
+  const share = data.eligibleOrders ? Math.round((data.orders / data.eligibleOrders) * 100) : 0;
+  const max = Math.max(1, ...data.top.map((c) => c.uses));
+  return (
+    <section className="rounded-xl border border-zinc-200 bg-white p-5" aria-labelledby="coupon-stats-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="coupon-stats-title" className="font-semibold">
+          Mã giảm giá
+        </h2>
+        <Link href="/admin/coupons" className="text-sm text-rose-600 hover:underline">
+          Quản lý mã →
+        </Link>
+      </div>
+      <p className="text-xs text-zinc-500">Đơn không hủy, theo ngày đặt</p>
+      {data.orders === 0 ? (
+        <p className="mt-6 text-sm text-zinc-500">Chưa có đơn nào dùng mã giảm giá trong khoảng thời gian này.</p>
+      ) : (
+        <>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-sm text-zinc-500">Đơn dùng mã</dt>
+              <dd className="text-2xl font-semibold" data-testid="coupon-orders">
+                {data.orders}
+              </dd>
+              <dd className="text-xs text-zinc-500">{share}% số đơn</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-zinc-500">Tổng tiền đã giảm</dt>
+              <dd className="text-2xl font-semibold" data-testid="coupon-discount">
+                {formatPrice(data.discount)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-zinc-500">Doanh số các đơn dùng mã</dt>
+              <dd className="text-2xl font-semibold" data-testid="coupon-sales">
+                {formatCompactVnd(data.sales)}
+              </dd>
+              <dd className="text-xs text-zinc-500">Khách đã trả, sau giảm giá</dd>
+            </div>
+          </dl>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-sm">
+              <caption className="sr-only">Mã giảm giá dùng nhiều nhất</caption>
+              <thead className="text-left text-xs text-zinc-500">
+                <tr>
+                  <th className="py-1.5 font-medium">Mã</th>
+                  <th className="py-1.5 font-medium">Lượt dùng</th>
+                  <th className="py-1.5 text-right font-medium">Đã giảm</th>
+                  <th className="py-1.5 text-right font-medium">Doanh số</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {data.top.map((c) => (
+                  <tr key={c.code} className="border-t border-zinc-100" data-testid="coupon-stat-row">
+                    <td className="py-2 font-mono font-semibold">{c.code}</td>
+                    <td className="py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-8">{c.uses}</span>
+                        <span className="h-2 w-32 rounded-full bg-rose-100" aria-hidden>
+                          <span className="block h-2 rounded-full bg-rose-600" style={{ width: `${(c.uses / max) * 100}%` }} />
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2 text-right">{formatPrice(c.discount)}</td>
+                    <td className="py-2 text-right">{formatCompactVnd(c.sales)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function OrdersByStatus({ counts }) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-5" aria-labelledby="orders-status-title">
@@ -209,6 +286,8 @@ export default function AdminDashboard() {
             <OrdersByStatus counts={stats.ordersByStatus} />
           </div>
         )}
+
+        {stats?.coupons && <CouponStats data={stats.coupons} />}
       </div>
 
       <section aria-labelledby="store-title">
