@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as admin from "@/services/adminOrder.service";
 import { statsOf } from "../../helpers/stats-mock";
@@ -8,13 +8,14 @@ import { formatCompactVnd, formatMonthLong, formatMonthShort } from "@/lib/forma
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import RevenueChart from "@/components/admin/RevenueChart";
 import AdminUserTable from "@/components/admin/AdminUserTable";
+import { pageItems } from "@/components/admin/Pagination";
 import AdminUserDetail from "@/components/admin/AdminUserDetail";
 import { useAuthStore } from "@/store/authStore";
 import { apiError } from "../../helpers/catalog-mock";
 
 vi.mock("next/navigation", async () => {
   const mod = await import("../../helpers/navigation-mock");
-  return { ...mod.navigationMock(), useParams: () => ({ id: "u1" }) };
+  return { ...mod.navigationMock(), useParams: () => ({ id: "u1" }), useSearchParams: await mod.liveSearchParamsHook() };
 });
 vi.mock("@/services/catalog.service", async () => (await import("../../helpers/catalog-mock")).catalogMock());
 vi.mock("@/services/adminOrder.service", () => ({
@@ -27,6 +28,7 @@ vi.mock("@/services/adminOrder.service", () => ({
 
 beforeEach(async () => {
   resetNav({ pathname: "/admin" });
+  window.history.replaceState(null, "", "/admin/users");
   const catalog = await import("@/services/catalog.service");
   vi.mocked(catalog.adminListProducts).mockResolvedValue({ total: 42 });
   vi.mocked(catalog.adminListCategories).mockResolvedValue([]);
@@ -192,5 +194,115 @@ describe("Quản lý người dùng", () => {
     render(<AdminUserDetail />);
     await userEvent.click(await screen.findByRole("button", { name: "Khóa tài khoản" }));
     expect(admin.adminSetUserLocked).not.toHaveBeenCalled();
+  });
+});
+
+describe("Người dùng: phân trang, tìm kiếm phía server, bộ lọc trên URL", () => {
+  const page = (overrides) => ({
+    items: [{ _id: "u1", name: "Hoa", email: "hoa@test.com", role: "user", isLocked: false, createdAt: "2026-01-10T00:00:00Z", orderCount: 0, totalSpent: 0 }],
+    page: 1,
+    limit: 20,
+    total: 800,
+    totalPages: 40,
+    counts: { all: 800, active: 790, locked: 10 },
+    ...overrides,
+  });
+  const goBack = () =>
+    act(async () => {
+      const popped = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+      window.history.back();
+      await popped;
+    });
+
+  it("số trang hiện: đầu, cuối, quanh trang hiện tại, khoảng trống thành …", () => {
+    expect(pageItems(1, 1)).toEqual([1]);
+    expect(pageItems(1, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(pageItems(6, 40)).toEqual([1, "…", 4, 5, 6, 7, 8, "…", 40]);
+    expect(pageItems(4, 40)).toEqual([1, 2, 3, 4, 5, 6, "…", 40]); // thiếu đúng 1 số (2) thì hiện số đó
+    expect(pageItems(40, 40)).toEqual([1, "…", 38, 39, 40]);
+  });
+
+  it("đọc bộ lọc từ URL khi mở trang (tải lại / gửi link vẫn giữ)", async () => {
+    window.history.replaceState(null, "", "/admin/users?status=locked&role=user&q=hoa&page=6&limit=50");
+    vi.mocked(admin.adminListUsers).mockResolvedValue(page({ page: 6, limit: 50, total: 2000 }));
+    render(<AdminUserTable />);
+    await waitFor(() =>
+      expect(admin.adminListUsers).toHaveBeenCalledWith({ page: 6, limit: 50, status: "locked", role: "user", q: "hoa" })
+    );
+    expect(screen.getByLabelText("Tìm người dùng")).toHaveValue("hoa");
+    expect(screen.getByRole("tab", { name: /Đã khóa/ })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("pagination-summary")).toHaveTextContent("Hiển thị 251–300 trong 2.000 người dùng");
+    expect(screen.getByRole("button", { name: "Trang 6" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("giá trị lạ trên URL -> về mặc định", async () => {
+    window.history.replaceState(null, "", "/admin/users?status=xyz&role=root&page=-3&limit=7");
+    vi.mocked(admin.adminListUsers).mockResolvedValue(page());
+    render(<AdminUserTable />);
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenCalledWith({ page: 1, limit: 20 }));
+  });
+
+  it("bấm số trang / đổi số dòng: ghi lên URL, gọi API đúng trang; đổi bộ lọc thì về trang 1", async () => {
+    vi.mocked(admin.adminListUsers).mockImplementation(async ({ page: p = 1, limit = 20 }) =>
+      page({ page: p, limit, totalPages: Math.ceil(800 / limit) })
+    );
+    render(<AdminUserTable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Trang 2" }));
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 2, limit: 20 }));
+    expect(window.location.search).toBe("?page=2");
+    await waitFor(() => expect(screen.getByTestId("pagination-summary")).toHaveTextContent("Hiển thị 21–40 trong 800 người dùng"));
+
+    await userEvent.selectOptions(screen.getByLabelText("Mỗi trang"), "50");
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 1, limit: 50 }));
+    expect(window.location.search).toBe("?limit=50");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Trang 3" }));
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 3, limit: 50 }));
+    await userEvent.click(screen.getByRole("tab", { name: /Đã khóa/ }));
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "locked" }));
+    expect(window.location.search).toBe("?limit=50&status=locked");
+  });
+
+  it("gõ tìm kiếm: tự tìm sau một nhịp, chỉ gọi API một lần cho cả chuỗi", async () => {
+    vi.mocked(admin.adminListUsers).mockResolvedValue(page());
+    render(<AdminUserTable />);
+    await screen.findByTestId("pagination-summary");
+    vi.mocked(admin.adminListUsers).mockClear();
+
+    await userEvent.type(screen.getByLabelText("Tìm người dùng"), "nguyen hoa");
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenCalledWith({ page: 1, limit: 20, q: "nguyen hoa" }));
+    expect(admin.adminListUsers).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("nguyen hoa");
+  });
+
+  it("nút Back: bộ lọc và ô tìm quay về như trước", async () => {
+    vi.mocked(admin.adminListUsers).mockResolvedValue(page());
+    render(<AdminUserTable />);
+    await userEvent.type(screen.getByLabelText("Tìm người dùng"), "lan");
+    await userEvent.click(screen.getByRole("button", { name: "Tìm" }));
+    await userEvent.click(screen.getByRole("tab", { name: /Đã khóa/ }));
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 1, limit: 20, status: "locked", q: "lan" }));
+
+    await goBack();
+    await waitFor(() => expect(admin.adminListUsers).toHaveBeenLastCalledWith({ page: 1, limit: 20, q: "lan" }));
+    expect(screen.getByRole("tab", { name: /Tất cả/ })).toHaveAttribute("aria-selected", "true");
+
+    await goBack();
+    await waitFor(() => expect(screen.getByLabelText("Tìm người dùng")).toHaveValue(""));
+  });
+
+  it("đang tải trang mới: giữ bảng cũ (làm mờ), không nháy Đang tải", async () => {
+    let resolveNext;
+    vi.mocked(admin.adminListUsers)
+      .mockResolvedValueOnce(page())
+      .mockImplementationOnce(() => new Promise((r) => (resolveNext = r)));
+    render(<AdminUserTable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Trang 2" }));
+    expect(screen.getByText("Hoa")).toBeInTheDocument();
+    expect(screen.queryByText("Đang tải...")).not.toBeInTheDocument();
+    expect(screen.getByRole("table").parentElement).toHaveAttribute("aria-busy", "true");
+    await act(async () => resolveNext(page({ page: 2, items: [{ ...page().items[0], _id: "u9", name: "Mai" }] })));
+    expect(await screen.findByText("Mai")).toBeInTheDocument();
+    expect(screen.getByRole("table").parentElement).toHaveAttribute("aria-busy", "false");
   });
 });
