@@ -272,6 +272,17 @@ Các trang mới:
 - Top 5 sản phẩm bán chạy, số đơn theo trạng thái (bấm để mở danh sách đơn đã lọc).
 - Số liệu tính bằng MongoDB aggregation, theo giờ Việt Nam.
 
+#### Sau Giai đoạn 5
+
+**Trang người dùng chịu được số khách lớn** (mục 3.37):
+
+- **Tìm kiếm dùng index:** không cần gõ dấu ("nguyen hoa" ra "Nguyễn Thị Hòa"), khớp đầu từ, đầu email, tên miền email, số điện thoại (gõ cách / chấm / +84 đều được). Không còn quét toàn bộ collection mỗi lần tìm.
+- **Tự tìm khi gõ** (sau khoảng 0,35 giây ngừng gõ), không cần bấm "Tìm"; cả chuỗi chỉ gọi API một lần.
+- **Phân trang có số trang** (`1 … 4 5 6 7 8 … 40`), dòng "Hiển thị 21–40 trong 1.234 người dùng", chọn 20 / 50 / 100 dòng mỗi trang.
+- **Bộ lọc nằm trên URL** (`/admin/users?status=locked&q=hoa&page=3`): tải lại trang, nút Back, gửi link cho người khác đều giữ nguyên.
+- Đang tải trang mới thì giữ bảng cũ (làm mờ), không nháy "Đang tải...".
+- Người dùng tạo từ trước tự được bổ sung từ khóa khi server khởi động, không cần chạy lệnh gì.
+
 ### 2.2 Lịch sử commit
 
 Các commit theo thứ tự thời gian:
@@ -376,6 +387,16 @@ Các commit theo thứ tự thời gian:
 | 51 | `feat(client): dashboard doanh thu, quản lý người dùng` | Recharts, `/admin/users` |
 | 52 | `test(client): bộ test cho dashboard, quản lý người dùng` | |
 | 53 | `docs: README giai đoạn 5` | |
+
+**Sau Giai đoạn 5** (nhánh `feature/phan-trang-nguoi-dung`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 54 | `feat(server): tìm người dùng bằng từ khóa có index, không cần gõ dấu` | Mục 3.37 |
+| 55 | `test(server): bộ test cho tìm kiếm, phân trang người dùng` | |
+| 56 | `feat(client): phân trang có số trang, tự tìm khi gõ, bộ lọc trên URL` | |
+| 57 | `test(client): bộ test cho phân trang, tìm kiếm, bộ lọc trên URL` | |
+| 58 | `docs: README phân trang và tìm kiếm người dùng` | |
 
 ---
 
@@ -951,6 +972,36 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 - **Không đụng tồn kho và số đã bán** của sản phẩm (đơn "trong quá khứ"). Vì vậy đơn mẫu chỉ ở trạng thái **Đã giao / Đã hủy**: nếu có đơn mẫu "Chờ xác nhận", admin hủy hoặc job tự hủy sẽ hoàn kho số hàng chưa từng bị trừ, làm tồn kho tăng sai.
 - `npm run seed:orders -- --remove` chỉ xóa khách mẫu và đơn của họ; khách và đơn thật giữ nguyên.
 
+
+### 3.37 Tìm kiếm và phân trang người dùng khi dữ liệu lớn
+
+[`utils/search.js`](server/src/utils/search.js) · [`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`Pagination`](client/src/components/admin/Pagination.js)
+
+**Vấn đề:** tìm bằng regex "chứa" không phân biệt hoa thường (`/hoa/i`) thì MongoDB **không dùng được index**, phải đọc từng người dùng một. Vài trăm người thì không sao, vài trăm nghìn người thì mỗi lần gõ là một lần quét cả collection. Thêm nữa, gõ "hoa" không ra "Hòa".
+
+**Cách làm:** mỗi người dùng lưu sẵn mảng `searchKeywords` (có index), tự tính lại mỗi khi đổi tên / email / SĐT:
+
+| Dữ liệu | Từ khóa |
+|---|---|
+| Tên "Nguyễn Thị Hòa" | `nguyen`, `thi`, `hoa` (bỏ dấu, `đ` thành `d`) |
+| Email "Hoa.Ng@Example.com" | `hoa.ng@example.com`, `example.com` |
+| SĐT "+84 912 345 678" | `84912345678`, `0912345678` |
+
+Chuỗi admin gõ được tách thành từng từ, mỗi từ thành một regex **có neo đầu** (`/^thi/`, `/^hoa/`), người dùng phải khớp **tất cả** (`$all`). Regex có neo đầu, phân biệt hoa thường (từ khóa đã là chữ thường) thì MongoDB quét đúng một đoạn index. Có test kiểm tra kế hoạch truy vấn là `IXSCAN`, không phải `COLLSCAN`.
+
+| Gõ | Ra |
+|---|---|
+| `hoa` | "Nguyễn Thị **Hòa**", "**Hoà**ng Văn Đức" (khớp đầu từ, không cần dấu) |
+| `hoa duc` | Chỉ "Hoàng Văn Đức" (mọi từ phải khớp) |
+| `hoa.ng`, `example.com` | Theo đầu email, theo tên miền |
+| `0912 345`, `0912.345`, `+84 912 345` | Đều thành `0912345`, khớp đầu SĐT |
+| `(.*`, `---` | Ký tự đặc biệt được thoát; toàn ký tự lạ thì không ra ai |
+
+- **Đánh đổi:** chỉ khớp **đầu** từ, không khớp giữa từ ("guyen" không ra "Nguyễn", "345678" không ra "0912345678"). Đổi lại, tìm luôn nhanh dù dữ liệu lớn.
+- **Người dùng cũ** (tạo trước khi có `searchKeywords`): server khởi động thì chạy nền, bổ sung theo lô 500 người, chỉ đụng tới người chưa có. Lần sau không còn gì để làm.
+- **Index thêm cho danh sách:** `{ createdAt, _id }` (mới nhất trước), `{ isLocked, createdAt }`, `{ role, createdAt }`. Số "Tất cả" dùng `estimatedDocumentCount` (đọc từ metadata, không đếm từng người).
+- **Client:** bộ lọc đọc / ghi trên URL bằng `history.pushState` (Next.js đồng bộ với `useSearchParams`), nên nút Back quay về bộ lọc trước. Gõ tìm kiếm dùng `replaceState` để không tạo một mục lịch sử mỗi lần gõ. Giá trị lạ trên URL (`?page=-3&limit=7`) về mặc định.
+
 ---
 
 ## 4. Danh sách API
@@ -1024,7 +1075,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | GET | `/admin/orders` | Query `status, q, page, limit (≤100)` | `{ items, page, limit, total, totalPages, counts }`; `counts` là số đơn mỗi trạng thái |
 | GET | `/admin/orders/:orderNumber` | | `{ order }` kèm `user { name, email, phone }` |
 | PATCH | `/admin/orders/:orderNumber/status` | `status` (`confirmed` / `shipping` / `delivered` / `cancelled`), `note?` | `{ order }`; sai thứ tự `409`; hủy thì hoàn kho + email |
-| GET | `/admin/users` | Query `status (active / locked), role (user / admin), q, page, limit` | `{ items, page, limit, total, totalPages, counts: { all, active, locked } }`; mỗi người kèm `orderCount, totalSpent, lastOrderAt` |
+| GET | `/admin/users` | Query `status (active / locked), role (user / admin), q, page, limit (tối đa 100)` | `{ items, page, limit, total, totalPages, counts: { all, active, locked } }`; mỗi người kèm `orderCount, totalSpent, lastOrderAt`. `q` khớp đầu từ, không cần dấu (mục 3.37) |
 | GET | `/admin/users/:id` | | `{ user }` kèm thống kê, `recentOrders` (5), `addresses` |
 | PATCH | `/admin/users/:id/lock` | `locked` (bắt buộc, true / false), `reason?` | `{ user }`. Khóa thì thu hồi mọi phiên. Tự khóa mình `400`, khóa admin `409` |
 | GET | `/admin/stats` | Query `months` (3 / 6 / 12 / 24, mặc định 12) | `{ period, totals, ordersByStatus, revenueByMonth: [{ month, revenue, orders }], topProducts }` (mục 3.35) |
@@ -1053,7 +1104,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   │                        # adminUser, stats (số liệu dashboard)
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
 │   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order
-│   │   └── utils/               # AppError, token, cookie, slugify, transaction
+│   │   └── utils/               # AppError, token, cookie, slugify, transaction, search (từ khóa tìm người dùng)
 │   └── tests/
 └── client/
     ├── src/
@@ -1080,7 +1131,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (332 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (342 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1088,8 +1139,9 @@ npm test --prefix client     # chỉ client
   - Giai đoạn 4: giỏ hàng (cộng dồn, vượt tồn kho tính cả số trong giỏ, trạng thái từng dòng, giá luôn mới, 2 request thêm cùng lúc, của người khác 404); đặt hàng (giá lấy từ DB dù client gửi giá giả, trừ kho + số đã bán, giá lúc mua giữ nguyên khi admin đổi giá, giỏ trống, không đủ hàng thì không trừ kho và giỏ giữ nguyên, giá đổi so với `expectedTotal`, **2 khách tranh món cuối chỉ 1 người mua được**, **bấm đặt 2 lần chỉ tạo 1 đơn**, trừ kho thất bại giữa chừng thì hoàn kho); hủy đơn (hoàn kho, hủy 2 lần chỉ hoàn 1 lần, không hủy được đơn đã xác nhận / của người khác); hồ sơ, sổ địa chỉ (mặc định, tối đa 10, của người khác 404); admin sửa sản phẩm bằng form cũ không ghi đè tồn kho vừa bị trừ. Đã thử cố ý bỏ điều kiện trừ kho: đúng các test liên quan báo lỗi.
   - Sau Giai đoạn 4: quản lý đơn (phân quyền, lọc / tìm, đủ các bước chuyển trạng thái, sai thứ tự 409, hủy hoàn kho + email, khách hủy đúng lúc admin xác nhận); tự hủy đơn quá hạn (chỉ đơn chờ xác nhận, chạy lại không hoàn kho lần 2); email (gửi đúng nội dung, SMTP lỗi đơn vẫn đặt được, escape HTML); giỏ hàng khách (xem trước, gộp không vượt tồn kho, báo lại món hết hàng); **transaction trên replica set** (lỗi ở bước lưu đơn thì mọi thứ về như cũ, tranh món cuối, đặt 2 lần, hủy 2 lần).
   - Giai đoạn 5: người dùng (phân quyền, số đơn / đã chi, lọc / tìm, chi tiết); **khóa tài khoản** (phiên đang mở bị từ chối ngay, refresh thất bại, đăng nhập đúng mật khẩu báo bị khóa kèm lý do, sai mật khẩu vẫn báo chung, mở khóa đăng nhập lại được, không tự khóa / khóa admin); số liệu dashboard (doanh thu chỉ đơn đã giao, **tháng theo giờ VN kể cả trường hợp biên**, đủ tháng kể cả tháng trống, top sản phẩm không tính đơn hủy, khách không tính admin, khoảng 3 / 12 tháng, chưa có đơn không lỗi); đơn mẫu (không đụng tồn kho, chỉ đơn đã xong, chạy lại không nhân đôi, xóa chỉ dữ liệu mẫu); Chờ xác nhận chuyển thẳng sang Đang giao, ghi ngày giao.
+  - Sau Giai đoạn 5: từ khóa tìm kiếm (bỏ dấu, email, tên miền, SĐT kể cả +84, không lộ ra API, đổi tên / SĐT thì cập nhật theo); tìm (không cần dấu, nhiều từ phải khớp hết, đầu email, tên miền, SĐT gõ có gạch, chuỗi lạ không ra ai); **kế hoạch truy vấn là IXSCAN, không COLLSCAN**; phân trang (total / totalPages theo bộ lọc, các trang nối tiếp không trùng, limit tối đa 100, trang vượt quá trả rỗng); bổ sung từ khóa cho người dùng cũ (theo lô, chạy lại không làm gì).
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (227 test)**: Vitest + React Testing Library + jsdom.
+- **Client (234 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
@@ -1099,6 +1151,7 @@ npm test --prefix client     # chỉ client
   - Giai đoạn 4: ô số lượng, thêm vào giỏ (chưa đăng nhập thì sang đăng nhập, hết hàng, lỗi tồn kho), badge giỏ hàng, đồng bộ badge khi đăng nhập / đăng xuất, trang giỏ (sửa, xóa, cảnh báo, khóa đặt hàng), thanh toán (chọn địa chỉ mặc định, địa chỉ mới, lỗi từng ô, 409 tải lại giỏ, giỏ trống), đặt hàng thành công, lịch sử đơn, chi tiết + hủy đơn, sửa hồ sơ, sổ địa chỉ.
   - Sau Giai đoạn 4: quản lý đơn của admin (tab có số đơn, lọc từ URL, tìm kiếm, nút theo trạng thái, hủy cần xác nhận, lỗi tải lại đơn), thẻ đơn chờ trên trang tổng quan, giỏ hàng khi chưa đăng nhập (lưu trình duyệt, không vượt tồn kho, dữ liệu hỏng, **chỉ gộp một lần**, gộp lỗi trả lại giỏ, trang giỏ hỏi server, nút "Đăng nhập để đặt hàng", thông báo gộp).
   - Giai đoạn 5: dashboard (hàng chỉ số, top sản phẩm với thanh theo tỉ lệ, đơn theo trạng thái có link lọc, đổi khoảng thời gian gọi lại API, chưa có doanh thu, lỗi API), biểu đồ (tháng cao nhất, bản bảng đủ tháng + tổng), định dạng tiền rút gọn / nhãn tháng, quản lý người dùng (tab có số lượng, lọc, tìm, khóa kèm lý do sau khi xác nhận, mở khóa, không hiện nút khóa với chính mình / admin).
+  - Sau Giai đoạn 5: số trang hiện (đầu, cuối, quanh trang hiện tại, dấu …), đọc bộ lọc từ URL khi mở trang, giá trị lạ trên URL về mặc định, bấm số trang / đổi số dòng ghi lên URL, đổi bộ lọc về trang 1, gõ tìm chỉ gọi API một lần, nút Back quay về bộ lọc trước, đang tải giữ bảng cũ.
 
 ---
 
