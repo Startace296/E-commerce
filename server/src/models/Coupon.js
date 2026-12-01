@@ -26,11 +26,15 @@ const couponSchema = new mongoose.Schema(
     perUserLimit: { type: Number, min: 1, default: 1 },
     usedCount: { type: Number, min: 0, default: 0 },
     isActive: { type: Boolean, default: true },
+    // Hiện trong danh sách "Mã có thể dùng" ở trang thanh toán (khách bấm chọn, không cần gõ).
+    // Tắt: mã riêng, chỉ ai biết mã mới dùng được (gửi qua email, mạng xã hội...).
+    isPublic: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
 
 couponSchema.index({ createdAt: -1 });
+couponSchema.index({ isPublic: 1, isActive: 1 });
 
 couponSchema.pre('validate', function () {
   if (this.type === 'percent' && this.value > 100) this.invalidate('value', 'Giảm theo % tối đa 100');

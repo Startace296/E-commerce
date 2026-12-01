@@ -44,4 +44,7 @@ export const orderRoutes = Router()
   .post('/:orderNumber/cancel', validate(validateCancel), c.cancelOrder)
   .post('/:orderNumber/pay', orderLimiter, c.payOrder);
 
-export const couponRoutes = Router().use(protect).post('/check', couponLimiter, validate(validateCouponCheck), c.checkCoupon);
+export const couponRoutes = Router()
+  .use(protect)
+  .get('/available', c.availableCoupons)
+  .post('/check', couponLimiter, validate(validateCouponCheck), c.checkCoupon);

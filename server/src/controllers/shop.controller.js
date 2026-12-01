@@ -97,6 +97,12 @@ export async function payOrder(req, res) {
   res.json(await payments.retryMomoPayment(req.user._id, req.params.orderNumber));
 }
 
+// Trang thanh toán: mã công khai đang chạy, tính theo giỏ hiện tại của khách
+export async function availableCoupons(req, res) {
+  const { subtotal } = await cart.getCart(req.user._id);
+  res.json({ coupons: await coupons.availableCoupons({ userId: req.user._id, subtotal }) });
+}
+
 // Khách nhập mã ở trang thanh toán: tính số tiền giảm theo giỏ hàng hiện tại (server tính, không tin client)
 export async function checkCoupon(req, res) {
   const { subtotal } = await cart.getCart(req.user._id);

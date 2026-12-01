@@ -60,6 +60,7 @@ export function validateCoupon(body = {}) {
     usageLimit: money(body.usageLimit, { field: 'usageLimit', errors, label: 'tổng số lượt', allowNull: true, min: 1 }),
     perUserLimit: money(body.perUserLimit, { field: 'perUserLimit', errors, label: 'số lượt mỗi khách', allowNull: true, min: 1 }),
     isActive: body.isActive === undefined ? true : body.isActive === true,
+    isPublic: body.isPublic === true,
   };
   if (data.startsAt && data.expiresAt && data.expiresAt <= data.startsAt) {
     errors.expiresAt = 'Ngày hết hạn phải sau ngày bắt đầu';

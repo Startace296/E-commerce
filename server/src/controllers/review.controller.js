@@ -53,6 +53,10 @@ export async function adminListReviews(req, res) {
   res.json(await reviews.adminListReviews({ page, limit, rating, status, q }));
 }
 
+export async function adminReply(req, res) {
+  res.json({ review: await reviews.setReviewReply(req.params.id, req.user._id, req.body) });
+}
+
 export async function adminSetVisibility(req, res) {
   const review = await reviews.setReviewHidden(req.params.id, req.body);
   await refreshStorefront();

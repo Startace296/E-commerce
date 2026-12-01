@@ -51,6 +51,8 @@ const publicReview = (r) => ({
   author: displayName(r.user?.name),
   createdAt: r.createdAt,
   edited: Boolean(r.editedAt),
+  // Không lộ admin nào trả lời
+  reply: r.reply?.text ? { text: r.reply.text, at: r.reply.at } : null,
 });
 
 /** Đánh giá đang hiện của sản phẩm, lọc theo số sao / có ảnh, kèm tổng hợp (điểm, phân bố sao) */
@@ -180,6 +182,7 @@ export async function adminListReviews({ page = 1, limit = 20, rating = null, st
       variantName: r.variantName,
       isHidden: r.isHidden,
       hiddenReason: r.hiddenReason,
+      reply: r.reply?.text ? { text: r.reply.text, at: r.reply.at } : null,
       createdAt: r.createdAt,
       user: r.user ? { _id: r.user._id, name: r.user.name, email: r.user.email } : null,
       product: r.product ? { _id: r.product._id, name: r.product.name, slug: r.product.slug, image: r.product.images?.[0]?.url ?? null } : null,
@@ -190,6 +193,17 @@ export async function adminListReviews({ page = 1, limit = 20, rating = null, st
     totalPages: Math.ceil(total / limit),
     counts: { all: hidden + visible, visible, hidden },
   };
+}
+
+/** Admin trả lời đánh giá; text rỗng = xóa câu trả lời */
+export async function setReviewReply(id, adminId, { text }) {
+  const update = text ? { $set: { reply: { text, at: new Date(), by: adminId } } } : { $set: { reply: null } };
+  // timestamps: false: trả lời không làm đánh giá của khách đổi updatedAt
+  const review = mongoose.isValidObjectId(id)
+    ? await Review.findByIdAndUpdate(id, update, { returnDocument: 'after', timestamps: false, runValidators: true })
+    : null;
+  if (!review) throw new AppError(NOT_FOUND, 404);
+  return { _id: review._id, reply: review.reply?.text ? { text: review.reply.text, at: review.reply.at } : null };
 }
 
 /** Admin ẩn / hiện đánh giá; điểm trung bình tính lại ngay */

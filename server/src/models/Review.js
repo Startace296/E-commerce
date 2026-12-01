@@ -22,6 +22,18 @@ const reviewSchema = new mongoose.Schema(
     },
     // Lần cuối KHÁCH sửa (admin ẩn / hiện không tính là sửa)
     editedAt: { type: Date, default: null },
+    // Cửa hàng trả lời (hiện ngay dưới đánh giá). null = chưa trả lời.
+    reply: {
+      type: new mongoose.Schema(
+        {
+          text: { type: String, trim: true, maxlength: MAX_REVIEW_TEXT, required: true },
+          at: { type: Date, default: Date.now },
+          by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     isHidden: { type: Boolean, default: false },
     hiddenReason: { type: String, trim: true, maxlength: 300, default: '' },
   },

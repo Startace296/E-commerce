@@ -11,10 +11,10 @@ import {
   adminStatsHandler,
 } from '../controllers/adminUser.controller.js';
 import * as coupon from '../controllers/adminCoupon.controller.js';
-import { adminListReviews, adminSetVisibility } from '../controllers/review.controller.js';
+import { adminListReviews, adminReply, adminSetVisibility } from '../controllers/review.controller.js';
 import { adminRetryRefund } from '../controllers/payment.controller.js';
 import { validateCoupon, validateCouponStatus } from '../validators/coupon.validator.js';
-import { validateReviewVisibility } from '../validators/review.validator.js';
+import { validateReviewReply, validateReviewVisibility } from '../validators/review.validator.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
@@ -76,6 +76,7 @@ router.delete('/coupons/:id', coupon.remove);
 // Đánh giá sản phẩm
 router.get('/reviews', adminListReviews);
 router.patch('/reviews/:id/visibility', validate(validateReviewVisibility), adminSetVisibility);
+router.put('/reviews/:id/reply', validate(validateReviewReply), adminReply);
 
 // Dọn ảnh mồ côi trên Cloudinary (nút ở trang /admin)
 router.get('/maintenance/orphan-images', requireCloudinary, previewOrphanImages);

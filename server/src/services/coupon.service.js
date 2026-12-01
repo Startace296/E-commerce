@@ -72,6 +72,55 @@ export async function releaseCouponUse(code, session = null) {
   await Coupon.updateOne({ code: normalizeCode(code), usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
 }
 
+export const MAX_AVAILABLE = 20;
+
+/**
+ * Mã công khai đang áp dụng, cho trang thanh toán: mỗi mã kèm số tiền giảm với giỏ hiện tại,
+ * hoặc lý do chưa dùng được (chưa đủ đơn tối thiểu, đã dùng hết lượt). Dùng được trước, giảm nhiều trước.
+ */
+export async function availableCoupons({ userId, subtotal, now = new Date() }) {
+  const coupons = await Coupon.find({
+    isPublic: true,
+    isActive: true,
+    $and: [
+      { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+      { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+      { $or: [{ usageLimit: null }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }] },
+    ],
+  })
+    .limit(100)
+    .lean();
+  if (!coupons.length) return [];
+
+  // Số lượt khách này đã dùng mỗi mã (đơn chưa hủy)
+  const used = await mongoose.model('Order').aggregate([
+    { $match: { user: userId, 'coupon.code': { $in: coupons.map((c) => c.code) }, status: { $ne: 'cancelled' } } },
+    { $group: { _id: '$coupon.code', n: { $sum: 1 } } },
+  ]);
+  const usedBy = new Map(used.map((u) => [u._id, u.n]));
+
+  return coupons
+    .map((c) => {
+      let reason = '';
+      if (c.perUserLimit != null && (usedBy.get(c.code) ?? 0) >= c.perUserLimit) reason = 'Bạn đã dùng hết lượt của mã này';
+      else if (subtotal < c.minSubtotal) reason = `Mua thêm ${formatVnd(c.minSubtotal - subtotal)} để dùng mã này`;
+      return {
+        code: c.code,
+        description: c.description,
+        type: c.type,
+        value: c.value,
+        maxDiscount: c.maxDiscount,
+        minSubtotal: c.minSubtotal,
+        expiresAt: c.expiresAt,
+        eligible: !reason,
+        discount: reason ? 0 : computeDiscount(c, subtotal),
+        reason,
+      };
+    })
+    .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.discount - a.discount || a.minSubtotal - b.minSubtotal)
+    .slice(0, MAX_AVAILABLE);
+}
+
 // ---------- Admin ----------
 
 const withState = (c, now) => ({ ...(c.toJSON ? c.toJSON() : c), state: couponState(c, now) });

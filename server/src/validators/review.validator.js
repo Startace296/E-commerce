@@ -42,6 +42,13 @@ export function validateReviewVisibility(body = {}) {
   return { errors, data: { hidden: body.hidden, reason } };
 }
 
+// PUT /api/admin/reviews/:id/reply { text } (rỗng = xóa câu trả lời)
+export function validateReviewReply(body = {}) {
+  const text = str(body.text);
+  if (text.length > MAX_REVIEW_TEXT) return { errors: { text: `Câu trả lời tối đa ${MAX_REVIEW_TEXT} ký tự` }, data: {} };
+  return { errors: {}, data: { text } };
+}
+
 // GET /api/products/:slug/reviews?page=&limit=&rating=&withImages=1 : giá trị lạ -> mặc định
 export function parseReviewQuery(query = {}, { maxLimit = 20, defaultLimit = 10 } = {}) {
   const int = (v) => Number.parseInt(v, 10);
