@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import User, { ROLES } from '../models/User.js';
 import Order from '../models/Order.js';
 import AppError from '../utils/AppError.js';
-import { escapeRegex } from '../utils/slugify.js';
+import { searchTerms, userSearchKeywords } from '../utils/search.js';
 import { revokeAllSessions } from './session.service.js';
 
 const NOT_FOUND = 'Không tìm thấy người dùng';
@@ -45,20 +45,15 @@ export async function adminListUsers({ page = 1, limit = 20, q = '', status = nu
   if (status === 'locked') filter.isLocked = true;
   else if (status === 'active') filter.isLocked = { $ne: true };
   if (role && ROLES.includes(role)) filter.role = role;
-  if (q) {
-    const term = escapeRegex(q);
-    filter.$or = [
-      { name: { $regex: term, $options: 'i' } },
-      { email: { $regex: term, $options: 'i' } },
-      { phone: { $regex: escapeRegex(q.replace(/[\s.-]/g, '')) } },
-    ];
-  }
+  // Tìm theo tiền tố từ khóa đã lưu sẵn (có index), không regex "chứa" quét cả collection
+  const terms = searchTerms(q);
+  if (q) filter.searchKeywords = { $all: terms }; // q toàn ký tự lạ -> terms rỗng -> $all [] không khớp ai
 
   const [users, total, lockedCount, allCount] = await Promise.all([
     User.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     User.countDocuments(filter),
     User.countDocuments({ isLocked: true }),
-    User.countDocuments({}),
+    User.estimatedDocumentCount(),
   ]);
   const stats = await orderStatsFor(users.map((u) => u._id));
   return {
@@ -114,4 +109,25 @@ export async function setUserLocked(adminId, id, { locked, reason = '' }) {
     await user.save();
   }
   return adminGetUser(user._id);
+}
+
+/**
+ * Bổ sung từ khóa tìm kiếm cho người dùng tạo trước khi có trường searchKeywords.
+ * Chạy khi server khởi động, chỉ đụng tới người chưa có, theo lô nên an toàn với dữ liệu lớn.
+ */
+export async function backfillUserSearchKeywords({ batchSize = 500 } = {}) {
+  let updated = 0;
+  for (;;) {
+    const users = await User.find({ searchKeywords: { $exists: false } }, { name: 1, email: 1, phone: 1 })
+      .limit(batchSize)
+      .lean();
+    if (!users.length) return updated;
+    const res = await User.bulkWrite(
+      users.map((u) => ({
+        updateOne: { filter: { _id: u._id }, update: { $set: { searchKeywords: userSearchKeywords(u) } } },
+      }))
+    );
+    updated += res.modifiedCount;
+    if (users.length < batchSize) return updated;
+  }
 }

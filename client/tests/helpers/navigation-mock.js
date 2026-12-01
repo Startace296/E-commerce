@@ -17,3 +17,33 @@ export const navigationMock = () => ({
   usePathname: () => nav.pathname,
   useSearchParams: () => nav.searchParams,
 });
+
+// useSearchParams "sống" theo URL thật của jsdom: history.pushState / replaceState / Back báo cho
+// component render lại, giống cách Next.js đồng bộ native history API với useSearchParams.
+const urlListeners = new Set();
+let historyPatched = false;
+function patchHistory() {
+  if (historyPatched) return;
+  historyPatched = true;
+  for (const method of ["pushState", "replaceState"]) {
+    const original = window.history[method].bind(window.history);
+    window.history[method] = (...args) => {
+      original(...args);
+      urlListeners.forEach((l) => l());
+    };
+  }
+  window.addEventListener("popstate", () => urlListeners.forEach((l) => l()));
+}
+
+export async function liveSearchParamsHook() {
+  const { useMemo, useSyncExternalStore } = await import("react");
+  patchHistory();
+  const subscribe = (l) => {
+    urlListeners.add(l);
+    return () => urlListeners.delete(l);
+  };
+  return function useLiveSearchParams() {
+    const search = useSyncExternalStore(subscribe, () => window.location.search);
+    return useMemo(() => new URLSearchParams(search), [search]);
+  };
+}
