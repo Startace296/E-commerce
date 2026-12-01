@@ -11,6 +11,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 2: Dữ liệu sản phẩm và trang Admin cơ bản**
 - **Giai đoạn 3: Phía khách xem sản phẩm**
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
+- **Giai đoạn 5: Admin hoàn chỉnh**
 
 ---
 
@@ -105,6 +106,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm test` | Chạy toàn bộ test của server rồi client |
 | `npm run db:up` / `npm run db:down` | Bật / tắt MongoDB bằng Docker |
 | `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
+| `npm run seed:orders` | Tạo 30 khách mẫu + khoảng 165 đơn mẫu trải 12 tháng để dashboard có số liệu (mục 3.36). `npm run seed:orders -- --remove` để xóa. Bị chặn khi `NODE_ENV=production` |
 | `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17). Cũng làm được bằng nút trên trang `/admin` |
 | `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
@@ -252,6 +254,24 @@ Các trang mới:
 - **Giỏ hàng cho khách chưa đăng nhập:** thêm vào giỏ không cần đăng nhập (lưu trên trình duyệt). Đặt hàng mới cần đăng nhập; đăng nhập xong, giỏ trên trình duyệt được gộp vào giỏ của tài khoản (món hết hàng / vượt tồn kho được báo lại).
 - **Transaction:** khi MongoDB hỗ trợ (Atlas), đặt hàng, hủy đơn và đổi trạng thái chạy trong transaction: lỗi ở bước nào thì toàn bộ được hủy. MongoDB standalone (Docker ở máy dev) vẫn dùng cách cũ.
 
+#### Giai đoạn 5: Admin hoàn chỉnh
+
+**Quản lý đơn hàng** (đã có từ "Sau Giai đoạn 4"): lọc theo trạng thái, đổi trạng thái. Giai đoạn này thêm: đơn "Chờ xác nhận" chuyển thẳng được sang "Đang giao" (không bắt buộc qua bước xác nhận), và ghi lại ngày giao để tính doanh thu theo tháng.
+
+**Quản lý người dùng** (`/admin/users`):
+
+- Danh sách: tab Tất cả / Đang hoạt động / Đã khóa (kèm số lượng), lọc vai trò, tìm theo tên / email / SĐT. Mỗi người có số đơn và số tiền đã chi (đơn đã giao).
+- Chi tiết: thông tin, thống kê mua hàng, 5 đơn gần nhất (bấm sang trang đơn), sổ địa chỉ.
+- **Khóa / mở khóa** kèm lý do: người bị khóa bị đăng xuất khỏi mọi thiết bị ngay, đăng nhập lại thì thấy "Tài khoản đã bị khóa. Lý do: ...". Không tự khóa mình, không khóa admin.
+
+**Dashboard** (`/admin`):
+
+- Chọn khoảng thời gian 3 / 6 / 12 / 24 tháng, áp dụng cho mọi số liệu bán hàng bên dưới.
+- Doanh thu (đơn đã giao), số đơn, số khách đã mua, giá trị trung bình mỗi đơn.
+- Biểu đồ cột doanh thu theo tháng (Recharts): rê chuột xem doanh thu và số đơn từng tháng, có nút xem dạng bảng.
+- Top 5 sản phẩm bán chạy, số đơn theo trạng thái (bấm để mở danh sách đơn đã lọc).
+- Số liệu tính bằng MongoDB aggregation, theo giờ Việt Nam.
+
 ### 2.2 Lịch sử commit
 
 Các commit theo thứ tự thời gian:
@@ -345,6 +365,17 @@ Các commit theo thứ tự thời gian:
 | 45 | `feat(client): trang quản lý đơn cho admin, giỏ hàng khi chưa đăng nhập` | |
 | 46 | `test(client): bộ test cho quản lý đơn, giỏ hàng khi chưa đăng nhập` | |
 | 47 | `docs: README đề xuất sau giai đoạn 4` | |
+
+**Giai đoạn 5** (nhánh `feature/giai-doan-5`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 48 | `feat(server): quản lý người dùng, khóa tài khoản, số liệu dashboard` | Mục 3.34 – 3.35 |
+| 49 | `feat(server): đơn hàng mẫu cho dashboard` | `npm run seed:orders` (mục 3.36) |
+| 50 | `test(server): bộ test cho người dùng, khóa tài khoản, số liệu, đơn mẫu` | |
+| 51 | `feat(client): dashboard doanh thu, quản lý người dùng` | Recharts, `/admin/users` |
+| 52 | `test(client): bộ test cho dashboard, quản lý người dùng` | |
+| 53 | `docs: README giai đoạn 5` | |
 
 ---
 
@@ -819,10 +850,13 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 [`adminOrder.controller.js`](server/src/controllers/adminOrder.controller.js) · [`AdminOrderTable`](client/src/components/admin/AdminOrderTable.js) · [`AdminOrderDetail`](client/src/components/admin/AdminOrderDetail.js)
 
 ```
-Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã giao
+Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã giao (ghi deliveredAt)
+     │   └──────────────────────────►▲
      │                │              │
      └────────────────┴──────────────┴──► Đã hủy (hoàn kho + email cho khách)
 ```
+
+"Chờ xác nhận" chuyển thẳng được sang "Đang giao" (cửa hàng xác nhận và gửi hàng cùng lúc).
 
 - Chỉ chuyển theo sơ đồ trên (`ORDER_TRANSITIONS`). Bỏ bước, quay lại, sửa đơn đã giao / đã hủy thì `409`.
 - **Đổi trạng thái có điều kiện trong một lệnh** (`findOneAndUpdate({ status: { $in: [trạng thái hợp lệ] } })`): khách bấm hủy đúng lúc admin bấm xác nhận thì chỉ một bên thành công, kho hoàn đúng một lần.
@@ -870,6 +904,52 @@ Chưa đăng nhập: "Thêm vào giỏ" ──► localStorage "guestCart" [{ pr
 - Lúc chạy, server hỏi MongoDB (`hello`): có `setName` (replica set, Atlas) thì đặt hàng, hủy đơn, admin đổi trạng thái, tự hủy đơn đều chạy trong transaction. Lỗi ở bất kỳ bước nào thì MongoDB hủy toàn bộ (giỏ, kho, số đã bán, đơn), không cần tự hoàn lại.
 - MongoDB standalone (Docker ở máy dev) không hỗ trợ transaction: vẫn dùng cách cũ (mỗi bước có điều kiện, lỗi thì tự hoàn kho và trả món về giỏ). Đặt `MONGO_TRANSACTIONS=off` để luôn dùng cách này.
 - Test chạy cả hai: `orders.test.js` trên MongoDB standalone, `orders.transaction.test.js` trên replica set (`MongoMemoryReplSet`), có kịch bản lỗi ở bước lưu đơn thì kho, số đã bán và giỏ đều về như cũ.
+
+
+### 3.34 Quản lý người dùng, khóa tài khoản
+
+[`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`AdminUserDetail`](client/src/components/admin/AdminUserDetail.js)
+
+Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đang mở:
+
+| Chỗ kiểm tra | Tài khoản bị khóa thì |
+|---|---|
+| Lúc khóa | Thu hồi mọi refresh token (`revokedReason: "locked"`) |
+| `protect` (mọi API cần đăng nhập) | `401 "Tài khoản đã bị khóa"`: access token còn hạn cũng bị từ chối |
+| `/auth/refresh` | Từ chối (phiên đã bị thu hồi, user bị khóa) |
+| Đăng nhập | **Đúng mật khẩu** mới báo `403 "Tài khoản đã bị khóa. Lý do: ..."`; sai mật khẩu vẫn báo chung "Email hoặc mật khẩu không đúng", để người lạ không dò được tài khoản nào bị khóa |
+
+- `protect` trả **401** chứ không phải 403: client coi như hết phiên, thử refresh, thất bại, rồi tự đăng xuất về trang đăng nhập. Nếu là 403, giao diện sẽ kẹt ở trạng thái "đã đăng nhập" mà không gọi được API nào.
+- Không tự khóa chính mình (`400`), không khóa admin (`409`): tránh mất hết quyền quản trị.
+- "Đã chi" = tổng tiền các đơn đã giao.
+
+### 3.35 Dashboard: số liệu và biểu đồ
+
+[`stats.service.js`](server/src/services/stats.service.js) · [`AdminDashboard`](client/src/components/admin/AdminDashboard.js) · [`RevenueChart`](client/src/components/admin/RevenueChart.js)
+
+`GET /api/admin/stats?months=12` chạy song song các aggregation:
+
+| Số liệu | Cách tính |
+|---|---|
+| Doanh thu theo tháng | Đơn **đã giao** (COD: chỉ đơn đã giao mới thu được tiền), nhóm theo **tháng giao hàng** (`deliveredAt`) bằng `$dateToString` với `timezone: "Asia/Ho_Chi_Minh"`. Tháng không có đơn vẫn có mặt (doanh thu 0) |
+| Số đơn theo trạng thái | Theo ngày đặt, trong khoảng thời gian |
+| Top 5 sản phẩm | `$unwind` các dòng đơn, cộng số lượng theo sản phẩm, không tính đơn đã hủy |
+| Số khách | Khách có ít nhất 1 đơn không hủy trong khoảng; kèm tổng số tài khoản khách |
+| Giá trị trung bình / đơn | Doanh thu / số đơn đã giao |
+
+- **Giờ Việt Nam:** đơn giao lúc 01:00 ngày 1/11 giờ VN (tức 18:00 ngày 31/10 giờ UTC) tính vào tháng 11. Có test riêng cho trường hợp biên này.
+- **Biểu đồ** (Recharts): một chuỗi số liệu nên một màu (`#e11d48`, đã kiểm tra đạt tương phản ≥ 3:1 trên nền trắng) và không cần chú thích. Cột tối đa 24px, bo 4px ở đầu, lưới mảnh liền màu xám nhạt. Tooltip khi rê chuột hoặc dùng bàn phím (giá trị đứng trước, tháng và số đơn đứng sau). Có **nút xem dạng bảng** để đọc đủ số liệu không cần rê chuột. Tiêu đề ghi tháng cao nhất.
+- **Top sản phẩm:** danh sách xếp hạng, mỗi dòng một thanh cùng tông (nền nhạt, phần đầy đậm), dài theo tỉ lệ với sản phẩm đứng đầu.
+- **Đổi khoảng thời gian:** mọi số liệu bên dưới đổi theo; trong lúc tải, số cũ được giữ lại (làm mờ), không nhảy bố cục.
+- Doanh thu là số lớn nhất trang, các chỉ số khác nhỏ hơn.
+
+### 3.36 Đơn hàng mẫu cho dashboard
+
+[`scripts/seed-orders-data.js`](server/scripts/seed-orders-data.js)
+
+- `npm run seed:orders`: 30 khách mẫu (email `@sample.cosmetics.local`, mật khẩu ngẫu nhiên, không đăng nhập được) và khoảng 165 đơn trải 12 tháng, tăng dần theo thời gian, khoảng 12% bị hủy. Ngẫu nhiên có hạt giống cố định: chạy lại ra cùng dữ liệu, không nhân đôi.
+- **Không đụng tồn kho và số đã bán** của sản phẩm (đơn "trong quá khứ"). Vì vậy đơn mẫu chỉ ở trạng thái **Đã giao / Đã hủy**: nếu có đơn mẫu "Chờ xác nhận", admin hủy hoặc job tự hủy sẽ hoàn kho số hàng chưa từng bị trừ, làm tồn kho tăng sai.
+- `npm run seed:orders -- --remove` chỉ xóa khách mẫu và đơn của họ; khách và đơn thật giữ nguyên.
 
 ---
 
@@ -944,8 +1024,12 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | GET | `/admin/orders` | Query `status, q, page, limit (≤100)` | `{ items, page, limit, total, totalPages, counts }`; `counts` là số đơn mỗi trạng thái |
 | GET | `/admin/orders/:orderNumber` | | `{ order }` kèm `user { name, email, phone }` |
 | PATCH | `/admin/orders/:orderNumber/status` | `status` (`confirmed` / `shipping` / `delivered` / `cancelled`), `note?` | `{ order }`; sai thứ tự `409`; hủy thì hoàn kho + email |
+| GET | `/admin/users` | Query `status (active / locked), role (user / admin), q, page, limit` | `{ items, page, limit, total, totalPages, counts: { all, active, locked } }`; mỗi người kèm `orderCount, totalSpent, lastOrderAt` |
+| GET | `/admin/users/:id` | | `{ user }` kèm thống kê, `recentOrders` (5), `addresses` |
+| PATCH | `/admin/users/:id/lock` | `locked` (bắt buộc, true / false), `reason?` | `{ user }`. Khóa thì thu hồi mọi phiên. Tự khóa mình `400`, khóa admin `409` |
+| GET | `/admin/stats` | Query `months` (3 / 6 / 12 / 24, mặc định 12) | `{ period, totals, ordersByStatus, revenueByMonth: [{ month, revenue, orders }], topProducts }` (mục 3.35) |
 
-**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary lỗi · `503` chưa cấu hình Cloudinary.
+**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền / tài khoản bị khóa (khi đăng nhập) · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary lỗi · `503` chưa cấu hình Cloudinary.
 
 ---
 
@@ -956,7 +1040,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 ├── server/
 │   ├── scripts/
 │   │   ├── make-admin.js        # Nâng / hạ quyền admin
-│   │   ├── seed*.js             # Dữ liệu mẫu
+│   │   ├── seed*.js             # Dữ liệu mẫu (sản phẩm; seed-orders: khách + đơn mẫu cho dashboard)
 │   │   └── cleanup-images.js    # Dọn ảnh mồ côi Cloudinary bằng tay
 │   ├── src/
 │   │   ├── config/              # env, kết nối DB
@@ -965,7 +1049,8 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   ├── validators/          # Kiểm tra và làm sạch dữ liệu vào
 │   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie (shop: giỏ, đơn, tài khoản)
 │   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup,
-│   │   │                        # cart, order, account, pricing (phí giao hàng), storefront, mail, orderMail
+│   │   │                        # cart, order, account, pricing (phí giao hàng), storefront, mail, orderMail,
+│   │   │                        # adminUser, stats (số liệu dashboard)
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
 │   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order
 │   │   └── utils/               # AppError, token, cookie, slugify, transaction
@@ -995,15 +1080,16 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (312 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (332 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
   - Cập nhật cache trang khách: gửi đúng khóa / tag, bỏ qua khi chưa cấu hình, Next lỗi / sập / quá thời gian không làm hỏng thao tác admin, mỗi thao tác ghi của admin báo đúng tag, thao tác lỗi và thao tác đọc không báo.
   - Giai đoạn 4: giỏ hàng (cộng dồn, vượt tồn kho tính cả số trong giỏ, trạng thái từng dòng, giá luôn mới, 2 request thêm cùng lúc, của người khác 404); đặt hàng (giá lấy từ DB dù client gửi giá giả, trừ kho + số đã bán, giá lúc mua giữ nguyên khi admin đổi giá, giỏ trống, không đủ hàng thì không trừ kho và giỏ giữ nguyên, giá đổi so với `expectedTotal`, **2 khách tranh món cuối chỉ 1 người mua được**, **bấm đặt 2 lần chỉ tạo 1 đơn**, trừ kho thất bại giữa chừng thì hoàn kho); hủy đơn (hoàn kho, hủy 2 lần chỉ hoàn 1 lần, không hủy được đơn đã xác nhận / của người khác); hồ sơ, sổ địa chỉ (mặc định, tối đa 10, của người khác 404); admin sửa sản phẩm bằng form cũ không ghi đè tồn kho vừa bị trừ. Đã thử cố ý bỏ điều kiện trừ kho: đúng các test liên quan báo lỗi.
   - Sau Giai đoạn 4: quản lý đơn (phân quyền, lọc / tìm, đủ các bước chuyển trạng thái, sai thứ tự 409, hủy hoàn kho + email, khách hủy đúng lúc admin xác nhận); tự hủy đơn quá hạn (chỉ đơn chờ xác nhận, chạy lại không hoàn kho lần 2); email (gửi đúng nội dung, SMTP lỗi đơn vẫn đặt được, escape HTML); giỏ hàng khách (xem trước, gộp không vượt tồn kho, báo lại món hết hàng); **transaction trên replica set** (lỗi ở bước lưu đơn thì mọi thứ về như cũ, tranh món cuối, đặt 2 lần, hủy 2 lần).
+  - Giai đoạn 5: người dùng (phân quyền, số đơn / đã chi, lọc / tìm, chi tiết); **khóa tài khoản** (phiên đang mở bị từ chối ngay, refresh thất bại, đăng nhập đúng mật khẩu báo bị khóa kèm lý do, sai mật khẩu vẫn báo chung, mở khóa đăng nhập lại được, không tự khóa / khóa admin); số liệu dashboard (doanh thu chỉ đơn đã giao, **tháng theo giờ VN kể cả trường hợp biên**, đủ tháng kể cả tháng trống, top sản phẩm không tính đơn hủy, khách không tính admin, khoảng 3 / 12 tháng, chưa có đơn không lỗi); đơn mẫu (không đụng tồn kho, chỉ đơn đã xong, chạy lại không nhân đôi, xóa chỉ dữ liệu mẫu); Chờ xác nhận chuyển thẳng sang Đang giao, ghi ngày giao.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (216 test)**: Vitest + React Testing Library + jsdom.
+- **Client (227 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
@@ -1012,6 +1098,7 @@ npm test --prefix client     # chỉ client
   - Cập nhật cache trang khách: kiểm tra khóa (sai, thiếu, chưa cấu hình, quá ngắn), tag hợp lệ, route `POST /internal/revalidate` gọi `revalidateTag(tag, { expire: 0 })`.
   - Giai đoạn 4: ô số lượng, thêm vào giỏ (chưa đăng nhập thì sang đăng nhập, hết hàng, lỗi tồn kho), badge giỏ hàng, đồng bộ badge khi đăng nhập / đăng xuất, trang giỏ (sửa, xóa, cảnh báo, khóa đặt hàng), thanh toán (chọn địa chỉ mặc định, địa chỉ mới, lỗi từng ô, 409 tải lại giỏ, giỏ trống), đặt hàng thành công, lịch sử đơn, chi tiết + hủy đơn, sửa hồ sơ, sổ địa chỉ.
   - Sau Giai đoạn 4: quản lý đơn của admin (tab có số đơn, lọc từ URL, tìm kiếm, nút theo trạng thái, hủy cần xác nhận, lỗi tải lại đơn), thẻ đơn chờ trên trang tổng quan, giỏ hàng khi chưa đăng nhập (lưu trình duyệt, không vượt tồn kho, dữ liệu hỏng, **chỉ gộp một lần**, gộp lỗi trả lại giỏ, trang giỏ hỏi server, nút "Đăng nhập để đặt hàng", thông báo gộp).
+  - Giai đoạn 5: dashboard (hàng chỉ số, top sản phẩm với thanh theo tỉ lệ, đơn theo trạng thái có link lọc, đổi khoảng thời gian gọi lại API, chưa có doanh thu, lỗi API), biểu đồ (tháng cao nhất, bản bảng đủ tháng + tổng), định dạng tiền rút gọn / nhãn tháng, quản lý người dùng (tab có số lượng, lọc, tìm, khóa kèm lý do sau khi xác nhận, mở khóa, không hiện nút khóa với chính mình / admin).
 
 ---
 
