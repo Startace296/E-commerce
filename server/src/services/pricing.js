@@ -2,7 +2,9 @@
 export const SHIPPING_FEE = 30000;
 export const FREE_SHIPPING_MIN = 500000;
 
-export function computeTotals(subtotal) {
+// Miễn phí giao hàng xét theo tạm tính TRƯỚC giảm giá (dùng mã không làm mất miễn phí giao hàng).
+export function computeTotals(subtotal, discount = 0) {
   const shippingFee = subtotal === 0 || subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
-  return { subtotal, shippingFee, total: subtotal + shippingFee, freeShippingMin: FREE_SHIPPING_MIN };
+  const off = Math.max(0, Math.min(discount, subtotal));
+  return { subtotal, discount: off, shippingFee, total: subtotal - off + shippingFee, freeShippingMin: FREE_SHIPPING_MIN };
 }
