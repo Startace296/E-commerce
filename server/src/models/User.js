@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { savedAddressSchema } from './schemas/address.schema.js';
+import { userSearchKeywords } from '../utils/search.js';
 
 export const ROLES = ['user', 'admin'];
 export const MAX_ADDRESSES = 10;
@@ -37,9 +38,24 @@ const userSchema = new mongoose.Schema(
     lockReason: { type: String, trim: true, maxlength: 300, default: '' },
     // Thời điểm đổi mật khẩu gần nhất. Access token cấp trước thời điểm này bị từ chối.
     passwordChangedAt: { type: Date, select: false },
+    // Từ khóa tìm kiếm cho trang admin (tên bỏ dấu, email, SĐT), tự tính lại khi đổi tên / email / SĐT
+    searchKeywords: { type: [String], default: undefined, select: false },
   },
   { timestamps: true }
 );
+
+// Trang admin người dùng: mới nhất trước, lọc trạng thái / vai trò, tìm theo từ khóa
+userSchema.index({ createdAt: -1, _id: -1 });
+userSchema.index({ isLocked: 1, createdAt: -1 });
+userSchema.index({ role: 1, createdAt: -1 });
+userSchema.index({ searchKeywords: 1 });
+
+// pre('validate') chạy cả với create / save / insertMany
+userSchema.pre('validate', function () {
+  if (this.isNew || this.isModified('name') || this.isModified('email') || this.isModified('phone')) {
+    this.searchKeywords = userSearchKeywords(this);
+  }
+});
 
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
@@ -63,6 +79,7 @@ userSchema.set('toJSON', {
   transform(doc, ret) {
     delete ret.password;
     delete ret.passwordChangedAt;
+    delete ret.searchKeywords;
     delete ret.__v;
     return ret;
   },
