@@ -37,7 +37,7 @@ describe("CheckoutForm", () => {
   it("có sổ địa chỉ: chọn sẵn địa chỉ mặc định, gửi addressId + ghi chú + COD + tổng tiền đang thấy", async () => {
     vi.mocked(shop.getCart).mockResolvedValue(cartOf([line()]));
     vi.mocked(shop.listAddresses).mockResolvedValue([saved("a1"), saved("a2", { fullName: "Mẹ", isDefault: true })]);
-    vi.mocked(shop.placeOrder).mockResolvedValue(orderOf());
+    vi.mocked(shop.placeOrder).mockResolvedValue({ order: orderOf() });
     render(<CheckoutForm />);
 
     expect(await screen.findByRole("radio", { name: /Mẹ/ })).toBeChecked();
@@ -58,7 +58,7 @@ describe("CheckoutForm", () => {
   it("chưa có sổ địa chỉ: nhập địa chỉ mới (chuẩn hóa SĐT, trim), mặc định lưu vào sổ", async () => {
     vi.mocked(shop.getCart).mockResolvedValue(cartOf([line()]));
     vi.mocked(shop.listAddresses).mockResolvedValue([]);
-    vi.mocked(shop.placeOrder).mockResolvedValue(orderOf());
+    vi.mocked(shop.placeOrder).mockResolvedValue({ order: orderOf() });
     render(<CheckoutForm />);
     await screen.findByLabelText("Họ tên người nhận *");
     await fillNewAddress();
