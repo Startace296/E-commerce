@@ -166,3 +166,17 @@ describe("Đánh giá trên trang sản phẩm", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent("Bạn đã đánh giá sản phẩm này");
   });
 });
+
+describe("Phản hồi của cửa hàng", () => {
+  it("hiện ngay dưới đánh giá", async () => {
+    useAuthStore.setState({ status: "unauthenticated", user: null });
+    vi.mocked(reviews.listReviews).mockResolvedValue(
+      pageOf([review({ reply: { text: "Cảm ơn bạn đã tin dùng!", at: "2026-11-21T00:00:00Z" } }), review({ _id: "r2" })])
+    );
+    render(<ProductReviews slug="serum-b5" />);
+    const items = await screen.findAllByTestId("review");
+    expect(within(items[0]).getByTestId("review-reply")).toHaveTextContent("Phản hồi từ Cosmetics Shop");
+    expect(within(items[0]).getByTestId("review-reply")).toHaveTextContent("Cảm ơn bạn đã tin dùng!");
+    expect(within(items[1]).queryByTestId("review-reply")).not.toBeInTheDocument();
+  });
+});

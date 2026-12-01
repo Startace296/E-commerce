@@ -11,6 +11,7 @@ export const shopMock = () => ({
   getPaymentMethods: vi.fn(async () => [{ key: "cod", label: "Thanh toán khi nhận hàng (COD)", enabled: true }]),
   confirmMomoReturn: vi.fn(),
   checkCoupon: vi.fn(),
+  getAvailableCoupons: vi.fn(async () => []),
   listOrders: vi.fn(),
   getOrder: vi.fn(),
   cancelOrder: vi.fn(),

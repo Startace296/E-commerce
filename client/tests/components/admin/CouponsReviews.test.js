@@ -21,6 +21,7 @@ vi.mock("@/services/adminOrder.service", () => ({
   adminDeleteCoupon: vi.fn(),
   adminListReviews: vi.fn(),
   adminSetReviewHidden: vi.fn(),
+  adminReplyReview: vi.fn(),
   adminGetOrder: vi.fn(),
   adminUpdateOrderStatus: vi.fn(),
   adminRetryRefund: vi.fn(),
@@ -85,6 +86,7 @@ describe("Admin: mã giảm giá", () => {
     await userEvent.type(within(form).getByLabelText("Giảm tối đa (₫)"), "100000");
     await userEvent.type(within(form).getByLabelText("Hết hạn"), "2027-02-15T23:59");
     await userEvent.clear(within(form).getByLabelText("Số lượt mỗi khách"));
+    await userEvent.click(within(form).getByLabelText(/Hiện ở trang thanh toán/));
     await userEvent.click(within(form).getByRole("button", { name: "Tạo mã" }));
 
     expect(admin.adminCreateCoupon).toHaveBeenCalledWith({
@@ -99,6 +101,7 @@ describe("Admin: mã giảm giá", () => {
       usageLimit: null,
       perUserLimit: null,
       isActive: true,
+      isPublic: true,
     });
     expect(await within(form).findAllByText("Mã này đã tồn tại")).toHaveLength(2); // thông báo chung + dưới ô Mã
     expect(within(form).getByLabelText("Mã")).toHaveAttribute("aria-invalid", "true");
@@ -216,5 +219,50 @@ describe("Admin: đơn MoMo", () => {
     expect(admin.adminRetryRefund).toHaveBeenCalledWith("DH261127ABCDEF");
     expect(await screen.findByRole("status")).toHaveTextContent("Đã hoàn tiền qua MoMo");
     expect(screen.queryByRole("region", { name: "Hoàn tiền" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Admin: trả lời đánh giá", () => {
+  const item = (overrides = {}) => ({
+    _id: "r1",
+    rating: 3,
+    comment: "Hơi khô",
+    images: [],
+    isHidden: false,
+    createdAt: "2026-11-20T00:00:00Z",
+    user: { name: "Hoa", email: "hoa@test.com" },
+    product: { name: "Serum B5", slug: "serum-b5" },
+    reply: null,
+    ...overrides,
+  });
+
+  it("viết trả lời (bỏ khoảng trắng), sửa, xóa (hỏi trước); lỗi server hiện ra", async () => {
+    vi.mocked(admin.adminListReviews).mockResolvedValue({ ...listOf([item()]), counts: { all: 1, visible: 1, hidden: 0 } });
+    vi.mocked(admin.adminReplyReview)
+      .mockResolvedValueOnce({ _id: "r1", reply: { text: "Cảm ơn chị!", at: "2026-12-01T03:00:00Z" } })
+      .mockRejectedValueOnce(apiError(400, { message: "Câu trả lời tối đa 1000 ký tự" }))
+      .mockResolvedValueOnce({ _id: "r1", reply: null });
+    render(<AdminReviews />);
+    const card = (await screen.findAllByTestId("admin-review"))[0];
+    await userEvent.click(within(card).getByRole("button", { name: "Trả lời" }));
+    const box = within(card).getByLabelText(/Trả lời của cửa hàng/);
+    expect(within(card).getByRole("button", { name: "Gửi trả lời" })).toBeDisabled();
+    await userEvent.type(box, "  Cảm ơn chị!  ");
+    await userEvent.click(within(card).getByRole("button", { name: "Gửi trả lời" }));
+    expect(admin.adminReplyReview).toHaveBeenCalledWith("r1", "Cảm ơn chị!");
+    expect(await within(card).findByTestId("admin-reply")).toHaveTextContent("Cảm ơn chị!");
+    expect(screen.getByRole("status")).toHaveTextContent("Đã lưu câu trả lời");
+
+    await userEvent.click(within(card).getByRole("button", { name: "Sửa trả lời" }));
+    expect(within(card).getByLabelText(/Trả lời của cửa hàng/)).toHaveValue("Cảm ơn chị!");
+    await userEvent.click(within(card).getByRole("button", { name: "Gửi trả lời" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("tối đa 1000");
+    await userEvent.click(within(card).getByRole("button", { name: "Hủy" }));
+
+    await userEvent.click(within(card).getByRole("button", { name: "Xóa trả lời" }));
+    expect(window.confirm).toHaveBeenCalledWith("Xóa câu trả lời này?");
+    expect(admin.adminReplyReview).toHaveBeenLastCalledWith("r1", "");
+    await waitFor(() => expect(within(card).queryByTestId("admin-reply")).not.toBeInTheDocument());
+    expect(within(card).getByRole("button", { name: "Trả lời" })).toBeInTheDocument();
   });
 });

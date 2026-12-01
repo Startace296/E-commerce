@@ -206,3 +206,35 @@ describe("Trang đơn hàng: thanh toán và giảm giá", () => {
     expect(screen.queryByTestId("pay-now")).not.toBeInTheDocument();
   });
 });
+
+describe("Trang thanh toán: mã có thể dùng", () => {
+  const avail = (overrides) => ({ description: "", type: "fixed", value: 0, minSubtotal: 0, expiresAt: null, eligible: true, discount: 0, reason: "", ...overrides });
+
+  it("liệt kê mã đang chạy; bấm Dùng là áp mã (server kiểm tra lại); mã chưa dùng được thì khóa nút và báo lý do", async () => {
+    vi.mocked(shop.getAvailableCoupons).mockResolvedValue([
+      avail({ code: "GIAM50K", discount: 50000, description: "Đơn đầu", expiresAt: "2026-12-31T16:59:00Z" }),
+      avail({ code: "DONTO", eligible: false, reason: "Mua thêm 150.000 ₫ để dùng mã này" }),
+    ]);
+    vi.mocked(shop.checkCoupon).mockResolvedValue({ coupon: { code: "GIAM50K", description: "Đơn đầu" }, discount: 50000 });
+    render(<CheckoutForm />);
+    const cards = await screen.findAllByTestId("available-coupon");
+    expect(cards[0]).toHaveTextContent("Giảm 50.000");
+    expect(cards[0]).toHaveTextContent("HSD");
+    expect(cards[1]).toHaveTextContent("Mua thêm 150.000");
+    expect(within(cards[1]).getByRole("button", { name: "Dùng mã DONTO" })).toBeDisabled();
+
+    await userEvent.click(within(cards[0]).getByRole("button", { name: "Dùng mã GIAM50K" }));
+    expect(shop.checkCoupon).toHaveBeenCalledWith("GIAM50K");
+    expect(await screen.findByTestId("applied-coupon")).toHaveTextContent("GIAM50K");
+    expect(screen.getByTestId("total")).toHaveTextContent("330.000");
+    expect(within(screen.getAllByTestId("available-coupon")[0]).getByText("Đang dùng")).toBeInTheDocument();
+  });
+
+  it("không có mã công khai / lỗi tải danh sách -> không hiện mục này, vẫn gõ mã được", async () => {
+    vi.mocked(shop.getAvailableCoupons).mockRejectedValue(new Error("x"));
+    render(<CheckoutForm />);
+    expect(await screen.findByLabelText("Mã giảm giá")).toBeInTheDocument();
+    await waitFor(() => expect(shop.getAvailableCoupons).toHaveBeenCalled());
+    expect(screen.queryByText("Mã có thể dùng")).not.toBeInTheDocument();
+  });
+});
