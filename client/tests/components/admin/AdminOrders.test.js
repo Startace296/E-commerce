@@ -76,7 +76,7 @@ describe("AdminOrderTable", () => {
 describe("AdminOrderDetail", () => {
   const detail = (overrides) => orderOf({ user: { name: "Khách Hoa", email: "hoa@test.com" }, ...overrides });
 
-  it("Chờ xác nhận: nút Xác nhận + Hủy; xác nhận gửi kèm ghi chú, cập nhật trạng thái và lịch sử", async () => {
+  it("Chờ xác nhận: nút Xác nhận / Bắt đầu giao / Hủy; xác nhận gửi kèm ghi chú, cập nhật trạng thái và lịch sử", async () => {
     vi.mocked(admin.adminGetOrder).mockResolvedValue(detail());
     vi.mocked(admin.adminUpdateOrderStatus).mockResolvedValue(
       detail({
@@ -86,7 +86,7 @@ describe("AdminOrderDetail", () => {
     );
     render(<AdminOrderDetail />);
     const actions = await screen.findByRole("region", { name: "Xử lý đơn hàng" });
-    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual(["Xác nhận đơn", "Hủy đơn"]);
+    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual(["Xác nhận đơn", "Bắt đầu giao hàng", "Hủy đơn"]);
     expect(screen.getByText("hoa@test.com")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/Ghi chú/), "Đã gọi khách");
