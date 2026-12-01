@@ -5,7 +5,7 @@ export const metadata = { title: "Tổng quan" };
 
 export default function AdminHomePage() {
   return (
-    <AdminPage title="Tổng quan" description="Dữ liệu sản phẩm của cửa hàng">
+    <AdminPage title="Tổng quan" description="Doanh thu, đơn hàng, khách hàng và sản phẩm bán chạy">
       <AdminDashboard />
     </AdminPage>
   );
