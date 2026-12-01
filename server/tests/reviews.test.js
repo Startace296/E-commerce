@@ -228,3 +228,33 @@ describe('Admin: đánh giá', () => {
     expect((await request(app).patch('/api/admin/reviews/abc/visibility').set(admin).send({ hidden: true })).status).toBe(404);
   });
 });
+
+describe('Admin trả lời đánh giá', () => {
+  it('trả lời hiện dưới đánh giá (công khai + khách thấy), sửa, xóa; không đổi updatedAt / không gắn "Đã sửa"; không lộ admin', async () => {
+    await orderOf(me, serum);
+    const { review } = (await write(me, { rating: 3, comment: 'Hơi khô' })).body;
+    const before = await Review.findById(review._id).lean();
+    const reply = (body) => request(app).put(`/api/admin/reviews/${review._id}/reply`).set(admin).send(body);
+
+    expect((await request(app).put(`/api/admin/reviews/${review._id}/reply`).set(me.auth).send({ text: 'x' })).status).toBe(403);
+    const res = await reply({ text: '  Cảm ơn chị, chị thử dùng thêm kem dưỡng ẩm sau khi rửa mặt nhé!  ' });
+    expect(res.status).toBe(200);
+    expect(res.body.review.reply).toMatchObject({ text: 'Cảm ơn chị, chị thử dùng thêm kem dưỡng ẩm sau khi rửa mặt nhé!' });
+
+    const pub = (await list()).body.items[0];
+    expect(pub.reply.text).toMatch(/^Cảm ơn chị/);
+    expect(pub.reply).not.toHaveProperty('by');
+    expect(pub.edited).toBe(false);
+    expect((await mine(me)).body.review.reply.text).toMatch(/^Cảm ơn chị/);
+    expect((await request(app).get('/api/admin/reviews').set(admin)).body.items[0].reply.text).toMatch(/^Cảm ơn chị/);
+    expect((await Review.findById(review._id).lean()).updatedAt).toEqual(before.updatedAt);
+
+    await reply({ text: 'Đã sửa câu trả lời' });
+    expect((await list()).body.items[0].reply.text).toBe('Đã sửa câu trả lời');
+    await reply({ text: '   ' });
+    expect((await list()).body.items[0].reply).toBeNull();
+
+    expect((await reply({ text: 'a'.repeat(1001) })).status).toBe(400);
+    expect((await request(app).put('/api/admin/reviews/abc/reply').set(admin).send({ text: 'x' })).status).toBe(404);
+  });
+});

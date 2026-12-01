@@ -201,3 +201,47 @@ describe('Đặt hàng có mã giảm giá', () => {
     expect((await placeOrder(me, { couponCode: 'mã giảm' })).body.errors.couponCode).toBeDefined();
   });
 });
+
+describe('Mã hiện ở trang thanh toán', () => {
+  const available = (who) => request(app).get('/api/coupons/available').set(who.auth);
+
+  it('chỉ mã công khai còn áp dụng; kèm số giảm theo giỏ hoặc lý do chưa dùng được; dùng được + giảm nhiều đứng trước', async () => {
+    const now = Date.now();
+    await makeCoupon({ code: 'RIENG', isPublic: false });
+    await makeCoupon({ code: 'TAT', isPublic: true, isActive: false });
+    await makeCoupon({ code: 'HETHAN', isPublic: true, startsAt: new Date(now - 2 * DAY), expiresAt: new Date(now - DAY) });
+    await makeCoupon({ code: 'SAP', isPublic: true, startsAt: new Date(now + DAY) });
+    await makeCoupon({ code: 'HETLUOT', isPublic: true, usageLimit: 1, usedCount: 1 });
+    await makeCoupon({ code: 'GIAM10', isPublic: true, type: 'percent', value: 10 });
+    await makeCoupon({ code: 'GIAM50K', isPublic: true, type: 'fixed', value: 50000 });
+    await makeCoupon({ code: 'DONTO', isPublic: true, type: 'fixed', value: 100000, minSubtotal: 500000 });
+    await addToCart(me, 2); // 400k
+
+    const res = await available(me);
+    expect(res.status).toBe(200);
+    expect(res.body.coupons.map((c) => [c.code, c.eligible, c.discount])).toEqual([
+      ['GIAM50K', true, 50000],
+      ['GIAM10', true, 40000],
+      ['DONTO', false, 0],
+    ]);
+    expect(res.body.coupons[2].reason).toMatch(/Mua thêm 100\.000/);
+    expect(res.body.coupons[0]).not.toHaveProperty('usedCount');
+  });
+
+  it('mã khách đã dùng hết lượt -> báo lý do; giỏ trống thì mã có đơn tối thiểu báo mua thêm', async () => {
+    await makeCoupon({ code: 'MOTLAN', isPublic: true, type: 'fixed', value: 10000, minSubtotal: 100000 });
+    expect((await available(me)).body.coupons[0]).toMatchObject({ eligible: false, reason: expect.stringMatching(/Mua thêm 100\.000/) });
+    await addToCart(me, 1);
+    expect((await placeOrder(me, { couponCode: 'MOTLAN' })).status).toBe(201);
+    await addToCart(me, 1);
+    expect((await available(me)).body.coupons[0]).toMatchObject({ code: 'MOTLAN', eligible: false, reason: 'Bạn đã dùng hết lượt của mã này' });
+    expect((await request(app).get('/api/coupons/available')).status).toBe(401);
+  });
+
+  it('admin bật "hiện ở trang thanh toán" khi tạo / sửa mã', async () => {
+    const res = await request(app).post('/api/admin/coupons').set(admin).send({ code: 'CONGKHAI', type: 'fixed', value: 10000, isPublic: true });
+    expect(res.body.coupon.isPublic).toBe(true);
+    const put = await request(app).put(`/api/admin/coupons/${res.body.coupon._id}`).set(admin).send({ code: 'CONGKHAI', type: 'fixed', value: 10000 });
+    expect(put.body.coupon.isPublic).toBe(false);
+  });
+});
