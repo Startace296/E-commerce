@@ -102,7 +102,7 @@ export default function Header() {
               <Link
                 href="/profile"
                 aria-label={`Tài khoản: ${user.name}`}
-                className="max-w-28 truncate font-medium text-zinc-800 hover:text-rose-600 md:max-w-48"
+                className="max-w-20 truncate font-medium text-zinc-800 hover:text-rose-600 sm:max-w-28 md:max-w-48"
               >
                 <span className="hidden md:inline">Xin chào, </span>
                 {user.name}

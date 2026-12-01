@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 export const ADMIN_LINKS = [
   { href: "/admin", label: "Tổng quan", exact: true },
   { href: "/admin/orders", label: "Đơn hàng" },
+  { href: "/admin/users", label: "Người dùng" },
   { href: "/admin/products", label: "Sản phẩm" },
   { href: "/admin/categories", label: "Danh mục" },
   { href: "/admin/brands", label: "Thương hiệu" },

@@ -21,7 +21,7 @@ export const formatAddress = (a) => (a ? [a.street, a.ward, a.district, a.provin
 
 // Admin chuyển trạng thái (khớp ORDER_TRANSITIONS ở server). Hủy trước "Đã giao" thì hoàn kho.
 export const ORDER_TRANSITIONS = {
-  pending: ["confirmed", "cancelled"],
+  pending: ["confirmed", "shipping", "cancelled"],
   confirmed: ["shipping", "cancelled"],
   shipping: ["delivered", "cancelled"],
   delivered: [],

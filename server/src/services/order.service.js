@@ -234,6 +234,7 @@ async function transition(filter, to, { from, note = '', by, reason = '' }) {
     $set: {
       status: to,
       ...(to === 'cancelled' && { cancelledAt: now, cancelReason: reason, cancelledBy: by }),
+      ...(to === 'delivered' && { deliveredAt: now }),
     },
     $push: { statusHistory: { status: to, at: now, note, by } },
   };

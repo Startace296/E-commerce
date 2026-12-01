@@ -12,8 +12,9 @@ export const ORDER_STATUSES = {
 export const CANCELLABLE_STATUSES = ['pending']; // khách tự hủy
 
 // Chuyển trạng thái hợp lệ (admin). Hủy ở bất kỳ bước nào trước "Đã giao" đều hoàn kho.
+// Chờ xác nhận có thể chuyển thẳng sang Đang giao (cửa hàng xác nhận và gửi hàng cùng lúc).
 export const ORDER_TRANSITIONS = {
-  pending: ['confirmed', 'cancelled'],
+  pending: ['confirmed', 'shipping', 'cancelled'],
   confirmed: ['shipping', 'cancelled'],
   shipping: ['delivered', 'cancelled'],
   delivered: [],
@@ -69,6 +70,8 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, trim: true, maxlength: 300, default: '' },
     cancelledBy: { type: String, enum: [...STATUS_ACTORS, null], default: null },
+    // Lúc giao thành công: doanh thu được tính vào tháng này (dashboard)
+    deliveredAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -77,6 +80,8 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ user: 1, createdAt: -1 });
 // Trang quản lý đơn (lọc theo trạng thái) và job tự hủy đơn "Chờ xác nhận" quá hạn
 orderSchema.index({ status: 1, createdAt: -1 });
+// Dashboard: doanh thu theo tháng giao hàng
+orderSchema.index({ status: 1, deliveredAt: 1 });
 
 orderSchema.set('toJSON', {
   transform(doc, ret) {

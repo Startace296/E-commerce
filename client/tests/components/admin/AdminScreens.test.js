@@ -13,6 +13,7 @@ vi.mock("next/navigation", async () => (await import("../../helpers/navigation-m
 vi.mock("@/services/catalog.service", async () => (await import("../../helpers/catalog-mock")).catalogMock());
 vi.mock("@/services/adminOrder.service", () => ({
   adminListOrders: vi.fn(async () => ({ total: 9, counts: { pending: 3, confirmed: 2, shipping: 1, delivered: 2, cancelled: 1 } })),
+  adminGetStats: vi.fn(async () => (await import("../../helpers/stats-mock")).statsOf()),
 }));
 
 beforeEach(() => {

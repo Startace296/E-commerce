@@ -3,7 +3,13 @@ import * as c from '../controllers/catalog.controller.js';
 import { deleteUploadedImage, uploadProductImage } from '../controllers/upload.controller.js';
 import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/maintenance.controller.js';
 import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../controllers/adminOrder.controller.js';
-import { validateOrderStatus } from '../validators/shop.validator.js';
+import { validateOrderStatus, validateUserLock } from '../validators/shop.validator.js';
+import {
+  adminGetUserHandler,
+  adminListUsersHandler,
+  adminLockUserHandler,
+  adminStatsHandler,
+} from '../controllers/adminUser.controller.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
@@ -40,6 +46,14 @@ router.delete('/products/:id', c.adminDeleteProduct);
 
 router.post('/uploads/images', requireCloudinary, singleImage('image'), uploadProductImage);
 router.delete('/uploads/images', requireCloudinary, deleteUploadedImage);
+
+// Số liệu tổng quan (dashboard)
+router.get('/stats', adminStatsHandler);
+
+// Người dùng
+router.get('/users', adminListUsersHandler);
+router.get('/users/:id', adminGetUserHandler);
+router.patch('/users/:id/lock', validate(validateUserLock), adminLockUserHandler);
 
 // Đơn hàng
 router.get('/orders', adminListOrders);

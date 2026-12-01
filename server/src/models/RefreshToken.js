@@ -9,10 +9,11 @@ const refreshTokenSchema = new mongoose.Schema(
     // Đã bị thu hồi (do xoay vòng, đăng xuất, hoặc phát hiện dùng lại)
     revokedAt: { type: Date, default: null },
     // rotated: bị thay bằng token mới; logout: người dùng đăng xuất;
-    // password_change: đổi mật khẩu; reuse: thu hồi vì phát hiện token bị đánh cắp
+    // password_change: đổi mật khẩu; reuse: thu hồi vì phát hiện token bị đánh cắp;
+    // locked: admin khóa tài khoản
     revokedReason: {
       type: String,
-      enum: ['rotated', 'logout', 'password_change', 'reuse', null],
+      enum: ['rotated', 'logout', 'password_change', 'reuse', 'locked', null],
       default: null,
     },
     // Hash của token mới thay thế nó khi xoay vòng (để truy vết)

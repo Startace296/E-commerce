@@ -133,3 +133,32 @@ export function validateCartItems(body = {}, { allowEmpty = false } = {}) {
   return { errors, data: { items: [...merged.values()] } };
 }
 export const validateCartPreview = (body) => validateCartItems(body, { allowEmpty: true });
+
+// ---------- Admin: người dùng, thống kê ----------
+
+// PATCH /api/admin/users/:id/lock { locked, reason? }
+export function validateUserLock(body = {}) {
+  const errors = {};
+  if (typeof body.locked !== 'boolean') errors.locked = 'Giá trị khóa không hợp lệ';
+  const reason = str(body.reason);
+  if (reason.length > 300) errors.reason = 'Lý do tối đa 300 ký tự';
+  return { errors, data: { locked: body.locked, reason } };
+}
+
+// GET /api/admin/users?q=&status=&role=&page=&limit=
+export function parseAdminUserQuery(query = {}) {
+  const { page, limit, q } = parseAdminOrderQuery(query);
+  return {
+    page,
+    limit,
+    q,
+    status: ['active', 'locked'].includes(query.status) ? query.status : null,
+    role: ['user', 'admin'].includes(query.role) ? query.role : null,
+  };
+}
+
+// GET /api/admin/stats?months=12
+export function parseStatsQuery(query = {}, allowed = [3, 6, 12, 24]) {
+  const months = Number.parseInt(query.months, 10);
+  return { months: allowed.includes(months) ? months : 12 };
+}

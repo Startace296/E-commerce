@@ -52,7 +52,7 @@ export async function rotateSession(rawToken, meta = {}) {
 
   if (claimed) {
     const user = await User.findById(claimed.user);
-    if (!user) throw sessionExpired();
+    if (!user || user.isLocked) throw sessionExpired();
     const tokens = await createSession(user._id, meta);
     await RefreshToken.updateOne({ _id: claimed._id }, { replacedByHash: hashToken(tokens.refreshToken) });
     return { user, tokens };
@@ -70,7 +70,7 @@ export async function rotateSession(rawToken, meta = {}) {
   // Token đã xoay vòng, dùng lại trong khoảng ân hạn -> 2 tab refresh cùng lúc
   if (now - existing.revokedAt <= REUSE_GRACE_MS) {
     const user = await User.findById(existing.user);
-    if (!user) throw sessionExpired();
+    if (!user || user.isLocked) throw sessionExpired();
     return { user, tokens: await createSession(user._id, meta) };
   }
 
