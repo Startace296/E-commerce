@@ -7,7 +7,22 @@ export const ORDER_STATUS = {
   cancelled: { label: "Đã hủy", tone: "bg-zinc-200 text-zinc-700" },
 };
 
-export const PAYMENT_METHODS = { cod: "Thanh toán khi nhận hàng (COD)" };
+export const PAYMENT_METHODS = { cod: "Thanh toán khi nhận hàng (COD)", momo: "Ví MoMo / thẻ ATM qua MoMo" };
+
+// Trạng thái thanh toán (khớp PAYMENT_STATUSES ở server)
+export const PAYMENT_STATUS = {
+  unpaid: { label: "Chưa thanh toán", tone: "bg-zinc-100 text-zinc-700" },
+  paid: { label: "Đã thanh toán", tone: "bg-emerald-100 text-emerald-800" },
+  refunded: { label: "Đã hoàn tiền", tone: "bg-sky-100 text-sky-800" },
+  refund_failed: { label: "Hoàn tiền thất bại", tone: "bg-red-100 text-red-700" },
+};
+
+// Đơn MoMo đang chờ khách thanh toán (còn hạn)
+export const awaitingPayment = (order, now = Date.now()) =>
+  order.paymentMethod === "momo" &&
+  order.status === "pending" &&
+  (order.payment?.status ?? order.paymentStatus) === "unpaid" &&
+  (!order.payment?.expiresAt || new Date(order.payment.expiresAt).getTime() > now);
 
 // Khách chỉ tự hủy được khi đơn chưa được xác nhận
 export const canCancel = (status) => status === "pending";

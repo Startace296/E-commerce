@@ -19,3 +19,20 @@ export function afterLoginPath(target, role) {
   if (safe) return safe;
   return role === "admin" ? "/admin" : "/";
 }
+
+// Trang thanh toán MoMo: chỉ chuyển tới https://*.momo.vn (payUrl do server trả về, vẫn kiểm tra
+// để một lỗi ở server không biến thành chuyển khách sang trang lạ)
+export function isPaymentUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "momo.vn" || u.hostname.endsWith(".momo.vn"));
+  } catch {
+    return false;
+  }
+}
+
+export function goToPayment(url) {
+  if (!isPaymentUrl(url)) return false;
+  window.location.assign(url);
+  return true;
+}

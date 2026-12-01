@@ -1,5 +1,42 @@
 import api from "@/lib/api";
 
+// ---------- Mã giảm giá ----------
+export async function adminListCoupons(params = {}) {
+  const { data } = await api.get("/admin/coupons", { params });
+  return data;
+}
+export async function adminCreateCoupon(body) {
+  const { data } = await api.post("/admin/coupons", body);
+  return data.coupon;
+}
+export async function adminUpdateCoupon(id, body) {
+  const { data } = await api.put(`/admin/coupons/${id}`, body);
+  return data.coupon;
+}
+export async function adminSetCouponActive(id, isActive) {
+  const { data } = await api.patch(`/admin/coupons/${id}/status`, { isActive });
+  return data.coupon;
+}
+export async function adminDeleteCoupon(id) {
+  await api.delete(`/admin/coupons/${id}`);
+}
+
+// ---------- Đánh giá ----------
+export async function adminListReviews(params = {}) {
+  const { data } = await api.get("/admin/reviews", { params });
+  return data;
+}
+export async function adminSetReviewHidden(id, { hidden, reason = "" }) {
+  const { data } = await api.patch(`/admin/reviews/${id}/visibility`, { hidden, reason });
+  return data.review;
+}
+
+// Thử hoàn tiền MoMo lại (lần trước thất bại)
+export async function adminRetryRefund(orderNumber) {
+  const { data } = await api.post(`/admin/orders/${encodeURIComponent(orderNumber)}/refund`);
+  return data.order;
+}
+
 // Admin quản lý đơn hàng
 
 /** { items, page, limit, total, totalPages, counts: { pending, confirmed, ... } } */

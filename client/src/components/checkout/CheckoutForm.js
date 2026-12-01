@@ -7,15 +7,17 @@ import AddressFields from "@/components/account/AddressFields";
 import CatalogImage from "@/components/ui/CatalogImage";
 import FormField from "@/components/ui/FormField";
 import { CartSummary } from "@/components/cart/CartView";
-import { getCart, listAddresses, placeOrder } from "@/services/shop.service";
+import { checkCoupon, getCart, getPaymentMethods, listAddresses, placeOrder } from "@/services/shop.service";
 import { useCartStore } from "@/store/cartStore";
 import { waitForGuestMerge } from "@/lib/guestCart";
 import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { formatAddress, PAYMENT_METHODS } from "@/lib/orders";
+import { goToPayment } from "@/lib/redirect";
 import { EMPTY_ADDRESS, normalizePhone, trimAddress, validateAddressForm } from "@/lib/validators";
 
 const NEW = "new";
+const COD_ONLY = [{ key: "cod", label: PAYMENT_METHODS.cod, enabled: true }];
 
 // Lỗi server khi gửi địa chỉ mới có dạng "address.phone" -> bỏ tiền tố để hiện đúng ô
 function splitServerErrors(fieldErrors = {}) {
@@ -41,6 +43,12 @@ export default function CheckoutForm() {
   const [formError, setFormError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [methods, setMethods] = useState(COD_ONLY);
+  const [payment, setPayment] = useState("cod");
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState(null); // { code, description, discount }
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,16 +64,45 @@ export default function CheckoutForm() {
         if (preferred) setChoice(preferred._id);
       })
       .catch((err) => !cancelled && setLoadError(parseApiError(err).message));
+    // Không tải được danh sách phương thức -> vẫn đặt được COD
+    getPaymentMethods()
+      .then((list) => !cancelled && setMethods(list.filter((m) => m.enabled)))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [syncFrom]);
+
+  // Áp dụng mã: server tính số tiền giảm theo giỏ hàng hiện tại
+  const applyCoupon = async (code = couponInput) => {
+    const value = code.trim();
+    if (!value) return;
+    setCheckingCoupon(true);
+    setCouponError("");
+    try {
+      const { coupon: c, discount } = await checkCoupon(value);
+      setCoupon({ code: c.code, description: c.description, discount });
+      setCouponInput(c.code);
+    } catch (err) {
+      setCoupon(null);
+      setCouponError(parseApiError(err).message);
+    } finally {
+      setCheckingCoupon(false);
+    }
+  };
+  const removeCoupon = () => {
+    setCoupon(null);
+    setCouponInput("");
+    setCouponError("");
+  };
 
   const reloadCart = () =>
     getCart()
       .then((c) => {
         setCart(c);
         syncFrom(c);
+        // Giỏ đổi -> số tiền giảm có thể đổi theo: kiểm tra lại mã
+        if (coupon) applyCoupon(coupon.code);
       })
       .catch(() => {});
 
@@ -82,9 +119,10 @@ export default function CheckoutForm() {
 
     const body = {
       note: note.trim(),
-      paymentMethod: "cod",
+      paymentMethod: payment,
+      ...(coupon && { couponCode: coupon.code }),
       // Tổng tiền khách đang thấy: giá đổi trong lúc chờ thì server từ chối, không âm thầm tính giá khác
-      expectedTotal: cart.total,
+      expectedTotal: summary.total,
       ...(usingNew
         ? { address: { ...trimAddress(newAddress), phone: normalizePhone(newAddress.phone) }, saveAddress }
         : { addressId: choice }),
@@ -92,8 +130,14 @@ export default function CheckoutForm() {
 
     setSubmitting(true);
     try {
-      const order = await placeOrder(body);
+      const { order, payUrl } = await placeOrder(body);
       syncFrom({ count: 0 });
+      if (order.paymentMethod === "momo") {
+        // Có payUrl: sang trang MoMo. Tạo thanh toán lỗi: về trang đơn để bấm "Thanh toán lại".
+        if (payUrl && goToPayment(payUrl)) return;
+        router.replace(`/orders/${encodeURIComponent(order.orderNumber)}?payment=failed`);
+        return;
+      }
       router.replace(`/checkout/success?order=${encodeURIComponent(order.orderNumber)}`);
     } catch (err) {
       const { message, fieldErrors, status } = parseApiError(err);
@@ -130,6 +174,11 @@ export default function CheckoutForm() {
       </div>
     );
   }
+
+  // Tóm tắt có giảm giá (số giảm do server tính khi áp mã; đặt hàng server tính lại lần nữa)
+  const discount = coupon ? Math.min(coupon.discount, cart.subtotal) : 0;
+  const summary = { ...cart, discount, couponCode: coupon?.code, total: cart.total - discount };
+  const isMomo = payment === "momo";
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -228,10 +277,35 @@ export default function CheckoutForm() {
 
         <section className="rounded-xl border border-zinc-200 bg-white p-5">
           <h2 className="font-semibold">Phương thức thanh toán</h2>
-          <label className="mt-3 flex items-center gap-3 rounded-lg border border-rose-400 bg-rose-50/60 p-3 text-sm">
-            <input type="radio" name="payment" value="cod" checked readOnly className="accent-rose-600" />
-            {PAYMENT_METHODS.cod}
-          </label>
+          <fieldset className="mt-3 flex flex-col gap-2">
+            <legend className="sr-only">Chọn phương thức thanh toán</legend>
+            {methods.map((m) => (
+              <label
+                key={m.key}
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${
+                  payment === m.key ? "border-rose-400 bg-rose-50/60" : "border-zinc-200 hover:border-zinc-300"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value={m.key}
+                  checked={payment === m.key}
+                  onChange={() => setPayment(m.key)}
+                  className="mt-0.5 accent-rose-600"
+                />
+                <span>
+                  <span className="font-medium">{PAYMENT_METHODS[m.key] ?? m.label}</span>
+                  {m.key === "momo" && (
+                    <span className="block text-xs text-zinc-500">
+                      Thanh toán bằng ví MoMo, QR ngân hàng hoặc thẻ ATM. Đơn được giữ 30 phút để bạn thanh toán.
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {errors.other.paymentMethod && <p className="mt-2 text-xs text-red-600">{errors.other.paymentMethod}</p>}
         </section>
       </div>
 
@@ -254,13 +328,75 @@ export default function CheckoutForm() {
             ))}
           </ul>
         </section>
-        <CartSummary cart={cart}>
+        <section className="rounded-xl border border-zinc-200 bg-white p-5">
+          <h2 className="font-semibold">Mã giảm giá</h2>
+          {coupon ? (
+            <div className="mt-3 flex items-start justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm">
+              <div>
+                <p className="font-mono font-semibold text-emerald-800" data-testid="applied-coupon">
+                  {coupon.code}
+                </p>
+                <p className="text-xs text-emerald-800">
+                  Giảm {formatPrice(discount)}
+                  {coupon.description ? ` · ${coupon.description}` : ""}
+                </p>
+              </div>
+              <button type="button" onClick={removeCoupon} className="text-xs font-medium text-zinc-600 hover:text-red-700">
+                Bỏ mã
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 flex gap-2">
+              <label htmlFor="coupon" className="sr-only">
+                Mã giảm giá
+              </label>
+              <input
+                id="coupon"
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value.toUpperCase());
+                  setCouponError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyCoupon();
+                  }
+                }}
+                placeholder="Nhập mã"
+                maxLength={30}
+                autoComplete="off"
+                aria-invalid={Boolean(couponError)}
+                aria-describedby={couponError ? "coupon-error" : undefined}
+                className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 font-mono text-sm uppercase"
+              />
+              <button
+                type="button"
+                onClick={() => applyCoupon()}
+                disabled={checkingCoupon || !couponInput.trim()}
+                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              >
+                {checkingCoupon ? "Đang kiểm tra..." : "Áp dụng"}
+              </button>
+            </div>
+          )}
+          {(couponError || errors.other.couponCode) && (
+            <p id="coupon-error" className="mt-2 text-xs text-red-600">
+              {couponError || errors.other.couponCode}
+            </p>
+          )}
+        </section>
+        <CartSummary cart={summary}>
           <button
             type="submit"
             disabled={submitting}
             className="mt-4 w-full rounded-lg bg-rose-600 px-4 py-3 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting ? "Đang đặt hàng..." : `Đặt hàng · ${formatPrice(cart.total)}`}
+            {submitting
+              ? isMomo
+                ? "Đang chuyển sang MoMo..."
+                : "Đang đặt hàng..."
+              : `${isMomo ? "Thanh toán với MoMo" : "Đặt hàng"} · ${formatPrice(summary.total)}`}
           </button>
           <Link href="/cart" className="mt-3 block text-center text-sm text-rose-600 hover:underline">
             Quay lại giỏ hàng

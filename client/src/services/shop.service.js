@@ -31,9 +31,15 @@ export async function removeCartItem(itemId) {
 }
 
 // ---------- Đơn hàng ----------
+// -> { order, payUrl?, paymentError? }: đơn MoMo có payUrl để chuyển khách sang trang thanh toán
 export async function placeOrder(body) {
   const { data } = await api.post("/orders", body);
-  return data.order;
+  return data;
+}
+// Thanh toán lại đơn MoMo -> { payUrl }
+export async function payOrder(orderNumber) {
+  const { data } = await api.post(`/orders/${encodeURIComponent(orderNumber)}/pay`);
+  return data;
 }
 export async function listOrders(params = {}) {
   const { data } = await api.get("/orders", { params });
@@ -46,6 +52,23 @@ export async function getOrder(orderNumber) {
 export async function cancelOrder(orderNumber, reason = "") {
   const { data } = await api.post(`/orders/${encodeURIComponent(orderNumber)}/cancel`, { reason });
   return data.order;
+}
+
+// ---------- Thanh toán, mã giảm giá ----------
+// -> [{ key, label, enabled }]
+export async function getPaymentMethods() {
+  const { data } = await api.get("/payments/methods");
+  return data.methods;
+}
+// MoMo chuyển khách về /checkout/momo-return?...: gửi lại tham số để server kiểm tra chữ ký
+export async function confirmMomoReturn(params) {
+  const { data } = await api.post("/payments/momo/return", params);
+  return data; // { orderNumber, paid, paymentStatus, orderStatus, message }
+}
+// -> { coupon: { code, description, type, value, maxDiscount }, discount }
+export async function checkCoupon(code) {
+  const { data } = await api.post("/coupons/check", { code });
+  return data;
 }
 
 // ---------- Hồ sơ, sổ địa chỉ ----------

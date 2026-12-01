@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CatalogImage from "@/components/ui/CatalogImage";
+import Stars from "@/components/ui/Stars";
 import { formatPrice } from "@/lib/format";
 import { maxDiscount, productUrl } from "@/lib/catalog";
 
@@ -47,7 +48,17 @@ export default function ProductCard({ product, priority = false }) {
             {multiPrice && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}
             {formatPrice(product.minPrice)}
           </p>
-          {product.soldCount > 0 && <p className="text-xs text-zinc-500">Đã bán {product.soldCount.toLocaleString("vi-VN")}</p>}
+          {(product.ratingCount > 0 || product.soldCount > 0) && (
+            <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+              {product.ratingCount > 0 && (
+                <>
+                  <Stars value={product.ratingAvg} size={12} />
+                  <span>({product.ratingCount})</span>
+                </>
+              )}
+              {product.soldCount > 0 && <span>Đã bán {product.soldCount.toLocaleString("vi-VN")}</span>}
+            </p>
+          )}
         </div>
       </div>
     </Link>

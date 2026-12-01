@@ -12,6 +12,7 @@ export const SKIN_TYPES = {
 export const SORT_OPTIONS = [
   { value: "newest", label: "Mới nhất" },
   { value: "best-selling", label: "Bán chạy" },
+  { value: "top-rated", label: "Đánh giá cao" },
   { value: "price-asc", label: "Giá tăng dần" },
   { value: "price-desc", label: "Giá giảm dần" },
   { value: "name-asc", label: "Tên A-Z" },
