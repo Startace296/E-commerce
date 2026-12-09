@@ -153,7 +153,7 @@ describe('productQuery: gỡ bộ lọc lẫn trong từ khóa', () => {
   });
 });
 
-describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
+describe('tool trên dữ liệu thật (51 sản phẩm seed)', () => {
   beforeEach(async () => {
     await seedCatalog();
   });
@@ -231,7 +231,20 @@ describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
 
       const perfume = await searchProducts({ category: 'Nước hoa', skinType: 'kho' });
       expect(perfume.appliedFilters).toEqual({ category: 'Nước hoa' });
-      expect(names(perfume).sort()).toEqual(['Nước hoa Miss Dior Blooming Bouquet EDT', 'Nước hoa Sauvage Eau de Parfum']);
+      expect(perfume.products.length).toBe(5);
+      expect(perfume.products.every((p) => p.category === 'Nước hoa')).toBe(true);
+    });
+
+    it('"dầu gội trị gàu" ra dầu gội sạch gàu', async () => {
+      const r = await searchProducts({ query: 'dầu gội trị gàu' });
+      expect(names(r)[0]).toBe('Dầu gội sạch gàu bạc hà My Hair Recipe');
+      expect(r.note).toBeUndefined();
+    });
+
+    it('"nước hoa nam dưới 1tr5" chỉ ra nước hoa nam vừa túi tiền', async () => {
+      const r = await searchProducts({ query: 'nước hoa nam dưới 1.5tr' });
+      expect(r.appliedFilters).toEqual({ category: 'Nước hoa', maxPrice: 1500000, keywords: ['nam'] });
+      expect(names(r)).toEqual(['Nước hoa nam CK Eternity for Men EDT']);
     });
 
     it('danh mục cho da vẫn lọc theo loại da', async () => {
