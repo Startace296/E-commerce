@@ -113,16 +113,19 @@ async function* readLines(body) {
  * @param {Array} [p.tools]   [{ name, description, parameters (JSON Schema) }]
  * @param {AbortSignal} [p.signal]  hủy khi khách đóng trình duyệt
  * @param {(text: string) => void} [p.onText]
+ * @param {number} [p.temperature]  độ ngẫu nhiên (thấp = bám dữ liệu hơn); bỏ trống = mặc định của model
  * @returns {Promise<{ text: string, toolCalls: Array<{id, name, arguments}>, usage: object }>}
  */
-export async function chat({ messages, tools = [], signal, onText } = {}) {
+export async function chat({ messages, tools = [], signal, onText, temperature } = {}) {
   const { url, model, numCtx, keepAlive } = env.ai.ollama;
+  const options = { num_ctx: numCtx };
+  if (typeof temperature === 'number') options.temperature = temperature;
   const body = {
     model,
     messages: toOllamaMessages(messages),
     stream: true,
     keep_alive: keepAlive,
-    options: { num_ctx: numCtx },
+    options,
   };
   if (tools.length) body.tools = toOllamaTools(tools);
 

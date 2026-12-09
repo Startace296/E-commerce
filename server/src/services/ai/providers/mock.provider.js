@@ -25,8 +25,8 @@ function chunks(text) {
   return text.match(/\S+\s*/g) || [];
 }
 
-export async function chat({ messages = [], tools = [], signal, onText } = {}) {
-  calls.push({ messages: structuredClone(messages), tools: tools.map((t) => t.name) });
+export async function chat({ messages = [], tools = [], signal, onText, temperature } = {}) {
+  calls.push({ messages: structuredClone(messages), tools: tools.map((t) => t.name), temperature });
   if (signal?.aborted) throw signal.reason;
 
   const next = queue.shift() ?? { text: DEFAULT_REPLY };

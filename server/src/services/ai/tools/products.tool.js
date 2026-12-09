@@ -226,12 +226,32 @@ export async function getProduct(args = {}) {
       .populate('brand', REF)
       .lean();
 
-  // Model có thể gửi slug, hoặc tên sản phẩm thay cho slug
-  let product = await query({ slug: slugify(input) });
+  // Model có thể gửi slug, hoặc tên sản phẩm, hoặc tự đoán slug gần đúng ("cicaplast-baume-b5plus")
+  const product = (await query({ slug: slugify(input) })) || (await findByWords(input));
   if (!product) {
-    const words = normalize(input).split(' ').filter((w) => w.length > 1).slice(0, 8);
-    if (words.length) product = await query({ $and: words.map((w) => ({ searchName: wordRegex(w) })) });
+    throw new AppError(`Không tìm thấy sản phẩm "${input}" đang bán. Hãy gọi search_products để lấy đúng slug.`, 404);
   }
-  if (!product) throw new AppError(`Không tìm thấy sản phẩm "${input}" đang bán`, 404);
   return toDetail(product);
+}
+
+// Tìm theo nguyên từ: chọn sản phẩm khớp nhiều từ nhất nếu khớp ít nhất 2/3 số từ và
+// không có sản phẩm khác khớp bằng (mơ hồ thì không đoán: "toner xyz" khớp mọi toner).
+export const MIN_WORD_MATCH = 2 / 3;
+async function findByWords(input) {
+  const words = [...new Set(normalize(input).split(' ').filter((w) => w.length > 1))].slice(0, 8);
+  if (!words.length) return null;
+  const candidates = await Product.find(
+    { isActive: true, searchName: { $in: words.map(wordRegex) } },
+    '+searchName'
+  )
+    .limit(POOL)
+    .populate('category', REF)
+    .populate('brand', REF)
+    .lean();
+  const scored = candidates
+    .map((p) => ({ p, score: words.filter((w) => wordRegex(w).test(p.searchName)).length / words.length }))
+    .sort((a, b) => b.score - a.score);
+  const [best, second] = scored;
+  if (!best || best.score < MIN_WORD_MATCH || (second && second.score === best.score)) return null;
+  return best.p;
 }
