@@ -1,7 +1,8 @@
 import AppError from '../../utils/AppError.js';
 import { getProvider } from './provider.js';
-import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, SYSTEM_PROMPT } from './prompt.js';
-import { createTextGuard, parseTextToolCalls } from './textGuard.js';
+import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, PROMISE_NUDGE, SYSTEM_PROMPT } from './prompt.js';
+import { createTextGuard, createVoiceFixer, fixVoice, parseTextToolCalls } from './textGuard.js';
+import { normalize } from './tools/productQuery.js';
 import { getToolDefinitions, runTool } from './tools/index.js';
 import { pickCards, toCards, toModelContent } from './tools/present.js';
 
@@ -34,7 +35,8 @@ export function sanitizeHistory(history) {
 async function callModel(provider, { messages, tools, signal, onEvent }) {
   const controller = new AbortController();
   const linked = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-  const guard = createTextGuard((text) => onEvent({ type: 'text', text }), {
+  const voice = createVoiceFixer((text) => onEvent({ type: 'text', text })); // "tôi" -> "mình"
+  const guard = createTextGuard((text) => voice.push(text), {
     onStop: () => controller.abort(LEAK), // model viết lan: dừng luôn, đỡ tốn thời gian
   });
 
@@ -53,13 +55,14 @@ async function callModel(provider, { messages, tools, signal, onEvent }) {
     result = { text: guard.raw, toolCalls: [], usage: {} };
   }
   guard.end();
+  voice.end();
 
   let { toolCalls } = result;
   // Model viết lần gọi tool thành chữ thay vì tool_calls
   if (!toolCalls.length) {
     toolCalls = parseTextToolCalls(guard.raw).map((c, i) => ({ id: `text_call_${i}`, ...c }));
   }
-  return { text: guard.text, toolCalls, usage: result.usage || {} };
+  return { text: fixVoice(guard.text), toolCalls, usage: result.usage || {} };
 }
 
 // Model nhỏ hay tự thêm giới hạn giá khách không hề nói ("kem dưỡng cho da khô" -> maxPrice 500000),
@@ -83,6 +86,28 @@ export function fillMissingQuery(call, question) {
   const blank = (v) => typeof v !== 'string' || !v.trim();
   if (!blank(query) || !blank(category) || !question) return call;
   return { ...call, arguments: { ...call.arguments, query: question } };
+}
+
+// Model 3B hay hứa rồi dừng luôn, không gọi tool: "Mình sẽ giới thiệu chi tiết cho bạn ngay:".
+// Nhận ra qua câu cuối: kết thúc bằng ":" hoặc là lời hứa sẽ tìm / xem / giới thiệu.
+// Không tính câu hỏi lại khách ("Bạn cho mình biết loại da, mình sẽ tìm giúp nhé?"): đó là đúng quy tắc 5.
+const PROMISE_PATTERNS = [
+  /\bminh se (gioi thieu|tim|kiem tra|xem|tra|cung cap|gui|liet ke|chia se)/,
+  /\bde minh (tim|xem|kiem tra|tra|gioi thieu)/,
+  /\b(chi tiet|thong tin) (nhu sau|duoi day|ngay sau day)/,
+  /\b(duoi day|sau day) la\b/,
+];
+const ASKS_CUSTOMER = /\b(cho minh biet|neu ban|ban (co the )?cho biet)\b/;
+
+export function isEmptyPromise(text = '') {
+  const trimmed = text.trim();
+  if (!trimmed || /\?\s*\S{0,12}$/.test(trimmed)) return false;
+  const sentences = trimmed.split(/(?<=[.!…])\s+|\n+/).filter((x) => x.trim());
+  const last = sentences.at(-1) || '';
+  if (/^\s*([-*•]|\d+[.)])\s/.test(last)) return false; // đã liệt kê sản phẩm
+  const plain = normalize(last);
+  if (ASKS_CUSTOMER.test(plain)) return false;
+  return /:\s*$/.test(last) || PROMISE_PATTERNS.some((re) => re.test(plain));
 }
 
 const callKey = (c) => `${c.name}:${JSON.stringify(c.arguments, Object.keys(c.arguments || {}).sort())}`;
@@ -112,6 +137,7 @@ export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} }
   const usage = { promptTokens: 0, outputTokens: 0, durationMs: 0 };
   let text = '';
   let rounds = 0;
+  let nudged = false; // chỉ nhắc 1 lần mỗi câu hỏi
 
   const emitText = (piece) => {
     text += piece;
@@ -139,7 +165,14 @@ export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} }
     rounds = round;
     for (const k of Object.keys(usage)) usage[k] += reply.usage[k] || 0;
 
-    if (!reply.toolCalls.length || final) break;
+    if (final) break;
+    if (!reply.toolCalls.length) {
+      // Hứa suông: nhắc model làm luôn. Chữ đã gửi giữ nguyên, phần chi tiết hiện tiếp ngay sau.
+      if (nudged || !isEmptyPromise(reply.text)) break;
+      nudged = true;
+      convo.push({ role: 'assistant', content: reply.text }, { role: 'system', content: PROMISE_NUDGE });
+      continue;
+    }
 
     const calls = reply.toolCalls
       .slice(0, MAX_TOOL_CALLS_PER_ROUND)

@@ -126,3 +126,36 @@ export function parseTextToolCalls(text = '') {
   else if (text.trim().startsWith('{')) toCall(text.trim());
   return calls;
 }
+
+// ---------- Cách xưng hô ----------
+// Prompt dặn xưng "mình" nhưng model 3B vẫn hay viết "tôi". Đổi ngay trên chữ stream:
+// chỉ đổi nguyên từ "tôi" / "Tôi" (không đụng chữ khác), chữ ghép như "chúng tôi" -> "chúng mình".
+const NOT_LETTER = /[^\p{L}\p{M}]/u;
+const TOI = /(?<![\p{L}\p{M}])([Tt])ôi(?![\p{L}\p{M}])/gu;
+
+export function fixVoice(text = '') {
+  return text.normalize('NFC').replace(TOI, (_, t) => (t === 'T' ? 'Mình' : 'mình'));
+}
+
+/**
+ * Bọc hàm emit: đổi "tôi" -> "mình" trên từng mẩu chữ. Một từ có thể bị cắt giữa 2 mẩu
+ * ("tô" + "i"), nên giữ lại phần chữ cái ở cuối mẩu cho tới khi gặp ký tự không phải chữ cái.
+ */
+export function createVoiceFixer(emit = () => {}) {
+  let pending = '';
+  return {
+    push(piece) {
+      if (!piece) return;
+      pending += piece;
+      let cut = pending.length;
+      while (cut > 0 && !NOT_LETTER.test(pending[cut - 1])) cut--;
+      if (cut === 0) return;
+      emit(fixVoice(pending.slice(0, cut)));
+      pending = pending.slice(cut);
+    },
+    end() {
+      if (pending) emit(fixVoice(pending));
+      pending = '';
+    },
+  };
+}
