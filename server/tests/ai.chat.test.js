@@ -3,17 +3,18 @@ import { env } from '../src/config/env.js';
 import AppError from '../src/utils/AppError.js';
 import { seedCatalog } from '../scripts/seed-catalog.js';
 import * as mock from '../src/services/ai/providers/mock.provider.js';
-import { createTextGuard, parseTextToolCalls } from '../src/services/ai/textGuard.js';
+import { createTextGuard, createVoiceFixer, fixVoice, parseTextToolCalls } from '../src/services/ai/textGuard.js';
 import { pickCards, toCards, toModelContent } from '../src/services/ai/tools/present.js';
 import {
   dropInventedPrice,
+  isEmptyPromise,
   MAX_HISTORY,
   MAX_ROUNDS,
   runChat,
   sanitizeHistory,
   TEMPERATURE,
 } from '../src/services/ai/chat.service.js';
-import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, SYSTEM_PROMPT } from '../src/services/ai/prompt.js';
+import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, PROMISE_NUDGE, SYSTEM_PROMPT } from '../src/services/ai/prompt.js';
 
 // ======================= Bộ lọc chữ =======================
 
@@ -340,7 +341,11 @@ describe('runChat (mock provider, dữ liệu seed thật)', () => {
     mock.enqueue({ text: 'Xin lỗi, mình chỉ tư vấn mỹ phẩm thôi.' });
     const result = await ask('Giá vàng hôm nay?');
     expect(result).toMatchObject({ rounds: 1, products: [], toolCalls: [] });
-    expect(events.map((e) => e.type)).toEqual(['text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'done']);
+    const types = events.map((e) => e.type);
+    expect(types.at(-1)).toBe('done');
+    expect(types.slice(0, -1).length).toBeGreaterThan(1); // chữ tới dần, không dồn 1 cục
+    expect(new Set(types.slice(0, -1))).toEqual(new Set(['text']));
+    expect(textOf()).toBe('Xin lỗi, mình chỉ tư vấn mỹ phẩm thôi.');
   });
 
   it('model viết lần gọi tool thành chữ <tool_call> -> vẫn chạy tool, khách không thấy JSON', async () => {
@@ -446,5 +451,131 @@ describe('runChat (mock provider, dữ liệu seed thật)', () => {
   it('lỗi provider (Ollama tắt) -> ném lỗi để API trả về', async () => {
     mock.enqueue({ error: new AppError('Không kết nối được Ollama', 503) });
     await expect(ask('?')).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+// ======================= Xưng hô "mình" =======================
+
+describe('fixVoice / createVoiceFixer: đổi "tôi" -> "mình"', () => {
+  it('đổi nguyên từ, giữ hoa / thường, không đụng chữ khác', () => {
+    expect(fixVoice('Tôi gợi ý bạn serum này, tôi thấy hợp.')).toBe('Mình gợi ý bạn serum này, mình thấy hợp.');
+    expect(fixVoice('Chúng tôi có 2 sản phẩm.')).toBe('Chúng mình có 2 sản phẩm.');
+    expect(fixVoice('"tôi"!')).toBe('"mình"!');
+    expect(fixVoice('Bạn tối nay dùng gì? Tôm, tôn, tồi')).toBe('Bạn tối nay dùng gì? Tôm, tôn, tồi');
+  });
+
+  it('chữ Unicode dạng tổ hợp (NFD) vẫn nhận ra', () => {
+    expect(fixVoice('Tôi'.normalize('NFD'))).toBe('Mình');
+  });
+
+  it('từ bị cắt giữa 2 mẩu stream ("tô" + "i") vẫn đổi đúng, ghép lại bằng fixVoice cả câu', () => {
+    const out = [];
+    const fixer = createVoiceFixer((t) => out.push(t));
+    const text = 'Tôi nghĩ bạn nên thử, tôi dùng rồi. Tôm';
+    for (const piece of ['Tô', 'i ngh', 'ĩ bạn nên thử, t', 'ô', 'i dùng rồi. Tô', 'm']) fixer.push(piece);
+    fixer.end();
+    expect(out.join('')).toBe(fixVoice(text));
+    expect(out.join('')).toBe('Mình nghĩ bạn nên thử, mình dùng rồi. Tôm');
+    // Không gửi mẩu nào giữa chừng một từ
+    expect(out.some((t) => /[Tt]ô$/.test(t))).toBe(false);
+  });
+});
+
+// ======================= Hứa suông =======================
+
+describe('isEmptyPromise', () => {
+  it.each([
+    'Mình sẽ giới thiệu chi tiết cho bạn ngay.',
+    'Sản phẩm này rất hợp với bạn. Để mình xem thành phần nhé!',
+    'Thông tin chi tiết như sau:',
+    'Với da dầu, mình gợi ý bạn 2 sản phẩm sau nhé:',
+    'Dưới đây là các sản phẩm phù hợp',
+    'Mình sẽ tìm thêm sản phẩm cho bạn',
+  ])('là lời hứa: %s', (text) => {
+    expect(isEmptyPromise(text)).toBe(true);
+  });
+
+  it.each([
+    '',
+    'Bạn thử Gel rửa mặt bí đao Cocoon giá 175.000đ nhé.',
+    'Mình gợi ý:\n- Gel rửa mặt bí đao Cocoon: 175.000đ',
+    'Da bạn thuộc loại nào?',
+    'Bạn cho mình biết loại da, mình sẽ tìm sản phẩm phù hợp hơn nhé.',
+    'Nếu bạn muốn, mình sẽ giới thiệu thêm.',
+    'Xin lỗi, mình chỉ tư vấn mỹ phẩm thôi.',
+  ])('không phải: %s', (text) => {
+    expect(isEmptyPromise(text)).toBe(false);
+  });
+});
+
+describe('runChat: xưng hô và hứa suông', () => {
+  const original = env.ai.provider;
+  let events;
+  const ask = (content) => runChat({ messages: [{ role: 'user', content }], onEvent: (e) => events.push(e) });
+  const textOf = () => events.filter((e) => e.type === 'text').map((e) => e.text).join('');
+
+  beforeEach(async () => {
+    env.ai.provider = 'mock';
+    mock.reset();
+    events = [];
+    await seedCatalog();
+  });
+  afterEach(() => {
+    env.ai.provider = original;
+  });
+
+  it('model xưng "tôi" -> khách thấy "mình" (cả chữ stream lẫn text trả về)', async () => {
+    mock.enqueue({ text: 'Tôi chỉ tư vấn mỹ phẩm thôi, tôi xin lỗi nhé.' });
+    const result = await ask('Giá vàng?');
+    expect(textOf()).toBe('Mình chỉ tư vấn mỹ phẩm thôi, mình xin lỗi nhé.');
+    expect(result.text).toBe(textOf());
+  });
+
+  it('hứa rồi dừng -> nhắc model 1 lần, model gọi tool rồi viết tiếp, có thẻ sản phẩm', async () => {
+    mock.enqueue(
+      { text: 'Mình sẽ giới thiệu chi tiết Gel rửa mặt bí đao Cocoon cho bạn ngay:' },
+      { toolCalls: [{ name: 'get_product', arguments: { slug: 'gel-rua-mat-bi-dao-cocoon' } }] },
+      { text: '- Gel rửa mặt bí đao Cocoon: 175.000đ, hợp da dầu.' }
+    );
+    const result = await ask('Gel bí đao Cocoon thế nào?');
+
+    expect(mock.calls).toHaveLength(3);
+    // Lần gọi 2: có lời hứa + lời nhắc, vẫn được dùng tool
+    expect(mock.calls[1].messages.slice(-2)).toEqual([
+      { role: 'assistant', content: 'Mình sẽ giới thiệu chi tiết Gel rửa mặt bí đao Cocoon cho bạn ngay:' },
+      { role: 'system', content: PROMISE_NUDGE },
+    ]);
+    expect(mock.calls[1].tools).toEqual(['search_products', 'get_product']);
+    // Khách thấy lời hứa rồi phần chi tiết ngay sau, cách 1 dòng trống
+    expect(textOf()).toBe(
+      'Mình sẽ giới thiệu chi tiết Gel rửa mặt bí đao Cocoon cho bạn ngay:\n\n- Gel rửa mặt bí đao Cocoon: 175.000đ, hợp da dầu.'
+    );
+    expect(result.toolCalls).toEqual([
+      { name: 'get_product', arguments: { slug: 'gel-rua-mat-bi-dao-cocoon' }, ok: true },
+    ]);
+    expect(result.products.map((p) => p.slug)).toEqual(['gel-rua-mat-bi-dao-cocoon']);
+    expect(result.rounds).toBe(3);
+  });
+
+  it('nhắc rồi mà model vẫn hứa suông -> không nhắc lần 2, dừng', async () => {
+    mock.enqueue({ text: 'Để mình xem nhé.' }, { text: 'Mình sẽ tìm ngay.' }, { text: 'không được gọi tới' });
+    const result = await ask('Toner nào tốt?');
+    expect(mock.calls).toHaveLength(2);
+    expect(result.rounds).toBe(2);
+    expect(mock.calls[1].messages.filter((m) => m.content === PROMISE_NUDGE)).toHaveLength(1);
+  });
+
+  it('trả lời bình thường hoặc hỏi lại loại da -> không nhắc', async () => {
+    mock.enqueue({ text: 'Bạn cho mình biết loại da, mình sẽ tìm sản phẩm hợp hơn nhé.' });
+    await ask('Nên dùng kem dưỡng nào?');
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('vòng cuối (hết lượt gọi tool) mà còn hứa -> không nhắc nữa', async () => {
+    const search = (q) => ({ toolCalls: [{ name: 'search_products', arguments: { query: q } }] });
+    mock.enqueue(search('toner'), search('serum'), search('kem'), search('son'), { text: 'Mình sẽ giới thiệu thêm:' });
+    const result = await ask('Gợi ý đủ thứ?');
+    expect(mock.calls).toHaveLength(MAX_ROUNDS + 1);
+    expect(result.rounds).toBe(MAX_ROUNDS + 1);
   });
 });
