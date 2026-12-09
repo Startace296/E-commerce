@@ -171,6 +171,16 @@ describe('ollama provider: chat()', () => {
     expect(body.tools).toHaveLength(1);
   });
 
+  it('temperature: gửi khi có, không gửi khi bỏ trống (dùng mặc định của model)', async () => {
+    fetchMock.mockResolvedValue(streamResponse([doneLine]));
+    await ollama.chat({ messages: [], temperature: 0.3 });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).options).toEqual({ num_ctx: 8192, temperature: 0.3 });
+
+    fetchMock.mockResolvedValue(streamResponse([doneLine]));
+    await ollama.chat({ messages: [] });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).options).toEqual({ num_ctx: 8192 });
+  });
+
   it('không gửi trường tools khi không có tool', async () => {
     fetchMock.mockResolvedValue(streamResponse([doneLine]));
     await ollama.chat({ messages: [{ role: 'user', content: 'hi' }] });

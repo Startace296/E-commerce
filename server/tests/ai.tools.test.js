@@ -324,6 +324,17 @@ describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
       expect((await getProduct({ name: 'supple preparation' })).name).toBe('Toner không cồn Supple Preparation');
     });
 
+    it('model tự đoán slug gần đúng: khớp từ 2/3 số từ trở lên thì vẫn tìm được', async () => {
+      // slug thật: kem-duong-phuc-hoi-cicaplast-baume-b5 (chạy thật model đoán "cicaplast-baume-b5plus")
+      expect((await getProduct({ slug: 'cicaplast-baume-b5plus' })).name).toBe('Kem dưỡng phục hồi Cicaplast Baume B5+');
+      expect((await getProduct({ slug: 'cicaplast-baume-b5-plus' })).name).toBe('Kem dưỡng phục hồi Cicaplast Baume B5+');
+    });
+
+    it('nhiều sản phẩm khớp ngang nhau -> không đoán', async () => {
+      // "Toner bí đao Cocoon" và "Gel rửa mặt bí đao Cocoon" đều khớp "bi dao cocoon"
+      await expect(getProduct({ slug: 'bi-dao-cocoon' })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
     it('tên gần giống nhưng không khớp nguyên từ -> 404, không đoán bừa', async () => {
       await expect(getProduct({ slug: 'khong-co' })).rejects.toMatchObject({ statusCode: 404 });
       await expect(getProduct({ slug: 'toner xyz' })).rejects.toMatchObject({ statusCode: 404 });
@@ -350,7 +361,7 @@ describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
     it('lỗi 4xx của tool -> trả lỗi cho model, không throw', async () => {
       expect(await runTool({ name: 'get_product', arguments: { slug: 'khong-co' } })).toEqual({
         ok: false,
-        error: 'Không tìm thấy sản phẩm "khong-co" đang bán',
+        error: 'Không tìm thấy sản phẩm "khong-co" đang bán. Hãy gọi search_products để lấy đúng slug.',
       });
     });
   });
