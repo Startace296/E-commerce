@@ -13,7 +13,8 @@
     "make-admin": "node scripts/make-admin.js",
     "seed": "node scripts/seed.js",
     "seed:orders": "node scripts/seed-orders.js",
-    "cleanup:images": "node scripts/cleanup-images.js"
+    "cleanup:images": "node scripts/cleanup-images.js",
+    "ai:ping": "node scripts/ai-ping.js"
   },
   "keywords": [],
   "author": "",

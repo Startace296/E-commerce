@@ -29,6 +29,18 @@ export function parseHours(value, fallback) {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+// Trợ lý AI: '' = tắt, 'ollama' = model chạy trên máy (miễn phí), 'mock' = trả lời mẫu (test, dev UI).
+// Giá trị lạ -> dừng server ngay để không chạy nhầm cấu hình.
+export const AI_PROVIDERS = ['ollama', 'mock'];
+export function parseAiProvider(value) {
+  const v = (value || '').trim().toLowerCase();
+  if (v === '' || v === 'off') return '';
+  if (!AI_PROVIDERS.includes(v)) {
+    throw new Error(`AI_PROVIDER không hợp lệ: "${value}". Dùng: ${AI_PROVIDERS.join(', ')} hoặc để trống`);
+  }
+  return v;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
@@ -82,6 +94,23 @@ export const env = {
     paymentTimeoutMinutes: parseHours(process.env.PAYMENT_TIMEOUT_MINUTES, 30) || 30,
   },
   // Địa chỉ trang web khách mở được (link trong email). Khác STOREFRONT_URL (địa chỉ nội bộ).
+  // Trợ lý AI (chat tư vấn). Để trống AI_PROVIDER -> tắt, API chat trả 503, phần còn lại vẫn chạy.
+  ai: {
+    provider: parseAiProvider(process.env.AI_PROVIDER),
+    ollama: {
+      url: (process.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, ''),
+      model: process.env.OLLAMA_MODEL || 'qwen2.5:3b',
+      // Ollama mặc định chỉ đọc 4096 token: không đủ cho system prompt + tool + lịch sử chat
+      numCtx: Number(process.env.OLLAMA_NUM_CTX) || 8192,
+      // Giữ model trong RAM/VRAM sau lần gọi cuối, tránh nạp lại mất 40-100 giây
+      keepAlive: process.env.OLLAMA_KEEP_ALIVE || '30m',
+    },
+    // Thời gian tối đa cho 1 lần gọi model (tính cả lần đầu nạp model, có thể lâu)
+    timeoutSeconds: parseHours(process.env.AI_TIMEOUT_SECONDS, 120) || 120,
+    // Số câu hỏi xử lý cùng lúc. Model chạy máy (1 GPU) làm từng câu một; quá số này thì báo
+    // "trợ lý đang bận" ngay (429) thay vì để khách chờ rồi hết giờ.
+    maxConcurrent: Math.max(1, Math.floor(parseHours(process.env.AI_MAX_CONCURRENT, 2))) || 2,
+  },
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   storefront: {
     url: (process.env.STOREFRONT_URL || '').replace(/\/+$/, ''),

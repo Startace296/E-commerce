@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import AuthInitializer from "@/components/auth/AuthInitializer";
 import CartSync from "@/components/cart/CartSync";
+import ChatWidget from "@/components/chat/ChatWidget";
 
 const beVietnam = Be_Vietnam_Pro({
   variable: "--font-be-vietnam",
@@ -26,6 +28,10 @@ export default function RootLayout({ children }) {
         <CartSync />
         <Header />
         {children}
+        {/* usePathname (ẩn ở trang quản trị) chỉ có lúc chạy: để khung chat hiện sau, không chặn prerender */}
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
       </body>
     </html>
   );

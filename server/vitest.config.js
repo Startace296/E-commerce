@@ -40,6 +40,14 @@ export default defineConfig({
       MOMO_IPN_URL: '',
       PAYMENT_TIMEOUT_MINUTES: '30',
       PUBLIC_SITE_URL: 'http://localhost:3000',
+      // Trợ lý AI tắt mặc định; test tự bật mock/ollama và giả lập fetch, không gọi Ollama thật
+      AI_PROVIDER: '',
+      OLLAMA_URL: 'http://localhost:11434',
+      OLLAMA_MODEL: 'qwen2.5:3b',
+      OLLAMA_NUM_CTX: '8192',
+      OLLAMA_KEEP_ALIVE: '30m',
+      AI_TIMEOUT_SECONDS: '120',
+      AI_MAX_CONCURRENT: '2',
     },
   },
 });

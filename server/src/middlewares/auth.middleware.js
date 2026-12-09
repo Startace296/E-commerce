@@ -19,6 +19,25 @@ function getAccessToken(req) {
 export async function protect(req, res, next) {
   const token = getAccessToken(req);
   if (!token) throw new AppError('Bạn chưa đăng nhập', 401);
+  req.user = await userFromToken(token);
+  next();
+}
+
+// Không bắt buộc đăng nhập (vd. chat với trợ lý AI): token hợp lệ -> req.user; không có token,
+// token hết hạn / sai, tài khoản bị khóa -> coi như khách, không báo lỗi.
+export async function optionalAuth(req, res, next) {
+  const token = getAccessToken(req);
+  if (token) {
+    try {
+      req.user = await userFromToken(token);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err; // lỗi DB...: không nuốt
+    }
+  }
+  next();
+}
+
+async function userFromToken(token) {
 
   let payload;
   try {
@@ -43,8 +62,7 @@ export async function protect(req, res, next) {
   // thu hồi lúc khóa) -> tự đăng xuất. 403 sẽ để giao diện kẹt ở trạng thái "đã đăng nhập".
   if (user.isLocked) throw new AppError('Tài khoản đã bị khóa', 401);
 
-  req.user = user;
-  next();
+  return user;
 }
 
 // Dùng sau protect
