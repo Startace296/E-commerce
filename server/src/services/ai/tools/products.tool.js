@@ -162,12 +162,20 @@ async function hintsFor(parsed, { withTerms = false } = {}) {
 const hasSkinTypes = (category) =>
   Product.exists({ category: category._id, isActive: true, 'skinTypes.0': { $exists: true } });
 
+async function loadRefs() {
+  const [categories, brands] = await Promise.all([Category.find({}, REF).lean(), Brand.find({}, REF).lean()]);
+  return { categories, brands };
+}
+
+// Câu có nhắc danh mục / thương hiệu cửa hàng có ("có dầu gội bưởi không?") -> đang hỏi sản phẩm
+export async function mentionsCatalog(text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  const parsed = parseSearchArgs({ query: text }, await loadRefs());
+  return Boolean(parsed.category || parsed.brand);
+}
+
 export async function searchProducts(args = {}) {
-  const [categories, brands] = await Promise.all([
-    Category.find({}, REF).lean(),
-    Brand.find({}, REF).lean(),
-  ]);
-  const parsed = parseSearchArgs(args, { categories, brands });
+  const parsed = parseSearchArgs(args, await loadRefs());
   // Danh mục không chia theo loại da (tóc, nước hoa): bỏ lọc loại da. Model hay tự điền
   // skinType "dầu" khi thấy "dầu gội", còn "da đầu" bỏ dấu thì trùng "da dầu"
   if (parsed.skinType && parsed.category && !(await hasSkinTypes(parsed.category))) parsed.skinType = null;

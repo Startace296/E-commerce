@@ -148,7 +148,7 @@ const STOPWORDS = new Set(
     'cho nen dung gi nao loai san pham sp minh toi tui em anh chi ban shop tim mua muon can co khong ko ' +
     'la va hay bi voi ve cua mot nhung cac gia re tot nhat phu hop hop giup duoc nhe a oi ha the thi ' +
     'tu van goi y de dang hien tai thich hang chinh vay ak ah oki ok xin chao hoi biet ' +
-    'nay kia do no rat qua lam hon it nhieu sao da'
+    'nay kia do no rat qua lam hon it nhieu sao da thom dep'
   ).split(' ')
 );
 const MAX_TERMS = 6;

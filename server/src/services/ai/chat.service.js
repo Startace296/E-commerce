@@ -4,6 +4,7 @@ import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, PROMISE_NU
 import { createTextGuard, createVoiceFixer, fixVoice, parseTextToolCalls } from './textGuard.js';
 import { normalize } from './tools/productQuery.js';
 import { getToolDefinitions, runTool } from './tools/index.js';
+import { mentionsCatalog } from './tools/products.tool.js';
 import { pickCards, toCards, toModelContent } from './tools/present.js';
 
 // Vòng lặp agent: gọi model -> model muốn gọi tool -> chạy tool -> gửi kết quả lại -> ...
@@ -110,6 +111,23 @@ export function isEmptyPromise(text = '') {
   return /:\s*$/.test(last) || PROMISE_PATTERNS.some((re) => re.test(plain));
 }
 
+// Model 3B hay không gọi tool mà tự trả lời ("cửa hàng không bán dầu gội", hoặc bịa sản phẩm, giá).
+// Câu hỏi nhắc danh mục / thương hiệu cửa hàng có: server tự tìm trước, model trả lời trên dữ liệu thật.
+// Câu nối tiếp ngắn ("gãy rụng") ghép với câu hỏi sản phẩm ngay trước đó.
+export const FOLLOW_UP_WORDS = 8;
+const CLOSING = /\b(cam on|thank|thanks|tam biet|bye|ok|oke|duoc roi)\b/;
+
+export async function prefetchQuery(history) {
+  const users = history.filter((m) => m.role === 'user').map((m) => m.content);
+  const last = users.at(-1);
+  if (await mentionsCatalog(last)) return last;
+  const prev = users.at(-2);
+  const plain = normalize(last);
+  const short = plain.split(' ').filter(Boolean).length <= FOLLOW_UP_WORDS;
+  if (prev && short && !CLOSING.test(plain) && (await mentionsCatalog(prev))) return `${prev} ${last}`;
+  return null;
+}
+
 const callKey = (c) => `${c.name}:${JSON.stringify(c.arguments, Object.keys(c.arguments || {}).sort())}`;
 
 /**
@@ -118,10 +136,11 @@ const callKey = (c) => `${c.name}:${JSON.stringify(c.arguments, Object.keys(c.ar
  * @param {Array<{role: 'user'|'assistant', content: string}>} p.messages  lịch sử chat, tin cuối là của khách
  * @param {object} [p.ctx]  thông tin server biết (người đang chat...), truyền cho tool
  * @param {AbortSignal} [p.signal]  khách đóng trình duyệt
+ * @param {boolean} [p.prefetch]  tự tìm sản phẩm trước khi hỏi model (xem prefetchQuery)
  * @param {(event: object) => void} [p.onEvent]  sự kiện để stream về trình duyệt:
  *   { type: 'text', text } | { type: 'tool', name, arguments } | { type: 'products', products } | { type: 'done', ... }
  */
-export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} } = {}) {
+export async function runChat({ messages, ctx = {}, signal, prefetch = true, onEvent = () => {} } = {}) {
   const provider = getProvider();
   const history = sanitizeHistory(messages);
   const convo = [{ role: 'system', content: SYSTEM_PROMPT }, ...history];
@@ -143,6 +162,32 @@ export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} }
     text += piece;
     onEvent({ type: 'text', text: piece });
   };
+
+  // Chạy các lần gọi tool, ghi lượt gọi + kết quả vào hội thoại
+  const execute = async (calls, replyText = '') => {
+    convo.push({ role: 'assistant', content: replyText, toolCalls: calls });
+    for (const call of calls) onEvent({ type: 'tool', name: call.name, arguments: call.arguments });
+
+    const results = await Promise.all(
+      calls.map(async (call) => {
+        const key = call.arguments && typeof call.arguments === 'object' ? callKey(call) : null;
+        if (key && cache.has(key)) {
+          return { ok: false, error: 'Đã gọi tool này với cùng tham số, kết quả ở trên. Hãy trả lời khách.' };
+        }
+        const result = await runTool(call, ctx);
+        if (key) cache.set(key, result);
+        return result;
+      })
+    );
+    calls.forEach((call, i) => {
+      convo.push({ role: 'tool', toolName: call.name, content: toModelContent(results[i]) });
+      cards.push(...toCards(results[i]));
+      toolLog.push({ name: call.name, arguments: call.arguments, ok: results[i].ok });
+    });
+  };
+
+  const prefetched = prefetch ? await prefetchQuery(history) : null;
+  if (prefetched) await execute([{ id: 'prefetch_0', name: 'search_products', arguments: { query: prefetched } }]);
 
   for (let round = 1; round <= MAX_ROUNDS + 1; round++) {
     const final = round > MAX_ROUNDS;
@@ -177,25 +222,7 @@ export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} }
     const calls = reply.toolCalls
       .slice(0, MAX_TOOL_CALLS_PER_ROUND)
       .map((c) => fillMissingQuery(dropInventedPrice(c, userText), history.at(-1).content));
-    convo.push({ role: 'assistant', content: reply.text, toolCalls: calls });
-    for (const call of calls) onEvent({ type: 'tool', name: call.name, arguments: call.arguments });
-
-    const results = await Promise.all(
-      calls.map(async (call) => {
-        const key = call.arguments && typeof call.arguments === 'object' ? callKey(call) : null;
-        if (key && cache.has(key)) {
-          return { ok: false, error: 'Đã gọi tool này với cùng tham số, kết quả ở trên. Hãy trả lời khách.' };
-        }
-        const result = await runTool(call, ctx);
-        if (key) cache.set(key, result);
-        return result;
-      })
-    );
-    calls.forEach((call, i) => {
-      convo.push({ role: 'tool', toolName: call.name, content: toModelContent(results[i]) });
-      cards.push(...toCards(results[i]));
-      toolLog.push({ name: call.name, arguments: call.arguments, ok: results[i].ok });
-    });
+    await execute(calls, reply.text);
   }
 
   if (!text.trim()) emitText(cards.length ? FALLBACK_WITH_PRODUCTS : FALLBACK_EMPTY);
