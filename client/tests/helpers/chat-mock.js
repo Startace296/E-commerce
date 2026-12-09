@@ -26,7 +26,6 @@ export function sseResponse(chunks, { gate, signal } = {}) {
   return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 }
 
-// 1 sự kiện SSE
 export const sse = (type, data) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 
 export const jsonResponse = (status, body) =>

@@ -14,8 +14,6 @@ import {
 import { getProduct, searchProducts, SEARCH_MAX_LIMIT } from '../src/services/ai/tools/products.tool.js';
 import { getToolDefinitions, runTool, TOOL_NAMES } from '../src/services/ai/tools/index.js';
 
-// ======================= Đọc tham số (hàm thuần, không cần DB) =======================
-
 const CATEGORIES = [
   { _id: 'c-srm', name: 'Sữa rửa mặt', slug: 'sua-rua-mat' },
   { _id: 'c-toner', name: 'Toner', slug: 'toner' },
@@ -154,8 +152,6 @@ describe('productQuery: gỡ bộ lọc lẫn trong từ khóa', () => {
     expect(parse(undefined)).toMatchObject({ terms: [] });
   });
 });
-
-// ======================= Tool chạy trên dữ liệu seed thật =======================
 
 describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
   beforeEach(async () => {

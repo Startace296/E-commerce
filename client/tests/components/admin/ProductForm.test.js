@@ -93,7 +93,7 @@ describe("ProductForm - thêm mới", () => {
     expect(await screen.findByRole("button", { name: "Đang tải ảnh..." })).toBeDisabled();
   });
 
-  it("giai đoạn 3: gửi loại da (theo thứ tự cố định), thành phần, cách dùng", async () => {
+  it("gửi loại da (theo thứ tự cố định), thành phần, cách dùng", async () => {
     vi.mocked(catalog.createProduct).mockResolvedValue({ _id: "p1" });
     render(<ProductForm />);
     await fillBasics();
@@ -161,9 +161,9 @@ describe("ProductForm - sửa", () => {
     expect(body.variants).toEqual([{ _id: "v1", name: "180ml", sku: "T-180", price: "300000", compareAtPrice: null, stock: "4" }]);
     expect(body.images).toEqual([img(1), img(2)]);
     expect(body.isActive).toBe(false);
-    // Giai đoạn 4: gửi updatedAt để server chặn ghi đè tồn kho vừa bị đơn hàng trừ
+    // Gửi updatedAt để server chặn ghi đè tồn kho vừa bị đơn hàng trừ
     expect(body.updatedAt).toBe("2026-11-27T10:00:00.000Z");
-    // Sản phẩm cũ (trước giai đoạn 3) chưa có các trường mới -> gửi giá trị rỗng, không lỗi
+    // Sản phẩm cũ chưa có loại da / thành phần / cách dùng -> gửi giá trị rỗng, không lỗi
     expect(body).toMatchObject({ skinTypes: [], ingredients: "", usage: "" });
   });
 

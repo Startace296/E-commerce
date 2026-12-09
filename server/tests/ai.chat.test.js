@@ -16,8 +16,6 @@ import {
 } from '../src/services/ai/chat.service.js';
 import { FALLBACK_EMPTY, FALLBACK_WITH_PRODUCTS, FINAL_ANSWER_PROMPT, PROMISE_NUDGE, SYSTEM_PROMPT } from '../src/services/ai/prompt.js';
 
-// ======================= Bộ lọc chữ =======================
-
 // Đưa chữ vào bộ lọc theo từng mẩu, trả về chữ khách nhận được
 function feed(pieces, opts) {
   const out = [];
@@ -80,8 +78,6 @@ describe('textGuard', () => {
     expect(parseTextToolCalls('{"name": 5}')).toEqual([]);
   });
 });
-
-// ======================= Kết quả tool: cho model và cho giao diện =======================
 
 const SEARCH_RESULT = {
   ok: true,
@@ -228,8 +224,6 @@ describe('present: thẻ sản phẩm', () => {
     expect(pickCards([], 'không có')).toEqual([]);
   });
 });
-
-// ======================= Vòng lặp agent =======================
 
 describe('sanitizeHistory', () => {
   it('chỉ nhận user / assistant dạng chữ, bỏ role giả (system / tool) client gửi lên', () => {
@@ -454,8 +448,6 @@ describe('runChat (mock provider, dữ liệu seed thật)', () => {
   });
 });
 
-// ======================= Xưng hô "mình" =======================
-
 describe('fixVoice / createVoiceFixer: đổi "tôi" -> "mình"', () => {
   it('đổi nguyên từ, giữ hoa / thường, không đụng chữ khác', () => {
     expect(fixVoice('Tôi gợi ý bạn serum này, tôi thấy hợp.')).toBe('Mình gợi ý bạn serum này, mình thấy hợp.');
@@ -480,8 +472,6 @@ describe('fixVoice / createVoiceFixer: đổi "tôi" -> "mình"', () => {
     expect(out.some((t) => /[Tt]ô$/.test(t))).toBe(false);
   });
 });
-
-// ======================= Hứa suông =======================
 
 describe('isEmptyPromise', () => {
   it.each([

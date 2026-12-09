@@ -6,7 +6,6 @@ import { hashToken } from '../src/utils/token.js';
 import { changeUserPassword, loginUser, registerUser } from '../src/services/auth/auth.service.js';
 import { createUser } from './helpers.js';
 
-// Test nghiệp vụ trực tiếp, không qua HTTP/Express
 const meta = { userAgent: 'UnitTest/1.0', ip: '10.0.0.1' };
 const input = { name: 'An', email: 'an@test.com', password: 'secret123' };
 
