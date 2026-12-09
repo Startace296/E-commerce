@@ -13,7 +13,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 - **Giai đoạn 5: Admin hoàn chỉnh**
 - **Tính năng nâng cao: đánh giá sản phẩm, mã giảm giá, thanh toán MoMo**
-- **Trợ lý AI tư vấn (đang làm):** bước 1 lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí), bước 2 tool tìm sản phẩm, bước 3 vòng lặp trả lời, bước 4 API chat (stream)
+- **Trợ lý AI tư vấn (đang làm):** bước 1 lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí), bước 2 tool tìm sản phẩm, bước 3 vòng lặp trả lời, bước 4 API chat (stream), bước 5 khung chat trên web
 
 ---
 
@@ -333,7 +333,8 @@ Khách chat hỏi kiểu *"Da dầu, hay mụn, dưới 400k dùng gì?"*, trợ
 - **Bước 2 (xong): tool tìm sản phẩm** (mục 3.42). `search_products` và `get_product` đọc sản phẩm thật, chỉ sản phẩm đang bán và còn hàng. **Hiểu được câu hỏi tự nhiên dù model điền chưa đúng chỗ**: "toner da nhạy cảm dưới 400k" tự tách thành danh mục Toner + loại da + giá; "nước hoa hồng" hiểu là Toner; "400k", "1tr" là giá. Không có sản phẩm thì báo rõ và gợi ý ("bỏ giới hạn giá thì có 5 sản phẩm"), không để model bịa.
 - **Bước 3 (xong): vòng lặp trả lời** (mục 3.43). Model gọi tool, đọc kết quả rồi trả lời bằng chữ; thẻ sản phẩm lấy từ dữ liệu thật. Chạy thật trên máy (qwen2.5:3b): **trả lời đúng tên, đúng giá, không bịa, 2–4 giây mỗi câu**; câu ngoài lề thì từ chối lịch sự. Có các lớp chặn lỗi hay gặp của model nhỏ: viết lan sang lượt của khách, viết lần gọi tool thành chữ, tự thêm giới hạn giá khách không nói, gọi tool mãi không dừng.
 - **Bước 4 (xong): API chat** (mục 3.44). `POST /api/chat` trả lời bằng **stream SSE**: chữ hiện dần, sự kiện "đang tìm sản phẩm…", thẻ sản phẩm. Đã đo qua proxy của Next.js: **chữ đầu tiên sau ~1,3 giây, chữ tới dần chứ không dồn cục ở cuối**. Khách chưa đăng nhập vẫn hỏi được; giới hạn 20 tin / 10 phút; quá 2 câu cùng lúc thì báo "trợ lý đang bận"; khách đóng tab thì dừng model ngay.
-- Bước 5: khung chat trên web.
+  - Sau bước 4: trợ lý **luôn xưng "mình"** (server tự đổi "tôi" ngay trên chữ stream) và **không hứa suông**: model dừng ở câu "mình sẽ giới thiệu chi tiết…" mà không tra cứu thì server nhắc 1 lần để nó gọi tool rồi viết tiếp (mục 3.45).
+- **Bước 5 (xong): khung chat trên web** (mục 3.46). Nút tròn góc phải mọi trang (trừ trang quản trị), chữ hiện dần, nhãn "Đang tìm sản phẩm…", thẻ sản phẩm bấm vào là sang trang sản phẩm, câu hỏi gợi ý, nút Dừng / Thử lại / Cuộc trò chuyện mới. Tải lại trang vẫn còn cuộc trò chuyện, đóng tab là xóa. **Server tắt AI thì không hiện nút**; Ollama chưa chạy thì báo "đang bảo trì". Không hiện link do model tự viết.
 
 ### 2.2 Lịch sử commit
 
@@ -497,6 +498,11 @@ Các commit theo thứ tự thời gian:
 | 89 | `feat(server): API chat với trợ lý AI (stream SSE)` | Mục 3.44 |
 | 90 | `test(server): bộ test cho API chat` | |
 | 91 | `docs: README trợ lý AI bước 4` | |
+| 92 | `feat(server): trợ lý luôn xưng "mình" và không hứa suông` | Mục 3.45 |
+| 93 | `test(server): test xưng hô và nhắc khi model hứa suông` | |
+| 94 | `feat(client): khung chat với trợ lý AI` | Mục 3.46 |
+| 95 | `test(client): bộ test cho khung chat` | |
+| 96 | `docs: README trợ lý AI bước 5` | |
 
 ---
 
@@ -1264,6 +1270,27 @@ Khách bấm "Thanh toán với MoMo"
   - "Da dầu dưới 300k dùng sữa rửa mặt nào?" thì model (4/4 lần thử) chỉ gửi `skinType` + `maxPrice`, bỏ mất "sữa rửa mặt", nên kết quả lẫn toner, kem chống nắng. Giờ `search_products` thiếu cả `query` lẫn `category` thì server lấy câu hỏi của khách làm `query` (tool tự tách danh mục / loại da / giá, mục 3.42; tham số model đã điền vẫn được ưu tiên).
   - Model tự viết link tới tên miền không có thật (`www.cosmetics-shop.com/...`): thêm quy tắc "không viết đường link" vào prompt; khung chat (bước 5) không hiện link do model viết.
 
+### 3.45 Trợ lý AI: xưng hô và lời hứa suông
+
+[`textGuard.js`](server/src/services/ai/textGuard.js) (`fixVoice`, `createVoiceFixer`) · [`chat.service.js`](server/src/services/ai/chat.service.js) (`isEmptyPromise`) · [`prompt.js`](server/src/services/ai/prompt.js)
+
+Hai lỗi của model 3B còn lại sau bước 3, sửa ở server (không cần đổi model):
+
+- **Xưng "tôi" dù prompt dặn "mình":** dặn thêm trong prompt chỉ giảm chứ không hết, nên server đổi luôn trên chữ stream. Chỉ đổi nguyên từ "tôi" / "Tôi" ("chúng tôi" thành "chúng mình"; "tối", "tôm" không bị đụng). Một từ có thể bị cắt giữa 2 mẩu stream ("tô" + "i"), nên phần chữ cái ở cuối mỗi mẩu được giữ lại tới khi gặp dấu cách / dấu câu: chữ vẫn hiện dần, chỉ trễ tối đa 1 từ. Chữ dạng tổ hợp (NFD) được chuẩn hóa trước.
+- **Hứa rồi dừng:** model viết "Mình sẽ giới thiệu chi tiết cho bạn ngay:" rồi kết thúc, không gọi `get_product`. Server xem câu cuối: kết thúc bằng `:` hoặc là lời hứa sẽ tìm / xem / giới thiệu ("mình sẽ giới thiệu", "để mình xem", "chi tiết như sau", "dưới đây là") thì nhắc model 1 lần: "Bạn vừa hứa nhưng chưa làm, gọi tool ngay rồi viết tiếp". Chữ đã gửi giữ nguyên, phần chi tiết hiện tiếp ngay sau, khách đọc vẫn liền mạch; tốn thêm 1–2 giây và chỉ khi gặp lỗi này.
+  - **Không tính:** câu hỏi lại khách ("Bạn cho mình biết loại da, mình sẽ tìm giúp nhé", đúng quy tắc 5 của prompt), câu kết thúc bằng `?`, câu cuối là một dòng gạch đầu dòng (đã liệt kê sản phẩm).
+  - Chỉ nhắc 1 lần mỗi câu hỏi, không nhắc ở vòng cuối (đã hết lượt gọi tool).
+
+### 3.46 Trợ lý AI: khung chat trên web
+
+[`ChatWidget`](client/src/components/chat/ChatWidget.js) · [`chatStore.js`](client/src/store/chatStore.js) · [`chatStream.js`](client/src/lib/chatStream.js) · [`chatText.js`](client/src/lib/chatText.js)
+
+- **Đọc stream:** `EventSource` chỉ gửi được GET, nên dùng `fetch` POST rồi tự đọc SSE từ `res.body`. Bộ tách sự kiện ghép đúng khi một sự kiện bị cắt giữa nhiều mẩu, bỏ dòng `: ping`. Lỗi trước khi stream (JSON `{ message }`), sự kiện `error` giữa chừng và lỗi mạng đều thành `ChatError` có câu dễ hiểu; stream đóng mà chưa có `done` (proxy cắt, server tắt) thì báo "mất kết nối giữa chừng" chứ không im lặng. Bấm Dừng thì hủy `fetch`, server nhận `close` và dừng model (mục 3.44).
+- **Lịch sử chat ở trình duyệt** (Zustand + `sessionStorage`): server không lưu gì, mỗi lần hỏi gửi lại 20 tin gần nhất (bỏ tin lỗi, cắt độ dài như validator server). Chuyển trang / tải lại trang vẫn còn; đóng tab là xóa, không để lại câu hỏi về da trên máy dùng chung. Đọc `sessionStorage` sau khi trang đã hiện (`skipHydration`) để HTML server và trình duyệt khớp nhau. Tải lại trang lúc đang trả lời thì tin dở được ghi "Đã dừng.".
+- **Hiển thị chữ model an toàn:** không dùng HTML thô. Chỉ hiểu `**đậm**`, gạch đầu dòng, danh sách số, tiêu đề `#` (thành chữ thường); dấu `**` chưa đóng lúc đang stream không hiện ra. **Link do model viết bị bỏ** (`[chữ](link)` còn chữ, `www...`, `...com/...` bị xóa) vì model nhỏ hay bịa tên miền; link duy nhất trong khung chat là **thẻ sản phẩm** lấy từ dữ liệu server. Giá "175.000đ", "B5+", "10%" không bị nhận nhầm là link.
+- **Hiện / ẩn:** gọi `GET /api/chat/status` khi mở trang. AI tắt hoặc lỗi mạng: không hiện nút. Ollama chưa sẵn sàng: hiện khung với thông báo bảo trì, ô nhập bị khóa. Không hiện ở `/admin/*`. Khung chat nằm trong `<Suspense>` ở layout: `usePathname` chỉ có lúc chạy, không bọc thì `next build` báo lỗi prerender ở trang động (`cacheComponents`), dev và test đều không thấy lỗi này.
+- **Thao tác:** Enter gửi, Shift+Enter xuống dòng, đang gõ tiếng Việt (bộ gõ IME) thì Enter không gửi; Esc đóng khung (nghe ở cả trang, vì bấm "Cuộc trò chuyện mới" làm nút đó biến mất và focus rơi ra ngoài khung); bấm thẻ sản phẩm thì đóng khung và sang trang sản phẩm; tự cuộn xuống khi có chữ mới; ô nhập tối đa 500 ký tự như server.
+
 ---
 
 ## 4. Danh sách API
@@ -1360,7 +1387,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | PATCH | `/admin/reviews/:id/visibility` | `hidden`, `reason?` | `{ review }`; điểm sản phẩm tính lại ngay |
 | PUT | `/admin/reviews/:id/reply` | `text` (rỗng = xóa, ≤1000 ký tự) | `{ review: { _id, reply } }`; lần đầu trả lời thì email báo khách |
 
-**Trợ lý AI** (mục 3.41 – 3.44; khách chưa đăng nhập vẫn dùng được):
+**Trợ lý AI** (mục 3.41 – 3.46; khách chưa đăng nhập vẫn dùng được):
 
 | Method | Endpoint | Body | Kết quả |
 |---|---|---|---|
@@ -1402,10 +1429,10 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 └── client/
     ├── src/
     │   ├── app/                 # Trang: /, /products, /products/[slug], /cart, /checkout, /orders, /login, /register, /profile, /admin/*
-    │   ├── components/          # auth/*, admin/*, shop/* (trang khách), cart/*, checkout/*, orders/*, account/*,
+    │   ├── components/          # auth/*, admin/*, shop/* (trang khách), cart/*, checkout/*, orders/*, account/*, chat/* (trợ lý AI),
     │   │                        # layout/Header, ui/FormField, ui/CatalogImage
     │   ├── services/            # Hàm gọi API
-    │   ├── store/               # Zustand: authStore (user), cartStore (số lượng cho badge)
+    │   ├── store/               # Zustand: authStore (user), cartStore (số lượng cho badge), chatStore (trò chuyện với trợ lý)
     │   ├── lib/                 # axios + tự refresh, validators, safeRedirect, format giá, imageLoader,
     │   │                        # catalog (bộ lọc <-> URL), catalog.server (lấy dữ liệu + cache)
     │   └── proxy.js             # Chặn route bảo vệ từ server
@@ -1424,7 +1451,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (519 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (540 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1442,8 +1469,9 @@ npm test --prefix client     # chỉ client
   - Trợ lý AI, tool tìm sản phẩm (chạy trên **42 sản phẩm seed thật**): đọc loại da (key / nhãn / chỉ "dầu" / tiếng Anh), giá ("400k", "1tr", "1,5 triệu", "400.000đ", số nhỏ là nghìn), khoảng giá trong câu, **không hiểu nhầm SPF50 / 200ml / 10% là giá**; gỡ loại da / danh mục / thương hiệu / giá khỏi từ khóa, tham số riêng được ưu tiên, **"nước hoa hồng" là Toner chứ không phải Nước hoa**, "son" phải là nguyên từ, danh mục admin tự thêm, "Ordinary" thiếu "The"; giá 0 / min = max / min > max; câu hỏi mẫu (đúng danh mục, loại da, giá, không lọt sữa rửa mặt da khô); dung tích vừa túi tiền kể trước; xếp theo số từ khóa khớp; không khớp từ khóa thì gợi ý cùng bộ lọc + "bỏ giới hạn giá thì có 1 sản phẩm khớp"; không có kết quả thì gợi ý bỏ bộ lọc; không trả sản phẩm ẩn / hết hàng / dung tích hết hàng; dữ liệu gọn (dưới 2.500 ký tự cho 5 sản phẩm); số lượng mặc định / tối đa; sắp xếp; ký tự đặc biệt không làm lỗi truy vấn; chi tiết sản phẩm (cắt văn bản dài, còn hàng từng dung tích, tên thay slug, slug model tự đoán gần đúng, **không đoán bừa khi chỉ gần giống hoặc mơ hồ**, sản phẩm ẩn 404); tool lạ, tham số hỏng, lỗi hệ thống không lộ chi tiết.
   - Trợ lý AI, vòng lặp trả lời (mock provider với kịch bản dựng lại **đúng các lỗi đã gặp khi chạy model thật**, trên dữ liệu seed): bộ lọc chữ (stream dần, **cắt khi model viết lan sang lượt "user" kể cả khi dấu hiệu bị chia giữa 2 mẩu**, bỏ mẩu rác "da.przednie" nhưng không cắt giá "395.000đ", `<tool_call>` / JSON trần không hiện cho khách mà đọc thành lần gọi tool); kết quả gửi model (giá viết sẵn, không ảnh / link) và thẻ sản phẩm (dữ liệu thật, **nhận ra tên model viết tắt, "có thể" không bị nhận nhầm là "The Ordinary"**); lịch sử chat (bỏ role `system` / `tool` client tự gửi, giới hạn số tin, độ dài); luồng đầy đủ (tin nhắn từng lần gọi model, thứ tự sự kiện); trả lời thẳng; tối đa 4 vòng rồi bắt trả lời; gọi lại cùng tham số không chạy lại; tối đa 3 tool mỗi vòng; **bỏ giới hạn giá model tự bịa** (giữ khi khách có nhắc giá ở tin trước); tool lỗi; câu dự phòng; khách hủy; Ollama lỗi. Đã thử cố ý tắt bộ lọc chữ / bỏ bước chặn giá: đúng các test liên quan báo lỗi.
   - Trợ lý AI, API chat: trạng thái (tắt / bật / Ollama chưa sẵn sàng, không lộ tên model); lỗi trả JSON trước khi stream (AI tắt `503`, **Ollama chưa chạy `503` không mở stream**, 8 kiểu dữ liệu sai `400` kể cả role `system` giả); stream đầy đủ (header SSE, `no-transform`, thứ tự sự kiện, nhãn tool, thẻ sản phẩm, **không lộ tham số tool / số token**); lịch sử chat; lỗi giữa chừng thành sự kiện `error`, lỗi bất ngờ không lộ chi tiết; **dòng giữ kết nối khi chờ lâu**; **khách ngắt kết nối thì hủy request tới model và giải phóng chỗ** (server HTTP thật + `fetch` hủy giữa chừng); server tự điền câu hỏi khi model bỏ sót món; rate limit 20 tin (khách và tài khoản đếm riêng); token sai / tài khoản khóa vẫn chat như khách; **quá số câu cùng lúc thì `429` ngay, xong thì hỏi tiếp được**.
+  - Trợ lý AI, xưng hô và lời hứa suông: đổi "tôi" thành "mình" (hoa / thường, "chúng tôi", chữ NFD, **từ bị cắt giữa 2 mẩu stream**, không đụng "tối", "tôm"); nhận ra lời hứa (6 mẫu câu) và **không nhầm câu hỏi lại khách, câu kết bằng dấu hỏi, danh sách đã liệt kê**; luồng nhắc (tin nhắn gửi model, chữ khách thấy liền mạch, thẻ sản phẩm), chỉ nhắc 1 lần, không nhắc ở vòng cuối.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (272 test)**: Vitest + React Testing Library + jsdom.
+- **Client (313 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
@@ -1457,6 +1485,7 @@ npm test --prefix client     # chỉ client
   - Tính năng nâng cao: chỉ chuyển sang `https://*.momo.vn`; trang thanh toán (chọn MoMo, chuyển sang MoMo, không mở được MoMo thì về trang đơn, MoMo tắt thì chỉ COD; áp mã / mã sai / Enter / bỏ mã, tổng tiền và `expectedTotal` đã trừ giảm); trang MoMo quay về (gửi tham số 1 lần, thành công, khách hủy, chữ ký sai); trang đơn (nút thanh toán lại, lỗi quá hạn, đã thanh toán / đã hoàn tiền, dòng giảm giá, link đánh giá); sao (nhãn đọc màn hình, thẻ sản phẩm); đánh giá (tổng hợp, lọc, xem thêm, mời đăng nhập, chưa mua, viết có ảnh, bắt chọn sao, đánh giá bị ẩn, sửa, xóa, lỗi server); admin mã giảm giá (danh sách, tạo với ô trống / ngày giờ, lỗi theo ô, sửa đổi loại, tắt, xóa), admin đánh giá (ẩn hỏi lý do, hủy không gọi API, hiện lại, lọc), admin đơn MoMo (chưa thanh toán chỉ hủy, đã thanh toán có mã giao dịch, hoàn tiền thất bại thử lại).
   - Mã có thể dùng ở trang thanh toán (bấm Dùng áp mã, mã chưa dùng được khóa nút kèm lý do, lỗi tải danh sách vẫn gõ mã được), tạo mã công khai, trả lời đánh giá (viết, sửa, xóa có xác nhận, lỗi server), hiện phản hồi của cửa hàng dưới đánh giá.
   - Trang đơn admin (mở với bộ lọc trên URL, giá trị lạ về mặc định, số trang / số dòng / tab ghi lên URL, tab về trang 1, gõ tìm chỉ gọi API một lần, nút Back, trạng thái MoMo), dòng tóm tắt khớp bảng đang hiện khi đang tải, mục mã giảm giá trên dashboard (số liệu, tỉ lệ, thanh theo lượt dùng, chưa có đơn dùng mã).
+  - Trợ lý AI, khung chat: tách sự kiện SSE (cắt giữa từng ký tự, `\r\n`, dòng ping, data nhiều dòng, JSON hỏng); gửi đúng lịch sử + cookie; lỗi `429` / `503` lấy câu của server, lỗi không phải JSON, sự kiện `error` giữa chừng, **stream đóng mà thiếu `done`**, lỗi mạng, bấm Dừng không bị coi là lỗi; bỏ link model viết nhưng giữ giá / tên sản phẩm; in đậm, danh sách, `**` chưa đóng; store (ghép chữ, nhãn tool, lịch sử gửi đi bỏ tin lỗi, không gửi khi đang trả lời, Thử lại, Dừng, Cuộc trò chuyện mới hủy request, lưu / đọc `sessionStorage`); khung chat (AI tắt / trang admin không hiện, bảo trì khóa ô nhập, Enter / Shift+Enter, câu gợi ý, **link duy nhất là thẻ sản phẩm**, lỗi + Thử lại, Dừng, Esc, bấm thẻ thì đóng, đọc lại cuộc trò chuyện sau khi tải lại trang).
 
 ---
 
@@ -1474,4 +1503,4 @@ npm test --prefix client     # chỉ client
 10. **Cấu hình SMTP** để khách nhận email (mục 3.31). Gửi từ tên miền riêng thì cần cấu hình SPF / DKIM cho tên miền, nếu không email dễ vào thư rác. Đặt `PUBLIC_SITE_URL` là địa chỉ web thật để link trong email đúng.
 11. Job tự hủy đơn chạy trong process của server (giống job dọn ảnh). Chạy nhiều instance thì mỗi instance đều chạy job: vẫn an toàn (mỗi đơn chỉ hủy được một lần) nhưng tốn truy vấn thừa.
 12. **MoMo production:** đăng ký tài khoản doanh nghiệp, dùng khóa riêng (không commit), đổi `MOMO_ENDPOINT` sang `https://payment.momo.vn`, đặt `MOMO_IPN_URL` là địa chỉ HTTPS public (để ghi nhận thanh toán cả khi khách đóng trình duyệt ngay sau khi trả tiền). Theo dõi các đơn "Hoàn tiền thất bại" trên trang admin.
-13. **Trợ lý AI:** model chạy bằng Ollama cần máy có GPU (hosting miễn phí thường không có); không có thì để trống `AI_PROVIDER`, shop vẫn chạy đủ, chỉ ẩn nút chat. Muốn deploy demo có chat thì thêm một provider gọi model qua API (mục 3.41). Đặt nginx trước server thì giữ `X-Accel-Buffering: no` (server đã gửi) hoặc `proxy_buffering off` cho `/api/chat`, nếu không chữ sẽ dồn cục ở cuối; `proxy_read_timeout` phải lớn hơn 15 giây (khoảng cách dòng giữ kết nối). Giới hạn `AI_MAX_CONCURRENT` và bộ đếm rate limit tính theo từng process.
+13. **Trợ lý AI:** model chạy bằng Ollama cần máy có GPU (hosting miễn phí thường không có); không có thì để trống `AI_PROVIDER`, shop vẫn chạy đủ, không hiện nút chat. Muốn deploy demo có chat thì thêm một provider gọi model qua API (mục 3.41). Đặt nginx trước server thì giữ `X-Accel-Buffering: no` (server đã gửi) hoặc `proxy_buffering off` cho `/api/chat`, nếu không chữ sẽ dồn cục ở cuối; `proxy_read_timeout` phải lớn hơn 15 giây (khoảng cách dòng giữ kết nối). Giới hạn `AI_MAX_CONCURRENT` và bộ đếm rate limit tính theo từng process.
