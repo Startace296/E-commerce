@@ -26,6 +26,10 @@ export const brands = [
   { key: 'anessa', name: 'Anessa', description: 'Chống nắng Nhật Bản.' },
   { key: 'romand', name: 'Romand', description: 'Trang điểm Hàn Quốc.' },
   { key: 'dior', name: 'Dior', description: 'Nước hoa và mỹ phẩm cao cấp Pháp.' },
+  { key: 'ck', name: 'Calvin Klein', description: 'Nước hoa Mỹ tối giản, giá dễ tiếp cận.' },
+  { key: 'versace', name: 'Versace', description: 'Nước hoa Ý phong cách sang trọng.' },
+  { key: 'tsubaki', name: 'Tsubaki', description: 'Chăm sóc tóc Nhật Bản với tinh dầu hoa trà.' },
+  { key: 'kerastase', name: 'Kérastase', description: 'Chăm sóc tóc chuyên nghiệp cao cấp từ Pháp.' },
 ];
 
 // [tên, brand, category, [[biến thể, giá, tồn kho, giá gốc?], ...], [loại da]]
@@ -77,10 +81,19 @@ export const products = [
 
   ['Nước hoa Miss Dior Blooming Bouquet EDT', 'dior', 'nuoc-hoa', [['30ml', 2350000, 10], ['50ml', 3150000, 8], ['100ml', 4450000, 5]], []],
   ['Nước hoa Sauvage Eau de Parfum', 'dior', 'nuoc-hoa', [['60ml', 2850000, 8], ['100ml', 3650000, 6]], []],
+  ['Nước hoa unisex CK One EDT', 'ck', 'nuoc-hoa', [['100ml', 1150000, 20], ['200ml', 1650000, 10]], []],
+  ['Nước hoa nam CK Eternity for Men EDT', 'ck', 'nuoc-hoa', [['50ml', 950000, 15], ['100ml', 1350000, 12, 1550000]], []],
+  ['Nước hoa nữ Versace Bright Crystal EDT', 'versace', 'nuoc-hoa', [['30ml', 1450000, 12], ['90ml', 2450000, 8]], []],
+  ['Nước hoa nam Versace Pour Homme EDT', 'versace', 'nuoc-hoa', [['50ml', 1550000, 10], ['100ml', 2150000, 6]], []],
 
   ['Dầu gội bưởi Cocoon giảm gãy rụng', 'cocoon', 'toc', [['310ml', 185000, 40], ['500ml', 265000, 25]], []],
   ['Tinh dầu bưởi Pomelo Hair Tonic', 'cocoon', 'toc', [['140ml', 165000, 50], ['310ml', 285000, 20]], []],
   ['Dầu xả trà xanh My Hair Recipe', 'innisfree', 'toc', [['330ml', 245000, 30]], []],
+  ['Dầu gội sạch gàu bạc hà My Hair Recipe', 'innisfree', 'toc', [['330ml', 245000, 35]], []],
+  ['Dầu gội phục hồi tóc hư tổn Tsubaki Premium Repair', 'tsubaki', 'toc', [['490ml', 235000, 45]], []],
+  ['Dầu xả phục hồi tóc hư tổn Tsubaki Premium Repair', 'tsubaki', 'toc', [['490ml', 235000, 40]], []],
+  ['Dầu gội cho da đầu dầu Kérastase Specifique Bain Divalent', 'kerastase', 'toc', [['250ml', 950000, 15]], []],
+  ['Kem ủ tóc bưởi Cocoon', 'cocoon', 'toc', [['200ml', 145000, 50]], []],
 ];
 
 // Màu nền ảnh giữ chỗ theo danh mục
@@ -148,6 +161,7 @@ export const activeHighlights = [
   [/trà xanh|green tea/i, 'Chiết xuất trà xanh Jeju chống oxy hóa, cân bằng độ ẩm.'],
   [/bí đao/i, 'Chiết xuất bí đao giúp giảm dầu thừa và làm dịu mụn.'],
   [/nghệ/i, 'Tinh dầu nghệ Hưng Yên giúp làm sáng da, mờ thâm mụn.'],
+  [/bạc hà|mint/i, 'Tinh dầu bạc hà làm mát da đầu, giảm ngứa và gàu.'],
   [/bưởi|pomelo/i, 'Tinh dầu vỏ bưởi giúp giảm gãy rụng, kích thích mọc tóc.'],
   [/ceramide|moisturizing cream|cleanser/i, '3 loại Ceramides thiết yếu giúp củng cố hàng rào bảo vệ da.'],
   [/hoa hồng/i, 'Nước cất hoa hồng làm dịu và cấp ẩm nhẹ nhàng.'],

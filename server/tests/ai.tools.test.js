@@ -153,7 +153,7 @@ describe('productQuery: gỡ bộ lọc lẫn trong từ khóa', () => {
   });
 });
 
-describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
+describe('tool trên dữ liệu thật (51 sản phẩm seed)', () => {
   beforeEach(async () => {
     await seedCatalog();
   });
@@ -215,6 +215,42 @@ describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
       const cheap = await searchProducts({ query: 'kem chống nắng dưới 100k' });
       expect(cheap.products).toEqual([]);
       expect(cheap.hints).toEqual(['Bỏ giới hạn giá thì có 5 sản phẩm']);
+    });
+
+    it('"dầu gội cho da đầu dầu": "da đầu" không bị hiểu là loại da, vẫn ra dầu gội', async () => {
+      const r = await searchProducts({ query: 'dầu gội cho da đầu dầu' });
+      expect(r.appliedFilters).toEqual({ category: 'Chăm sóc tóc' });
+      expect(names(r)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+      expect(r.note).toBeUndefined();
+    });
+
+    it('model tự điền loại da cho tóc / nước hoa -> bỏ lọc loại da', async () => {
+      const hair = await searchProducts({ query: 'dầu gội', skinType: 'dau' });
+      expect(hair.appliedFilters.skinType).toBeUndefined();
+      expect(names(hair)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+
+      const perfume = await searchProducts({ category: 'Nước hoa', skinType: 'kho' });
+      expect(perfume.appliedFilters).toEqual({ category: 'Nước hoa' });
+      expect(perfume.products.length).toBe(5);
+      expect(perfume.products.every((p) => p.category === 'Nước hoa')).toBe(true);
+    });
+
+    it('"dầu gội trị gàu" ra dầu gội sạch gàu', async () => {
+      const r = await searchProducts({ query: 'dầu gội trị gàu' });
+      expect(names(r)[0]).toBe('Dầu gội sạch gàu bạc hà My Hair Recipe');
+      expect(r.note).toBeUndefined();
+    });
+
+    it('"nước hoa nam dưới 1tr5" chỉ ra nước hoa nam vừa túi tiền', async () => {
+      const r = await searchProducts({ query: 'nước hoa nam dưới 1.5tr' });
+      expect(r.appliedFilters).toEqual({ category: 'Nước hoa', maxPrice: 1500000, keywords: ['nam'] });
+      expect(names(r)).toEqual(['Nước hoa nam CK Eternity for Men EDT']);
+    });
+
+    it('danh mục cho da vẫn lọc theo loại da', async () => {
+      const r = await searchProducts({ query: 'sữa rửa mặt', skinType: 'kho' });
+      expect(r.appliedFilters.skinType).toBe('Da khô');
+      expect(r.products.every((p) => p.skinTypes.includes('Da khô'))).toBe(true);
     });
 
     it('không trả sản phẩm đang ẩn hoặc hết hàng', async () => {

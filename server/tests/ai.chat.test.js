@@ -9,6 +9,7 @@ import {
   dropInventedPrice,
   isEmptyPromise,
   MAX_HISTORY,
+  prefetchQuery,
   MAX_ROUNDS,
   runChat,
   sanitizeHistory,
@@ -25,6 +26,13 @@ function feed(pieces, opts) {
   guard.end();
   return { text: out.join(''), out, stops, guard };
 }
+
+describe('SYSTEM_PROMPT', () => {
+  it('nói rõ cửa hàng bán cả nước hoa và chăm sóc tóc, không hỏi loại da cho tóc / nước hoa', () => {
+    expect(SYSTEM_PROMPT).toMatch(/nước hoa, chăm sóc tóc \(dầu gội/);
+    expect(SYSTEM_PROMPT).toMatch(/Tóc, nước hoa: không hỏi loại da/);
+  });
+});
 
 describe('textGuard', () => {
   it('chữ bình thường đi qua nguyên vẹn, giữ lại vài ký tự cuối đến khi hết', () => {
@@ -277,7 +285,9 @@ describe('runChat (mock provider, dữ liệu seed thật)', () => {
   const original = env.ai.provider;
   let events;
   const onEvent = (e) => events.push(e);
-  const ask = (content, extra = {}) => runChat({ messages: [{ role: 'user', content }], onEvent, ...extra });
+  // Test vòng lặp gọi tool của model: tắt tự tìm trước (có describe riêng bên dưới)
+  const ask = (content, extra = {}) =>
+    runChat({ messages: [{ role: 'user', content }], onEvent, prefetch: false, ...extra });
   const textOf = () => events.filter((e) => e.type === 'text').map((e) => e.text).join('');
   const searchCall = (args) => ({ toolCalls: [{ name: 'search_products', arguments: args }] });
 
@@ -413,6 +423,7 @@ describe('runChat (mock provider, dữ liệu seed thật)', () => {
         { role: 'user', content: 'kem dưỡng' },
       ],
       onEvent,
+      prefetch: false,
     });
     expect(events[0].arguments.maxPrice).toBe(300000);
   });
@@ -501,7 +512,8 @@ describe('isEmptyPromise', () => {
 describe('runChat: xưng hô và hứa suông', () => {
   const original = env.ai.provider;
   let events;
-  const ask = (content) => runChat({ messages: [{ role: 'user', content }], onEvent: (e) => events.push(e) });
+  const ask = (content) =>
+    runChat({ messages: [{ role: 'user', content }], onEvent: (e) => events.push(e), prefetch: false });
   const textOf = () => events.filter((e) => e.type === 'text').map((e) => e.text).join('');
 
   beforeEach(async () => {
@@ -567,5 +579,72 @@ describe('runChat: xưng hô và hứa suông', () => {
     const result = await ask('Gợi ý đủ thứ?');
     expect(mock.calls).toHaveLength(MAX_ROUNDS + 1);
     expect(result.rounds).toBe(MAX_ROUNDS + 1);
+  });
+});
+
+describe('runChat: server tự tìm trước khi hỏi model', () => {
+  const original = env.ai.provider;
+  let events;
+  const chat = (...texts) =>
+    runChat({
+      messages: texts.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content })),
+      onEvent: (e) => events.push(e),
+    });
+  const user = (...texts) => texts.map((content) => ({ role: 'user', content }));
+
+  beforeEach(async () => {
+    env.ai.provider = 'mock';
+    mock.reset();
+    events = [];
+    await seedCatalog();
+  });
+  afterEach(() => {
+    env.ai.provider = original;
+  });
+
+  it('prefetchQuery: câu nhắc danh mục / thương hiệu -> tìm theo câu đó', async () => {
+    expect(await prefetchQuery(user('có dầu gội bưởi không ?'))).toBe('có dầu gội bưởi không ?');
+    expect(await prefetchQuery(user('nước hoa nam'))).toBe('nước hoa nam');
+    expect(await prefetchQuery(user('bên bạn có đồ của Cocoon không'))).toBe('bên bạn có đồ của Cocoon không');
+  });
+
+  it('prefetchQuery: câu nối tiếp ngắn ghép với câu hỏi sản phẩm trước đó', async () => {
+    expect(await prefetchQuery(user('có dầu gội bưởi không ?', 'gãy rụng'))).toBe('có dầu gội bưởi không ? gãy rụng');
+    expect(await prefetchQuery(user('có dầu gội bưởi không ?', 'cảm ơn bạn'))).toBeNull();
+  });
+
+  it('prefetchQuery: không nhắc sản phẩm -> không tìm', async () => {
+    expect(await prefetchQuery(user('xin chào'))).toBeNull();
+    expect(await prefetchQuery(user('thời tiết hôm nay thế nào'))).toBeNull();
+  });
+
+  it('model không gọi tool vẫn có dữ liệu thật: kết quả tìm nằm sẵn trước lượt trả lời', async () => {
+    mock.enqueue({ text: 'Bạn thử **Dầu gội bưởi Cocoon giảm gãy rụng** nhé.' });
+    const r = await chat('có dầu gội bưởi không ?');
+
+    const msgs = mock.calls[0].messages;
+    expect(msgs.at(-2)).toMatchObject({
+      role: 'assistant',
+      toolCalls: [{ name: 'search_products', arguments: { query: 'có dầu gội bưởi không ?' } }],
+    });
+    expect(msgs.at(-1)).toMatchObject({ role: 'tool', toolName: 'search_products' });
+    expect(JSON.parse(msgs.at(-1).content).products.map((p) => p.name)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+
+    expect(r.toolCalls).toEqual([{ name: 'search_products', arguments: { query: 'có dầu gội bưởi không ?' }, ok: true }]);
+    expect(r.products.map((p) => p.name)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+    expect(events[0]).toMatchObject({ type: 'tool', name: 'search_products' });
+  });
+
+  it('model gọi lại đúng lần tìm server đã làm -> không chạy lại', async () => {
+    mock.enqueue({ toolCalls: [{ name: 'search_products', arguments: { query: 'nước hoa nam' } }] }, { text: 'Xong.' });
+    await chat('nước hoa nam');
+    expect(JSON.parse(mock.calls[1].messages.at(-1).content).error).toMatch(/Đã gọi tool này với cùng tham số/);
+  });
+
+  it('câu không nhắc sản phẩm -> không tìm trước', async () => {
+    mock.enqueue({ text: 'Chào bạn!' });
+    const r = await chat('xin chào');
+    expect(r.toolCalls).toEqual([]);
+    expect(mock.calls[0].messages.at(-1)).toEqual({ role: 'user', content: 'xin chào' });
   });
 });

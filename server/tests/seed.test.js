@@ -8,7 +8,7 @@ import * as seed from '../scripts/seed-data.js';
 describe('Script seed', () => {
   it('dữ liệu mẫu có 30–50 sản phẩm, mỗi sản phẩm thuộc brand/category có thật', () => {
     expect(seed.products.length).toBeGreaterThanOrEqual(30);
-    expect(seed.products.length).toBeLessThanOrEqual(50);
+    expect(seed.products.length).toBeLessThanOrEqual(60);
     const brandKeys = new Set(seed.brands.map((b) => b.key));
     const catKeys = new Set(seed.categories.map((c) => c.key));
     for (const [name, brand, category] of seed.products) {

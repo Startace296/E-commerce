@@ -153,11 +153,13 @@ describe('POST /api/chat: stream SSE', () => {
         { role: 'user', content: ' toner ' },
       ],
     });
-    expect(mock.calls[0].messages.slice(1)).toEqual([
+    expect(mock.calls[0].messages.slice(1, 4)).toEqual([
       { role: 'user', content: 'Mình da dầu' },
       { role: 'assistant', content: 'Bạn cần gì?' },
       { role: 'user', content: 'toner' },
     ]);
+    // "toner" là danh mục: server tự tìm trước, kết quả nằm sau lịch sử chat
+    expect(mock.calls[0].messages[4]).toMatchObject({ role: 'assistant', toolCalls: [{ arguments: { query: 'toner' } }] });
   });
 
   it('lỗi giữa chừng (Ollama hỏng) -> sự kiện error kèm status, đóng stream', async () => {

@@ -103,7 +103,7 @@ cp client/.env.example client/.env.local
 # 3. Bật MongoDB
 npm run db:up
 
-# 4. Nhập dữ liệu mẫu: 9 danh mục, 12 thương hiệu, 42 sản phẩm
+# 4. Nhập dữ liệu mẫu: 9 danh mục, 16 thương hiệu, 51 sản phẩm
 npm run seed
 
 # 5. Chạy web (cổng 3000) và API (cổng 5000)
