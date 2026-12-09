@@ -474,7 +474,7 @@ Mỗi request đi qua các lớp:
 route → rate limit → validate → controller → auth.service → model
 ```
 
-- **Validate** ([`validate.middleware.js`](server/src/middlewares/validate.middleware.js) + [`auth.validator.js`](server/src/validators/auth.validator.js)): chỉ nhận giá trị kiểu chuỗi, nên chặn được NoSQL injection kiểu `{"$ne": null}`. Email được trim và chuyển chữ thường, field lạ bị bỏ. Sai thì trả `400` kèm lỗi theo từng field để form hiển thị đúng chỗ.
+- **Validate** ([`validate.middleware.js`](server/src/middlewares/validate.middleware.js) + [`auth.validator.js`](server/src/validators/auth/auth.validator.js)): chỉ nhận giá trị kiểu chuỗi, nên chặn được NoSQL injection kiểu `{"$ne": null}`. Email được trim và chuyển chữ thường, field lạ bị bỏ. Sai thì trả `400` kèm lỗi theo từng field để form hiển thị đúng chỗ.
 - **Đăng ký**: email trùng thì trả `409`. Server bỏ qua `role` client gửi lên, nên **không ai tự đăng ký làm admin được**.
 - **Đăng nhập**: sai mật khẩu và email không tồn tại trả **cùng một thông báo** `401`, để người ngoài không dò được email nào đã đăng ký.
 - Thành công thì server đặt cookie phiên (xem 3.4) và chỉ trả `{ user }`, **không trả token trong body**.
@@ -622,8 +622,8 @@ variants: [
 ### 3.13 API công khai và API admin
 
 - **Công khai** (`/api/categories`, `/api/brands`, `/api/products`): không cần đăng nhập, **chỉ trả sản phẩm đang bán** (`isActive`). Lọc theo **slug** danh mục / thương hiệu, tìm theo tên, sắp xếp, phân trang (tối đa 48 / trang).
-- **Admin** (`/api/admin/*`): router gắn `protect, isAdmin` **một lần ở đầu** ([`admin.routes.js`](server/src/routes/admin.routes.js)), nên không route admin nào bị quên kiểm tra quyền. Admin thấy cả sản phẩm đang ẩn và số sản phẩm của mỗi danh mục / thương hiệu.
-- **Validate** ([`catalog.validator.js`](server/src/validators/catalog.validator.js)): chỉ giữ field cho phép (client không tự đặt được `minPrice`, `totalStock`...). Lỗi theo field có dạng `variants.0.price`, `images.2` để form hiện đúng ô. Query danh sách dạng object (`?q[$regex]=...`) bị bỏ qua, chống NoSQL injection.
+- **Admin** (`/api/admin/*`): router gắn `protect, isAdmin` **một lần ở đầu** ([`admin.routes.js`](server/src/routes/admin/admin.routes.js)), nên không route admin nào bị quên kiểm tra quyền. Admin thấy cả sản phẩm đang ẩn và số sản phẩm của mỗi danh mục / thương hiệu.
+- **Validate** ([`catalog.validator.js`](server/src/validators/catalog/catalog.validator.js)): chỉ giữ field cho phép (client không tự đặt được `minPrice`, `totalStock`...). Lỗi theo field có dạng `variants.0.price`, `images.2` để form hiện đúng ô. Query danh sách dạng object (`?q[$regex]=...`) bị bỏ qua, chống NoSQL injection.
 - **Không xóa được danh mục / thương hiệu còn sản phẩm** (`409`), tránh sản phẩm trỏ tới thứ không tồn tại.
 - **Ẩn sản phẩm** (`PATCH .../status`) thay vì xóa khi chỉ muốn tạm ngừng bán.
 
@@ -750,7 +750,7 @@ next/image cần 640px ──► loader chèn biến đổi ngay sau /upload/
 
 ### 3.19 Lọc, sắp xếp, sản phẩm liên quan (server)
 
-[`product.service.js`](server/src/services/catalog/product.service.js) · [`parseListQuery`](server/src/validators/catalog.validator.js)
+[`product.service.js`](server/src/services/catalog/product.service.js) · [`parseListQuery`](server/src/validators/catalog/catalog.validator.js)
 
 **Trường mới của Product:**
 
@@ -896,7 +896,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.27 Hồ sơ và sổ địa chỉ
 
-[`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/account.validator.js)
+[`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/auth/account.validator.js)
 
 - Sửa **họ tên, số điện thoại**. Email chỉ xem (đổi email cần xác minh email mới, chưa làm).
 - **Số điện thoại** di động Việt Nam: nhận khoảng trắng, dấu chấm, gạch nối, `+84`; lưu dạng `0912345678`.

@@ -7,21 +7,21 @@ import {
   logoutAll,
   changePassword,
   getMe,
-} from '../controllers/auth/auth.controller.js';
-import { protect } from '../middlewares/auth.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
+} from '../../controllers/auth/auth.controller.js';
+import { protect } from '../../middlewares/auth.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
 import {
   loginLimiter,
   loginEmailLimiter,
   registerLimiter,
   refreshLimiter,
   changePasswordLimiter,
-} from '../middlewares/rateLimit.middleware.js';
+} from '../../middlewares/rateLimit.middleware.js';
 import {
   validateChangePassword,
   validateLogin,
   validateRegister,
-} from '../validators/auth.validator.js';
+} from '../../validators/auth/auth.validator.js';
 
 const router = Router();
 

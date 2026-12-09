@@ -2,7 +2,7 @@ import Category from '../src/models/catalog/Category.js';
 import Brand from '../src/models/catalog/Brand.js';
 import Product from '../src/models/catalog/Product.js';
 import { slugify } from '../src/utils/slugify.js';
-import { validateBrand, validateCategory, validateProduct } from '../src/validators/catalog.validator.js';
+import { validateBrand, validateCategory, validateProduct } from '../src/validators/catalog/catalog.validator.js';
 import { createProduct, updateProduct } from '../src/services/catalog/product.service.js';
 import * as seed from './seed-data.js';
 

@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import * as c from '../controllers/order/shop.controller.js';
-import { protect } from '../middlewares/auth.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
-import { couponLimiter, orderLimiter } from '../middlewares/rateLimit.middleware.js';
-import { validateAddress, validateProfile } from '../validators/account.validator.js';
-import { validateCouponCheck } from '../validators/coupon.validator.js';
+import * as c from '../../controllers/order/shop.controller.js';
+import { protect } from '../../middlewares/auth.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
+import { couponLimiter, orderLimiter } from '../../middlewares/rateLimit.middleware.js';
+import { validateAddress, validateProfile } from '../../validators/auth/account.validator.js';
+import { validateCouponCheck } from '../../validators/order/coupon.validator.js';
 import {
   validateCancel,
   validateCartAdd,
@@ -12,7 +12,7 @@ import {
   validateCartPreview,
   validateCartQuantity,
   validateCheckout,
-} from '../validators/shop.validator.js';
+} from '../../validators/order/shop.validator.js';
 
 // Mọi route ở đây cần đăng nhập (protect đặt một lần cho cả router), trừ /cart/preview
 

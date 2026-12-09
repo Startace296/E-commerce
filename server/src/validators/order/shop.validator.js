@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
-import { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../models/order/Cart.js';
-import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/order/Order.js';
-import { validateAddressFields } from './account.validator.js';
-import { isMethodEnabled } from '../services/payment/payment.service.js';
+import { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../../models/order/Cart.js';
+import { ORDER_STATUSES, PAYMENT_METHODS } from '../../models/order/Order.js';
+import { validateAddressFields } from '../auth/account.validator.js';
+import { isMethodEnabled } from '../../services/payment/payment.service.js';
 
 // Validator thuần cho giỏ hàng và đặt hàng.
 

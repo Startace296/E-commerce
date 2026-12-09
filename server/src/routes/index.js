@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
-import authRoutes from './auth.routes.js';
-import adminRoutes from './admin.routes.js';
-import { brandRoutes, categoryRoutes, productRoutes, reviewRoutes } from './catalog.routes.js';
-import { accountRoutes, cartRoutes, couponRoutes, orderRoutes } from './shop.routes.js';
-import paymentRoutes from './payment.routes.js';
+import authRoutes from './auth/auth.routes.js';
+import adminRoutes from './admin/admin.routes.js';
+import { brandRoutes, categoryRoutes, productRoutes, reviewRoutes } from './catalog/catalog.routes.js';
+import { accountRoutes, cartRoutes, couponRoutes, orderRoutes } from './order/shop.routes.js';
+import paymentRoutes from './order/payment.routes.js';
 
 const router = Router();
 router.use('/health', healthRoutes);

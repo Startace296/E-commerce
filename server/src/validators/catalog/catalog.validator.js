@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
-import { slugify } from '../utils/slugify.js';
-import { isOwnPublicId } from '../services/media/cloudinary.service.js';
-import { MAX_IMAGES, MAX_TEXT, MAX_VARIANTS, SKIN_TYPES } from '../models/catalog/Product.js';
+import { slugify } from '../../utils/slugify.js';
+import { isOwnPublicId } from '../../services/media/cloudinary.service.js';
+import { MAX_IMAGES, MAX_TEXT, MAX_VARIANTS, SKIN_TYPES } from '../../models/catalog/Product.js';
 
 // Validator thuần: nhận body thô, trả { errors, data }. Chỉ giữ các field cho phép
 // (client không tự đặt được slug sai, minPrice, totalStock...). Lỗi theo field dạng

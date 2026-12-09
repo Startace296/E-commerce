@@ -1,4 +1,4 @@
-import { COUPON_CODE_RE, COUPON_TYPES } from '../models/order/Coupon.js';
+import { COUPON_CODE_RE, COUPON_TYPES } from '../../models/order/Coupon.js';
 
 const MAX_MONEY = 1_000_000_000;
 const str = (v) => (typeof v === 'string' ? v.trim() : '');

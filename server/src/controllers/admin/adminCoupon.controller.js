@@ -1,6 +1,6 @@
 import * as coupons from '../../services/order/coupon.service.js';
-import { parseAdminOrderQuery } from '../../validators/shop.validator.js';
-import { COUPON_STATES } from '../../validators/coupon.validator.js';
+import { parseAdminOrderQuery } from '../../validators/order/shop.validator.js';
+import { COUPON_STATES } from '../../validators/order/coupon.validator.js';
 
 // Admin: mã giảm giá. Dữ liệu ghi đã được validate(validateCoupon) làm sạch.
 

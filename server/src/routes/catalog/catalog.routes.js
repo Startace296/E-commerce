@@ -5,13 +5,13 @@ import {
   publicListCategories,
   publicListProducts,
   publicRelatedProducts,
-} from '../controllers/catalog/catalog.controller.js';
-import * as r from '../controllers/catalog/review.controller.js';
-import { protect } from '../middlewares/auth.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
-import { reviewLimiter } from '../middlewares/rateLimit.middleware.js';
-import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
-import { validateReview } from '../validators/review.validator.js';
+} from '../../controllers/catalog/catalog.controller.js';
+import * as r from '../../controllers/catalog/review.controller.js';
+import { protect } from '../../middlewares/auth.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
+import { reviewLimiter } from '../../middlewares/rateLimit.middleware.js';
+import { requireCloudinary, singleImage } from '../../middlewares/upload.middleware.js';
+import { validateReview } from '../../validators/catalog/review.validator.js';
 
 // Phần đọc công khai: chỉ trả sản phẩm đang bán (isActive)
 export const categoryRoutes = Router().get('/', publicListCategories);

@@ -1,30 +1,30 @@
 import { Router } from 'express';
-import * as c from '../controllers/catalog/catalog.controller.js';
-import { deleteUploadedImage, uploadProductImage } from '../controllers/catalog/upload.controller.js';
-import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/admin/maintenance.controller.js';
-import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../controllers/admin/adminOrder.controller.js';
-import { validateOrderStatus, validateUserLock } from '../validators/shop.validator.js';
+import * as c from '../../controllers/catalog/catalog.controller.js';
+import { deleteUploadedImage, uploadProductImage } from '../../controllers/catalog/upload.controller.js';
+import { cleanupOrphanImagesHandler, previewOrphanImages } from '../../controllers/admin/maintenance.controller.js';
+import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../../controllers/admin/adminOrder.controller.js';
+import { validateOrderStatus, validateUserLock } from '../../validators/order/shop.validator.js';
 import {
   adminGetUserHandler,
   adminListUsersHandler,
   adminLockUserHandler,
   adminStatsHandler,
-} from '../controllers/admin/adminUser.controller.js';
-import * as coupon from '../controllers/admin/adminCoupon.controller.js';
-import { adminListReviews, adminReply, adminSetVisibility } from '../controllers/catalog/review.controller.js';
-import { adminRetryRefund } from '../controllers/order/payment.controller.js';
-import { validateCoupon, validateCouponStatus } from '../validators/coupon.validator.js';
-import { validateReviewReply, validateReviewVisibility } from '../validators/review.validator.js';
-import { protect, isAdmin } from '../middlewares/auth.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
-import { requireCloudinary, singleImage } from '../middlewares/upload.middleware.js';
+} from '../../controllers/admin/adminUser.controller.js';
+import * as coupon from '../../controllers/admin/adminCoupon.controller.js';
+import { adminListReviews, adminReply, adminSetVisibility } from '../../controllers/catalog/review.controller.js';
+import { adminRetryRefund } from '../../controllers/order/payment.controller.js';
+import { validateCoupon, validateCouponStatus } from '../../validators/order/coupon.validator.js';
+import { validateReviewReply, validateReviewVisibility } from '../../validators/catalog/review.validator.js';
+import { protect, isAdmin } from '../../middlewares/auth.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
+import { requireCloudinary, singleImage } from '../../middlewares/upload.middleware.js';
 import {
   validateBrand,
   validateCategory,
   validateProduct,
   validateOrphanCleanup,
   validateProductStatus,
-} from '../validators/catalog.validator.js';
+} from '../../validators/catalog/catalog.validator.js';
 
 const router = Router();
 

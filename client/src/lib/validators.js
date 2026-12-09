@@ -72,7 +72,7 @@ export function validateProductForm({ name, category, brand, variants }) {
   return errors;
 }
 
-// ---------- Hồ sơ, địa chỉ (cùng quy tắc với server/src/validators/account.validator.js) ----------
+// ---------- Hồ sơ, địa chỉ (cùng quy tắc với server/src/validators/auth/account.validator.js) ----------
 
 // Di động Việt Nam: 10 số, đầu 03/05/07/08/09; chấp nhận khoảng trắng, dấu chấm, gạch nối, +84
 export function normalizePhone(raw) {

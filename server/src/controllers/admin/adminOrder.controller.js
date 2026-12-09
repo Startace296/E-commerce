@@ -1,7 +1,7 @@
 import * as orders from '../../services/order/order.service.js';
 import { sendOrderCancelledEmail } from '../../services/mail/orderMail.service.js';
 import { TAGS, notifyStorefront } from '../../services/catalog/storefront.service.js';
-import { parseAdminOrderQuery } from '../../validators/shop.validator.js';
+import { parseAdminOrderQuery } from '../../validators/order/shop.validator.js';
 
 // Admin quản lý đơn hàng (router admin đã có protect + isAdmin)
 

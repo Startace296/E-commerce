@@ -6,7 +6,7 @@ import { sendOrderPlacedEmail } from '../../services/mail/orderMail.service.js';
 import * as payments from '../../services/payment/payment.service.js';
 import * as coupons from '../../services/order/coupon.service.js';
 import AppError from '../../utils/AppError.js';
-import { parseListQuery } from '../../validators/catalog.validator.js';
+import { parseListQuery } from '../../validators/catalog/catalog.validator.js';
 
 // Giỏ hàng, đơn hàng, hồ sơ của user đang đăng nhập (mọi route đều qua protect).
 // Dữ liệu ghi đã được validate() làm sạch (xem routes).

@@ -5,7 +5,7 @@ import Category from '../../models/catalog/Category.js';
 import Brand from '../../models/catalog/Brand.js';
 import AppError from '../../utils/AppError.js';
 import { slugify, escapeRegex } from '../../utils/slugify.js';
-import { PRODUCT_SORTS } from '../../validators/catalog.validator.js';
+import { PRODUCT_SORTS } from '../../validators/catalog/catalog.validator.js';
 import { deleteImagesIfUnused, findByIdOr404 } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy sản phẩm';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import User, { MAX_ADDRESSES } from '../src/models/auth/User.js';
-import { normalizePhone, validateProfile } from '../src/validators/account.validator.js';
+import { normalizePhone, validateProfile } from '../src/validators/auth/account.validator.js';
 import { ADDRESS, loginAs } from './shop.helpers.js';
 
 describe('Hồ sơ', () => {

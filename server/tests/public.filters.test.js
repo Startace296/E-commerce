@@ -114,7 +114,7 @@ describe('GET /api/products: sắp xếp, dữ liệu trả về', () => {
   it('API admin vẫn trả đầy đủ trường (dùng cho form sửa)', async () => {
     // admin list dùng chung service: kiểm tra trực tiếp để không cần đăng nhập
     const { listProducts } = await import('../src/services/catalog/product.service.js');
-    const { parseListQuery } = await import('../src/validators/catalog.validator.js');
+    const { parseListQuery } = await import('../src/validators/catalog/catalog.validator.js');
     const r = await listProducts(parseListQuery({ brand: 'dior' }), { admin: true });
     expect(r.items[0].description).toBe('Mô tả Son Dior');
   });
