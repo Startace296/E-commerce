@@ -9,7 +9,8 @@
     "test": "npm test --prefix server && npm test --prefix client",
     "seed": "npm run seed --prefix server",
     "seed:orders": "npm run seed:orders --prefix server --",
-    "cleanup:images": "npm run cleanup:images --prefix server"
+    "cleanup:images": "npm run cleanup:images --prefix server",
+    "ai:ping": "npm run ai:ping --prefix server --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"
