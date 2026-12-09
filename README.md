@@ -13,7 +13,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 - **Giai đoạn 5: Admin hoàn chỉnh**
 - **Tính năng nâng cao: đánh giá sản phẩm, mã giảm giá, thanh toán MoMo**
-- **Trợ lý AI tư vấn (đang làm):** bước 1 lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí), bước 2 tool tìm sản phẩm, bước 3 vòng lặp trả lời
+- **Trợ lý AI tư vấn (đang làm):** bước 1 lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí), bước 2 tool tìm sản phẩm, bước 3 vòng lặp trả lời, bước 4 API chat (stream)
 
 ---
 
@@ -102,6 +102,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `OLLAMA_NUM_CTX` | `8192` | Số token model đọc được mỗi lần. Ollama mặc định 4096, không đủ cho tool + lịch sử chat |
 | `OLLAMA_KEEP_ALIVE` | `30m` | Giữ model trong bộ nhớ sau lần gọi cuối. Lần đầu nạp model mất 40–100 giây |
 | `AI_TIMEOUT_SECONDS` | `120` | Thời gian tối đa cho 1 lần gọi model, quá thì báo `504` |
+| `AI_MAX_CONCURRENT` | `2` | Số câu hỏi xử lý cùng lúc (model chạy máy làm từng câu một). Quá số này thì báo "trợ lý đang bận" (`429`) ngay, không để khách chờ rồi hết giờ |
 
 **`client/.env.local`**
 
@@ -331,7 +332,8 @@ Khách chat hỏi kiểu *"Da dầu, hay mụn, dưới 400k dùng gì?"*, trợ
 - **Bước 1 (xong): lớp gọi model** (mục 3.41). App gọi model qua một lớp trung gian, đổi model / nhà cung cấp chỉ cần sửa biến môi trường hoặc thêm 1 file. Có provider `ollama` (chữ trả về dần dần, gọi tool) và `mock` (cho test và làm giao diện). Tắt AI thì phần còn lại vẫn chạy. Lệnh `npm run ai:ping` để thử ngay trên terminal.
 - **Bước 2 (xong): tool tìm sản phẩm** (mục 3.42). `search_products` và `get_product` đọc sản phẩm thật, chỉ sản phẩm đang bán và còn hàng. **Hiểu được câu hỏi tự nhiên dù model điền chưa đúng chỗ**: "toner da nhạy cảm dưới 400k" tự tách thành danh mục Toner + loại da + giá; "nước hoa hồng" hiểu là Toner; "400k", "1tr" là giá. Không có sản phẩm thì báo rõ và gợi ý ("bỏ giới hạn giá thì có 5 sản phẩm"), không để model bịa.
 - **Bước 3 (xong): vòng lặp trả lời** (mục 3.43). Model gọi tool, đọc kết quả rồi trả lời bằng chữ; thẻ sản phẩm lấy từ dữ liệu thật. Chạy thật trên máy (qwen2.5:3b): **trả lời đúng tên, đúng giá, không bịa, 2–4 giây mỗi câu**; câu ngoài lề thì từ chối lịch sự. Có các lớp chặn lỗi hay gặp của model nhỏ: viết lan sang lượt của khách, viết lần gọi tool thành chữ, tự thêm giới hạn giá khách không nói, gọi tool mãi không dừng.
-- Bước 4: API chat + stream. Bước 5: khung chat trên web.
+- **Bước 4 (xong): API chat** (mục 3.44). `POST /api/chat` trả lời bằng **stream SSE**: chữ hiện dần, sự kiện "đang tìm sản phẩm…", thẻ sản phẩm. Đã đo qua proxy của Next.js: **chữ đầu tiên sau ~1,3 giây, chữ tới dần chứ không dồn cục ở cuối**. Khách chưa đăng nhập vẫn hỏi được; giới hạn 20 tin / 10 phút; quá 2 câu cùng lúc thì báo "trợ lý đang bận"; khách đóng tab thì dừng model ngay.
+- Bước 5: khung chat trên web.
 
 ### 2.2 Lịch sử commit
 
@@ -492,6 +494,9 @@ Các commit theo thứ tự thời gian:
 | 86 | `feat(server): vòng lặp trả lời của trợ lý AI` | Mục 3.43 |
 | 87 | `test(server): bộ test cho vòng lặp trả lời` | |
 | 88 | `docs: README trợ lý AI bước 3` | |
+| 89 | `feat(server): API chat với trợ lý AI (stream SSE)` | Mục 3.44 |
+| 90 | `test(server): bộ test cho API chat` | |
+| 91 | `docs: README trợ lý AI bước 4` | |
 
 ---
 
@@ -1240,6 +1245,25 @@ Khách bấm "Thanh toán với MoMo"
 
   Còn hạn chế của model 3B: đôi khi hứa "sẽ giới thiệu chi tiết" nhưng không gọi `get_product`; có lúc xưng "tôi" thay vì "mình".
 
+### 3.44 Trợ lý AI: API chat (stream SSE)
+
+[`chat.routes.js`](server/src/routes/ai/chat.routes.js) · [`chat.controller.js`](server/src/controllers/ai/chat.controller.js) · [`chat.validator.js`](server/src/validators/ai/chat.validator.js) · `optionalAuth` trong [`auth.middleware.js`](server/src/middlewares/auth.middleware.js)
+
+- **Vì sao SSE:** model trả lời mất 2–5 giây, stream thì khách thấy chữ sau ~1 giây. SSE là HTTP thường (đi qua được proxy rewrite của Next.js, không cần WebSocket), một chiều server → trình duyệt là đủ. Mỗi sự kiện `event: <loại>\ndata: <JSON>\n\n`: `tool` (kèm nhãn "Đang tìm sản phẩm…"), `text`, `products`, `done`, `error`. Không gửi tham số tool hay số token ra ngoài.
+- **Server không lưu lịch sử chat:** client gửi lại cả cuộc trò chuyện mỗi lần hỏi (≤30 tin; server chỉ dùng 10 tin gần nhất, mục 3.43). Validator chỉ nhận `user` / `assistant`, câu hỏi ≤500 ký tự, tin cuối phải là câu hỏi.
+- **Đăng nhập không bắt buộc** (`optionalAuth`): token hợp lệ thì có `req.user` (rate limit theo tài khoản, tool đơn hàng sau này dùng); không có token, token hết hạn / sai, tài khoản bị khóa thì coi như khách, không báo lỗi. Phần kiểm tra token tách ra dùng chung với `protect`.
+- **Lỗi nào phát hiện được trước thì trả JSON + status code như API khác**, sau khi đã mở stream thì chỉ gửi được sự kiện `error`:
+  - Trước stream: AI tắt `503`, dữ liệu sai `400`, rate limit `429`, đang bận `429`, và **kiểm tra nhanh Ollama** (`GET /api/tags`, vài ms trên máy) để lỗi hay gặp nhất (chưa bật Ollama / chưa tải model) ra đúng `503` "Trợ lý AI đang bảo trì".
+  - Trong stream: `error { message, status }` (Ollama lỗi `502`, quá giờ `504`); lỗi bất ngờ chỉ gửi câu chung chung, chi tiết ghi log.
+- **Giữ cho stream đi thẳng tới trình duyệt:** `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform` (không cho middleware nén gzip gom cả câu), `X-Accel-Buffering: no` (nginx không đệm), `flushHeaders()` ngay. Lần đầu nạp model có thể 40–100 giây không có chữ nào, nên cứ 15 giây gửi dòng chú thích `: ping` để proxy không tưởng kết nối chết mà cắt. **Đã đo thật qua proxy Next.js** (script đo thời điểm từng sự kiện): chữ đầu ~1,3 giây, chữ cuối ~2,8 giây, tới dần chứ không dồn cục.
+- **Khách đóng tab / bấm dừng:** `res.on('close')` hủy `AbortController` → hủy request tới Ollama (GPU dừng làm câu đó) → giải phóng chỗ.
+- **Giới hạn để GPU không quá tải:**
+  - `chatLimiter`: 20 tin / 10 phút theo tài khoản (đã đăng nhập) hoặc IP (khách), đếm riêng.
+  - `AI_MAX_CONCURRENT` (mặc định 2) câu cùng lúc; thêm nữa thì `429` "trợ lý đang bận" **ngay**, không xếp hàng chờ rồi hết giờ. Chỗ được giữ trước mọi `await`, nên 2 request tới cùng lúc không cùng lọt qua bước kiểm tra.
+- **Thêm 2 lớp chặn từ lần chạy thật này:**
+  - "Da dầu dưới 300k dùng sữa rửa mặt nào?" thì model (4/4 lần thử) chỉ gửi `skinType` + `maxPrice`, bỏ mất "sữa rửa mặt", nên kết quả lẫn toner, kem chống nắng. Giờ `search_products` thiếu cả `query` lẫn `category` thì server lấy câu hỏi của khách làm `query` (tool tự tách danh mục / loại da / giá, mục 3.42; tham số model đã điền vẫn được ưu tiên).
+  - Model tự viết link tới tên miền không có thật (`www.cosmetics-shop.com/...`): thêm quy tắc "không viết đường link" vào prompt; khung chat (bước 5) không hiện link do model viết.
+
 ---
 
 ## 4. Danh sách API
@@ -1336,7 +1360,14 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | PATCH | `/admin/reviews/:id/visibility` | `hidden`, `reason?` | `{ review }`; điểm sản phẩm tính lại ngay |
 | PUT | `/admin/reviews/:id/reply` | `text` (rỗng = xóa, ≤1000 ký tự) | `{ review: { _id, reply } }`; lần đầu trả lời thì email báo khách |
 
-**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền / tài khoản bị khóa (khi đăng nhập) · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary / MoMo lỗi · `503` chưa cấu hình Cloudinary / MoMo đang tắt.
+**Trợ lý AI** (mục 3.41 – 3.44; khách chưa đăng nhập vẫn dùng được):
+
+| Method | Endpoint | Body | Kết quả |
+|---|---|---|---|
+| GET | `/chat/status` | | `{ enabled, ready }`: có hiện nút chat không, model có sẵn sàng không |
+| POST | `/chat` | `messages: [{ role: 'user' \| 'assistant', content }]` (≤30 tin, câu hỏi ≤500 ký tự, tin cuối là câu hỏi) | **Stream SSE** (`text/event-stream`): `tool { name, label }`, `text { text }` (từng mẩu chữ), `products { products }` (thẻ sản phẩm), `done { rounds }`, hoặc `error { message, status }` nếu lỗi giữa chừng. Trước khi stream: AI tắt / Ollama chưa sẵn sàng `503`, dữ liệu sai `400`, quá 20 tin / 10 phút `429`, đang bận (quá `AI_MAX_CONCURRENT` câu cùng lúc) `429` |
+
+**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền / tài khoản bị khóa (khi đăng nhập) · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử / trợ lý đang bận · `502` Cloudinary / MoMo / Ollama lỗi · `503` chưa cấu hình Cloudinary / MoMo đang tắt / trợ lý AI tắt hoặc Ollama chưa sẵn sàng · `504` model trả lời quá lâu.
 
 ---
 
@@ -1363,6 +1394,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   │                        # ai/provider + ai/providers/* (lớp gọi model: ollama, mock),
 │   │   │                        # ai/tools/* (tool của trợ lý: tìm sản phẩm, xem chi tiết, thẻ sản phẩm),
 │   │   │                        # ai/chat.service (vòng lặp trả lời), ai/prompt, ai/textGuard (lọc chữ model)
+│   │   │                        # (route / controller / validator của trợ lý nằm trong các thư mục con ai/)
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
 │   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order, Coupon, Review
 │   │   └── utils/               # AppError, token, cookie, slugify, transaction, search (từ khóa tìm người dùng)
@@ -1392,7 +1424,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (500 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (519 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1409,6 +1441,7 @@ npm test --prefix client     # chỉ client
   - Trợ lý AI, lớp gọi model (`fetch` giả, không gọi Ollama thật): đọc `AI_PROVIDER` (trống / off / hoa thường / giá trị lạ), tắt thì `503`, chọn đúng provider; request gửi Ollama (model, stream, `num_ctx`, `keep_alive`, có / không tool); chuyển định dạng tin nhắn gọi tool và kết quả tool; **ghép chữ khi một dòng JSON bị cắt giữa 2 mẩu dữ liệu**, dòng cuối không xuống dòng, dòng hỏng bị bỏ qua; tham số tool là object / chuỗi JSON / chuỗi hỏng, tự tạo id; Ollama chưa chạy `503`, chưa tải model `503` kèm lệnh pull, quá giờ `504`, lỗi HTTP / lỗi giữa stream `502`, khách tự hủy không bị đổi thành lỗi; đổi model / địa chỉ không cần sửa code; kiểm tra trạng thái (có model, tag `:latest`, chưa có model, Ollama chưa chạy); mock (câu mẫu hiện dần, kịch bản xếp sẵn, ghi lại các lần gọi, kịch bản lỗi).
   - Trợ lý AI, tool tìm sản phẩm (chạy trên **42 sản phẩm seed thật**): đọc loại da (key / nhãn / chỉ "dầu" / tiếng Anh), giá ("400k", "1tr", "1,5 triệu", "400.000đ", số nhỏ là nghìn), khoảng giá trong câu, **không hiểu nhầm SPF50 / 200ml / 10% là giá**; gỡ loại da / danh mục / thương hiệu / giá khỏi từ khóa, tham số riêng được ưu tiên, **"nước hoa hồng" là Toner chứ không phải Nước hoa**, "son" phải là nguyên từ, danh mục admin tự thêm, "Ordinary" thiếu "The"; giá 0 / min = max / min > max; câu hỏi mẫu (đúng danh mục, loại da, giá, không lọt sữa rửa mặt da khô); dung tích vừa túi tiền kể trước; xếp theo số từ khóa khớp; không khớp từ khóa thì gợi ý cùng bộ lọc + "bỏ giới hạn giá thì có 1 sản phẩm khớp"; không có kết quả thì gợi ý bỏ bộ lọc; không trả sản phẩm ẩn / hết hàng / dung tích hết hàng; dữ liệu gọn (dưới 2.500 ký tự cho 5 sản phẩm); số lượng mặc định / tối đa; sắp xếp; ký tự đặc biệt không làm lỗi truy vấn; chi tiết sản phẩm (cắt văn bản dài, còn hàng từng dung tích, tên thay slug, slug model tự đoán gần đúng, **không đoán bừa khi chỉ gần giống hoặc mơ hồ**, sản phẩm ẩn 404); tool lạ, tham số hỏng, lỗi hệ thống không lộ chi tiết.
   - Trợ lý AI, vòng lặp trả lời (mock provider với kịch bản dựng lại **đúng các lỗi đã gặp khi chạy model thật**, trên dữ liệu seed): bộ lọc chữ (stream dần, **cắt khi model viết lan sang lượt "user" kể cả khi dấu hiệu bị chia giữa 2 mẩu**, bỏ mẩu rác "da.przednie" nhưng không cắt giá "395.000đ", `<tool_call>` / JSON trần không hiện cho khách mà đọc thành lần gọi tool); kết quả gửi model (giá viết sẵn, không ảnh / link) và thẻ sản phẩm (dữ liệu thật, **nhận ra tên model viết tắt, "có thể" không bị nhận nhầm là "The Ordinary"**); lịch sử chat (bỏ role `system` / `tool` client tự gửi, giới hạn số tin, độ dài); luồng đầy đủ (tin nhắn từng lần gọi model, thứ tự sự kiện); trả lời thẳng; tối đa 4 vòng rồi bắt trả lời; gọi lại cùng tham số không chạy lại; tối đa 3 tool mỗi vòng; **bỏ giới hạn giá model tự bịa** (giữ khi khách có nhắc giá ở tin trước); tool lỗi; câu dự phòng; khách hủy; Ollama lỗi. Đã thử cố ý tắt bộ lọc chữ / bỏ bước chặn giá: đúng các test liên quan báo lỗi.
+  - Trợ lý AI, API chat: trạng thái (tắt / bật / Ollama chưa sẵn sàng, không lộ tên model); lỗi trả JSON trước khi stream (AI tắt `503`, **Ollama chưa chạy `503` không mở stream**, 8 kiểu dữ liệu sai `400` kể cả role `system` giả); stream đầy đủ (header SSE, `no-transform`, thứ tự sự kiện, nhãn tool, thẻ sản phẩm, **không lộ tham số tool / số token**); lịch sử chat; lỗi giữa chừng thành sự kiện `error`, lỗi bất ngờ không lộ chi tiết; **dòng giữ kết nối khi chờ lâu**; **khách ngắt kết nối thì hủy request tới model và giải phóng chỗ** (server HTTP thật + `fetch` hủy giữa chừng); server tự điền câu hỏi khi model bỏ sót món; rate limit 20 tin (khách và tài khoản đếm riêng); token sai / tài khoản khóa vẫn chat như khách; **quá số câu cùng lúc thì `429` ngay, xong thì hỏi tiếp được**.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
 - **Client (272 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
@@ -1441,3 +1474,4 @@ npm test --prefix client     # chỉ client
 10. **Cấu hình SMTP** để khách nhận email (mục 3.31). Gửi từ tên miền riêng thì cần cấu hình SPF / DKIM cho tên miền, nếu không email dễ vào thư rác. Đặt `PUBLIC_SITE_URL` là địa chỉ web thật để link trong email đúng.
 11. Job tự hủy đơn chạy trong process của server (giống job dọn ảnh). Chạy nhiều instance thì mỗi instance đều chạy job: vẫn an toàn (mỗi đơn chỉ hủy được một lần) nhưng tốn truy vấn thừa.
 12. **MoMo production:** đăng ký tài khoản doanh nghiệp, dùng khóa riêng (không commit), đổi `MOMO_ENDPOINT` sang `https://payment.momo.vn`, đặt `MOMO_IPN_URL` là địa chỉ HTTPS public (để ghi nhận thanh toán cả khi khách đóng trình duyệt ngay sau khi trả tiền). Theo dõi các đơn "Hoàn tiền thất bại" trên trang admin.
+13. **Trợ lý AI:** model chạy bằng Ollama cần máy có GPU (hosting miễn phí thường không có); không có thì để trống `AI_PROVIDER`, shop vẫn chạy đủ, chỉ ẩn nút chat. Muốn deploy demo có chat thì thêm một provider gọi model qua API (mục 3.41). Đặt nginx trước server thì giữ `X-Accel-Buffering: no` (server đã gửi) hoặc `proxy_buffering off` cho `/api/chat`, nếu không chữ sẽ dồn cục ở cuối; `proxy_read_timeout` phải lớn hơn 15 giây (khoảng cách dòng giữ kết nối). Giới hạn `AI_MAX_CONCURRENT` và bộ đếm rate limit tính theo từng process.
