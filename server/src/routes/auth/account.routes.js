@@ -4,7 +4,6 @@ import { protect } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { validateAddress, validateProfile } from '../../validators/auth/account.validator.js';
 
-// Hồ sơ, sổ địa chỉ: mọi route cần đăng nhập
 const accountRoutes = Router()
   .use(protect)
   .patch('/profile', validate(validateProfile), c.updateProfile)

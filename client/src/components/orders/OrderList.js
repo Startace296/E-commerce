@@ -11,7 +11,6 @@ import { formatDateTime } from "@/lib/orders";
 
 const PAGE_SIZE = 10;
 
-// Lịch sử đơn hàng: mới nhất trước, "Xem thêm" để tải trang tiếp
 export default function OrderList() {
   const [orders, setOrders] = useState([]);
   const [page, setPage] = useState(1);

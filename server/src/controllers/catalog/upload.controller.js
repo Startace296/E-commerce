@@ -2,7 +2,6 @@ import { isOwnPublicId, uploadImage } from '../../services/media/cloudinary.serv
 import { deleteImagesIfUnused } from '../../services/catalog/catalog.helpers.js';
 import AppError from '../../utils/AppError.js';
 
-// POST /api/admin/uploads/images (multipart, field "image") -> { image: { url, publicId } }
 // Ảnh chỉ được gắn vào sản phẩm khi admin bấm Lưu form.
 export async function uploadProductImage(req, res) {
   try {
@@ -16,7 +15,6 @@ export async function uploadProductImage(req, res) {
   }
 }
 
-// DELETE /api/admin/uploads/images { publicId }
 // Dọn ảnh vừa upload nhưng admin bỏ khỏi form trước khi lưu. Ảnh đang được sản phẩm
 // hoặc thương hiệu dùng thì KHÔNG bị xóa.
 export async function deleteUploadedImage(req, res) {

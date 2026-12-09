@@ -14,7 +14,6 @@ function Section({ title, children }) {
   );
 }
 
-// Lựa chọn dạng ô vuông (chọn nhiều) hoặc tròn (chọn một)
 function Option({ href, active, multi = false, children, testId }) {
   return (
     <Link

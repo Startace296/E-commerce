@@ -55,7 +55,6 @@ export default function RegisterForm() {
       // Trong lúc chờ chuyển trang, nút vẫn khóa nhờ status === "authenticated".
       setValues(initial);
       setSubmitting(false);
-      // Đăng ký xong đăng nhập luôn
       setUser(user); // effect ở trên sẽ chuyển trang
     } catch (err) {
       const { message, fieldErrors } = parseApiError(err);

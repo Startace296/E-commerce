@@ -13,8 +13,6 @@ const REF_FIELDS = 'name slug';
 // Danh sách công khai không cần văn bản dài (mô tả, thành phần, cách dùng): giảm kích thước trả về
 const PUBLIC_LIST_EXCLUDE = '-description -ingredients -usage';
 
-// ---------- Kiểm tra / chuẩn bị dữ liệu ----------
-
 async function assertRefsExist({ category, brand }) {
   const [hasCategory, hasBrand] = await Promise.all([
     Category.exists({ _id: category }),
@@ -75,13 +73,11 @@ async function resolveSkus(variants, slug, excludeId) {
 }
 
 // Chỉ giữ _id của biến thể thật sự thuộc sản phẩm này; _id lạ -> coi là biến thể mới.
-// Nhờ vậy sửa giá/tồn kho không làm đổi _id (giỏ hàng, đơn hàng sau này trỏ tới _id).
+// Nhờ vậy sửa giá/tồn kho không làm đổi _id (giỏ hàng, đơn hàng trỏ tới _id).
 function keepOwnVariantIds(variants, product) {
   const own = new Set((product?.variants || []).map((v) => String(v._id)));
   return variants.map(({ _id, ...v }) => (_id && own.has(_id) ? { _id, ...v } : v));
 }
-
-// ---------- Đọc ----------
 
 // Bộ lọc category/brand nhận danh sách _id (trang admin) hoặc slug (trang công khai).
 // undefined = không lọc; [] = có lọc nhưng không giá trị nào tồn tại -> kết quả rỗng.
@@ -189,8 +185,6 @@ export async function getRelatedProducts(slug, limit = RELATED_LIMIT) {
   if (product.skinTypes.length) await fill({ skinTypes: { $in: product.skinTypes } });
   return result;
 }
-
-// ---------- Ghi ----------
 
 export async function createProduct(data) {
   await assertRefsExist(data);

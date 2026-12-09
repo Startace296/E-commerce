@@ -40,14 +40,13 @@ export function validateAddressFields(raw = {}, prefix = '') {
   return { errors, data };
 }
 
-// POST / PUT /api/account/addresses
 export function validateAddress(body = {}) {
   const { errors, data } = validateAddressFields(body);
   if (body.isDefault !== undefined && typeof body.isDefault !== 'boolean') errors.isDefault = 'Giá trị không hợp lệ';
   return { errors, data: { ...data, isDefault: body.isDefault === true } };
 }
 
-// PATCH /api/account/profile { name, phone }. Email không đổi ở đây (cần xác minh email mới).
+// Email không đổi ở đây (cần xác minh email mới).
 export function validateProfile(body = {}) {
   const errors = {};
   const name = str(body.name);

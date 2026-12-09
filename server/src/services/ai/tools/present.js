@@ -34,7 +34,6 @@ export function toModelContent(result) {
   const d = result.data;
   if (Array.isArray(d.products)) {
     const out = { ...d, products: d.products.map(modelProduct) };
-    // Bỏ trường rỗng cho gọn
     out.appliedFilters = Object.fromEntries(Object.entries(d.appliedFilters || {}).filter(([, v]) => v !== undefined));
     return JSON.stringify(out);
   }
@@ -50,7 +49,6 @@ function priceRange(variants = []) {
   return { priceFrom: from, priceTo: to !== from ? to : undefined };
 }
 
-// Thẻ sản phẩm cho giao diện từ 1 kết quả tool
 export function toCards(result) {
   if (!result.ok) return [];
   const d = result.data;

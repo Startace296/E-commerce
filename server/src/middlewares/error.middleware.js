@@ -38,7 +38,6 @@ export function errorHandler(err, req, res, next) {
   res.status(status).json({
     message: unexpected && isProd ? 'Internal Server Error' : e.message || 'Internal Server Error',
     ...(e.errors && { errors: e.errors }),
-    // Stack chỉ hữu ích cho lỗi bất ngờ khi dev
     ...(process.env.NODE_ENV === 'development' && unexpected && { stack: e.stack }),
   });
 }

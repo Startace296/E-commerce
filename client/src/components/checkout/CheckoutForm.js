@@ -107,7 +107,6 @@ export default function CheckoutForm() {
         setCart(c);
         syncFrom(c);
         setAddresses(list);
-        // Mặc định chọn địa chỉ mặc định trong sổ (nếu có)
         const preferred = list.find((a) => a.isDefault) || list[0];
         if (preferred) setChoice(preferred._id);
       })
@@ -126,7 +125,6 @@ export default function CheckoutForm() {
     };
   }, [syncFrom]);
 
-  // Áp dụng mã: server tính số tiền giảm theo giỏ hàng hiện tại
   const applyCoupon = async (code = couponInput) => {
     const value = code.trim();
     if (!value) return;

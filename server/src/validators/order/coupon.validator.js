@@ -68,14 +68,12 @@ export function validateCoupon(body = {}) {
   return { errors, data };
 }
 
-// PATCH /api/admin/coupons/:id/status { isActive }
 export function validateCouponStatus(body = {}) {
   return typeof body.isActive === 'boolean'
     ? { errors: {}, data: { isActive: body.isActive } }
     : { errors: { isActive: 'isActive phải là true hoặc false' }, data: {} };
 }
 
-// POST /api/coupons/check { code }
 export function validateCouponCheck(body = {}) {
   const code = str(body.code).toUpperCase();
   return code && code.length <= 30
@@ -83,5 +81,4 @@ export function validateCouponCheck(body = {}) {
     : { errors: { code: 'Vui lòng nhập mã giảm giá' }, data: {} };
 }
 
-// GET /api/admin/coupons?q=&state=&page=&limit=
 export const COUPON_STATES = ['active', 'expired', 'inactive'];

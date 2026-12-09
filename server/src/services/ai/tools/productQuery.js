@@ -7,8 +7,6 @@ import { escapeRegex, slugify } from '../../../utils/slugify.js';
 // bằng chữ ("Da dầu") thay vì key, ghi giá dạng chuỗi ("400k", "1tr"). File này gỡ hết
 // về bộ lọc chuẩn; phần chữ còn lại mới dùng làm từ khóa. Toàn hàm thuần, không gọi DB.
 
-// ---------- Chuẩn hóa chữ ----------
-
 // "Toner, da nhạy-cảm!" -> "toner da nhay cam": bỏ dấu, chữ thường, chỉ giữ chữ / số / khoảng trắng
 export function normalize(text = '') {
   return normalizeText(text)
@@ -41,8 +39,6 @@ function findEarliest(text, candidates) {
   return best;
 }
 
-// ---------- Loại da ----------
-
 const SKIN_PHRASES = {
   dau: ['da dau', 'da nhon', 'oily'],
   kho: ['da kho', 'dry'],
@@ -65,8 +61,6 @@ export function parseSkinType(value) {
   const bare = findEarliest(`da ${text}`, SKIN_CANDIDATES);
   return bare && bare.pos === 0 ? bare.value : null;
 }
-
-// ---------- Giá ----------
 
 // "400k" -> 400000, "1tr" / "1 triệu" -> 1000000, "1.5tr" -> 1500000, "400.000đ" -> 400000.
 // Số trần dưới 1000 hiểu là nghìn đồng (model hay ghi 400 cho "400k"). Không hiểu -> null.
@@ -125,8 +119,6 @@ export function extractPrice(text) {
   return out;
 }
 
-// ---------- Danh mục, thương hiệu ----------
-
 // Cách gọi khác của các danh mục có sẵn (theo slug). Danh mục admin tự thêm vẫn tìm được
 // theo tên của nó; danh mục trong bảng này mà không có trong DB thì bị bỏ qua.
 export const CATEGORY_ALIASES = {
@@ -150,8 +142,6 @@ function candidatesOf(docs, aliases = {}) {
   });
 }
 
-// ---------- Từ khóa ----------
-
 // Từ không mang nghĩa tìm kiếm ("cho mình hỏi nên dùng loại nào")
 const STOPWORDS = new Set(
   (
@@ -173,8 +163,6 @@ export function keywordsOf(text) {
   }
   return terms;
 }
-
-// ---------- Ghép lại ----------
 
 /**
  * @param {object} args  tham số model gửi: { query, skinType, category, brand, minPrice, maxPrice }

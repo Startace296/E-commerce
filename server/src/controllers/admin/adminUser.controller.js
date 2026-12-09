@@ -2,8 +2,6 @@ import { adminGetUser, adminListUsers, setUserLocked } from '../../services/admi
 import { getDashboardStats } from '../../services/admin/stats.service.js';
 import { parseAdminUserQuery, parseStatsQuery } from '../../validators/order/shop.validator.js';
 
-// Admin: người dùng và số liệu tổng quan (router admin đã có protect + isAdmin)
-
 export async function adminListUsersHandler(req, res) {
   res.json(await adminListUsers(parseAdminUserQuery(req.query)));
 }

@@ -20,8 +20,6 @@ const NOT_FOUND = 'Không tìm thấy đơn hàng';
 //   giữa chừng thì tự hoàn kho và trả món về giỏ.
 // Hàm nhận `session` (null khi không dùng transaction) và truyền cho mọi lệnh DB.
 
-// ---------- Mã đơn ----------
-
 // Bỏ các ký tự dễ nhầm (0/O, 1/I/L) để khách đọc mã qua điện thoại không nhầm
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export function generateOrderNumber(date = new Date()) {
@@ -29,8 +27,6 @@ export function generateOrderNumber(date = new Date()) {
   const rand = Array.from(crypto.randomBytes(6), (b) => ALPHABET[b % ALPHABET.length]).join('');
   return `DH${ymd}${rand}`;
 }
-
-// ---------- Kho ----------
 
 // Trừ kho có điều kiện trong MỘT lệnh: chỉ trừ khi biến thể còn đủ hàng. Hai khách cùng mua
 // món cuối thì chỉ một lệnh khớp điều kiện, lệnh kia không sửa gì (modifiedCount = 0).
@@ -61,8 +57,6 @@ async function returnStock(lines, session) {
   await Product.updateMany({ _id: { $in: ids }, soldCount: { $lt: 0 } }, { $set: { soldCount: 0 } }, { session });
 }
 
-// ---------- Giỏ hàng ----------
-
 // Lấy giỏ ra và làm trống trong MỘT lệnh: bấm "Đặt hàng" 2 lần (hoặc 2 tab) thì request sau
 // thấy giỏ trống, không tạo 2 đơn. $inc __v để request sửa giỏ đang dở dang phải đọc lại
 // (Cart dùng optimisticConcurrency), không ghi đè giỏ vừa bị lấy.
@@ -85,8 +79,6 @@ async function restoreCart(userId, claimed) {
   }
   await cart.save().catch(() => {}); // không để lỗi khôi phục che mất lỗi đặt hàng thật
 }
-
-// ---------- Đặt hàng ----------
 
 // Gộp các dòng cùng biến thể (phòng trường hợp giỏ có dòng trùng)
 function mergeLines(items) {
@@ -245,8 +237,6 @@ export async function placeOrder(userId, data) {
   return order;
 }
 
-// ---------- Đổi trạng thái (khách hủy, admin, hệ thống tự hủy) ----------
-
 /**
  * Đổi trạng thái có điều kiện trong một lệnh: chỉ đổi khi trạng thái hiện tại nằm trong `from`.
  * Hai người bấm cùng lúc (vd. khách hủy đúng lúc admin xác nhận) thì chỉ một người thành công.
@@ -298,8 +288,6 @@ async function failTransition(filter, to) {
 const isPaidOrCod = (o) => o.paymentMethod !== 'momo' || o.payment?.status === 'paid';
 const PAID_OR_COD = { $or: [{ paymentMethod: { $ne: 'momo' } }, { 'payment.status': 'paid' }] };
 
-// ---------- Khách: xem, hủy ----------
-
 const normalizeNumber = (orderNumber) => String(orderNumber).toUpperCase();
 const ownFilter = (userId, orderNumber) => ({ user: userId, orderNumber: normalizeNumber(orderNumber) });
 
@@ -343,8 +331,6 @@ export async function cancelOrder(userId, orderNumber, { reason = '' } = {}) {
   if (!order) await failTransition(filter, 'cancelled');
   return order;
 }
-
-// ---------- Admin ----------
 
 /** Admin: danh sách đơn, lọc theo trạng thái, tìm theo mã đơn / tên / SĐT người nhận / email */
 export async function adminListOrders({ page = 1, limit = 20, status, q } = {}) {
@@ -410,8 +396,6 @@ export async function adminUpdateStatus(orderNumber, { status, note = '' }) {
 
 /** Số đơn đang chờ xác nhận (trang tổng quan admin) */
 export const countPendingOrders = () => Order.countDocuments({ status: 'pending' });
-
-// ---------- Hệ thống: tự hủy đơn quá hạn ----------
 
 export const AUTO_CANCEL_BATCH = 100;
 

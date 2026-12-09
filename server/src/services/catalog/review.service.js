@@ -9,8 +9,6 @@ import { deleteImagesIfUnused } from './catalog.helpers.js';
 const NOT_FOUND = 'Không tìm thấy đánh giá';
 const PRODUCT_NOT_FOUND = 'Không tìm thấy sản phẩm';
 
-// ---------- Điểm trung bình (tính sẵn trên sản phẩm) ----------
-
 /**
  * Tính lại điểm trung bình và số đánh giá đang hiện của sản phẩm, lưu vào Product.
  * timestamps: false: không đổi updatedAt (form sửa sản phẩm của admin dùng updatedAt để phát hiện
@@ -26,8 +24,6 @@ export async function recomputeProductRating(productId) {
   await Product.updateOne({ _id: productId }, { $set: { ratingAvg, ratingCount } }, { timestamps: false });
   return { ratingAvg, ratingCount };
 }
-
-// ---------- Công khai ----------
 
 async function productBySlug(slug, { activeOnly = true } = {}) {
   const product = await Product.findOne({ slug: String(slug).toLowerCase(), ...(activeOnly && { isActive: true }) }, { _id: 1, name: 1, slug: 1 }).lean();
@@ -79,8 +75,6 @@ export async function listProductReviews(slug, { page = 1, limit = 10, rating = 
     summary: { average: count ? Math.round((sum / count) * 10) / 10 : 0, count, distribution, withImages: imageCount },
   };
 }
-
-// ---------- Khách ----------
 
 // Đơn đã giao gần nhất có sản phẩm này: bằng chứng khách đã mua
 function deliveredOrderWith(userId, productId) {
@@ -148,8 +142,6 @@ export async function deleteReview(userId, id) {
   await removedImages(review.images, []);
   await recomputeProductRating(review.product);
 }
-
-// ---------- Admin ----------
 
 export async function adminListReviews({ page = 1, limit = 20, rating = null, status = null, q = '' } = {}) {
   const filter = {};

@@ -98,7 +98,6 @@ const TABS = [
   { key: "hidden", label: "Đã ẩn", count: "hidden" },
 ];
 
-// Admin: xem đánh giá, ẩn đánh giá vi phạm (kèm lý do khách thấy) hoặc hiện lại
 export default function AdminReviews() {
   const [status, setStatus] = useState("");
   const [rating, setRating] = useState("");

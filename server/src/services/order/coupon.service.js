@@ -121,8 +121,6 @@ export async function availableCoupons({ userId, subtotal, now = new Date() }) {
     .slice(0, MAX_AVAILABLE);
 }
 
-// ---------- Admin ----------
-
 const withState = (c, now) => ({ ...(c.toJSON ? c.toJSON() : c), state: couponState(c, now) });
 
 export async function adminListCoupons({ page = 1, limit = 20, q = '', state = null, now = new Date() } = {}) {

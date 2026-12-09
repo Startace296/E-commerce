@@ -18,13 +18,13 @@ async function afterResult(result) {
   if (user) sendOrderPlacedEmail(result.order, user).catch(() => {});
 }
 
-// POST /api/payments/momo/ipn: server MoMo gọi. Trả 204 để MoMo không gửi lại.
+// IPN do server MoMo gọi. Trả 204 để MoMo không gửi lại.
 export async function momoIpn(req, res) {
   await afterResult(await payments.handleMomoResult(req.body));
   res.status(204).end();
 }
 
-// POST /api/payments/momo/return: trang /checkout/momo-return gửi lại các tham số MoMo gắn trên URL.
+// Trang /checkout/momo-return gửi lại các tham số MoMo gắn trên URL.
 // Chạy được cả khi máy dev không nhận được IPN (MoMo không gọi được tới localhost).
 export async function momoReturn(req, res) {
   const params = req.body && typeof req.body === 'object' ? req.body : {};
@@ -39,7 +39,6 @@ export async function momoReturn(req, res) {
   });
 }
 
-// POST /api/admin/orders/:orderNumber/refund: thử hoàn tiền lại sau khi lần trước thất bại
 export async function adminRetryRefund(req, res) {
   const order = await payments.retryRefund(req.params.orderNumber);
   if (!order) throw new AppError('Không tìm thấy đơn hàng', 404);

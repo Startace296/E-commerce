@@ -6,7 +6,6 @@ import ProductForm from "./ProductForm";
 import { adminGetProduct } from "@/services/catalog.service";
 import { parseApiError } from "@/lib/api";
 
-// Tải sản phẩm theo id trên URL rồi mở form sửa
 export default function ProductEditor() {
   const { id } = useParams();
   const [state, setState] = useState({ product: null, error: "" });

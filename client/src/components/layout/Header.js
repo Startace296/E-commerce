@@ -57,7 +57,6 @@ export default function Header() {
         </Form>
 
         <nav className="ml-auto flex shrink-0 items-center gap-3 text-sm sm:ml-0">
-          {/* Giỏ hàng: luôn hiện; chưa đăng nhập thì /cart chuyển sang trang đăng nhập */}
           <Link
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : "Giỏ hàng"}

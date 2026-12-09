@@ -17,7 +17,7 @@ const TEXT_LIMITS = { description: 500, ingredients: 500, usage: 400 };
 const REF = 'name slug';
 const AI_SORTS = ['best-selling', 'price-asc', 'price-desc', 'top-rated', 'newest'];
 
-// ---------- Định nghĩa gửi cho model (mô tả ngắn, tiếng Việt: model nhỏ đọc dễ hơn) ----------
+// Mô tả tool ngắn, bằng tiếng Việt: model nhỏ đọc dễ hơn
 
 export const searchProductsTool = {
   name: 'search_products',
@@ -56,8 +56,6 @@ export const getProductTool = {
     required: ['slug'],
   },
 };
-
-// ---------- Rút gọn dữ liệu ----------
 
 const truncate = (text = '', max) => (text.length > max ? `${text.slice(0, max).trimEnd()}…` : text);
 const skinLabels = (keys = []) => keys.map((k) => SKIN_TYPES[k]).filter(Boolean);
@@ -111,8 +109,6 @@ export function toDetail(p) {
     url: urlOf(p.slug),
   };
 }
-
-// ---------- search_products ----------
 
 function baseFilter({ skinType, category, brand, minPrice, maxPrice }) {
   const filter = { isActive: true, totalStock: { $gt: 0 } };
@@ -212,8 +208,6 @@ export async function searchProducts(args = {}) {
   if (parsed.notes.length) result.warnings = parsed.notes;
   return result;
 }
-
-// ---------- get_product ----------
 
 export async function getProduct(args = {}) {
   const input = [args.slug, args.name, args.product].find((v) => typeof v === 'string' && v.trim());

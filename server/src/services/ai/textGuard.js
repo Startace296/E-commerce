@@ -127,7 +127,6 @@ export function parseTextToolCalls(text = '') {
   return calls;
 }
 
-// ---------- Cách xưng hô ----------
 // Prompt dặn xưng "mình" nhưng model 3B vẫn hay viết "tôi". Đổi ngay trên chữ stream:
 // chỉ đổi nguyên từ "tôi" / "Tôi" (không đụng chữ khác), chữ ghép như "chúng tôi" -> "chúng mình".
 const NOT_LETTER = /[^\p{L}\p{M}]/u;

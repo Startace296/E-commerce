@@ -9,8 +9,6 @@ import { TAGS, notifyStorefront } from '../../services/catalog/storefront.servic
 // không bao giờ ném lỗi). Đặt ở controller, không ở service, để script seed (dùng chung service)
 // không gọi sang trang khách cho từng sản phẩm.
 
-// ---------- Công khai ----------
-
 export async function publicListCategories(req, res) {
   res.json({ categories: await categories.listCategories() });
 }
@@ -30,8 +28,6 @@ export async function publicGetProduct(req, res) {
 export async function publicRelatedProducts(req, res) {
   res.json({ items: await products.getRelatedProducts(req.params.slug) });
 }
-
-// ---------- Admin: danh mục ----------
 
 export async function adminListCategories(req, res) {
   res.json({ categories: await categories.listCategories({ withCounts: true }) });
@@ -55,8 +51,6 @@ export async function adminDeleteCategory(req, res) {
   res.status(204).end();
 }
 
-// ---------- Admin: thương hiệu ----------
-
 export async function adminListBrands(req, res) {
   res.json({ brands: await brands.listBrands({ withCounts: true }) });
 }
@@ -78,8 +72,6 @@ export async function adminDeleteBrand(req, res) {
   await notifyStorefront(TAGS.brand);
   res.status(204).end();
 }
-
-// ---------- Admin: sản phẩm ----------
 
 export async function adminListProducts(req, res) {
   res.json(await products.listProducts(parseListQuery(req.query), { admin: true }));

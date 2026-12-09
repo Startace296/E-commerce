@@ -34,7 +34,6 @@ export async function deleteReview(req, res) {
   res.status(204).end();
 }
 
-// POST /api/reviews/images (multipart, field "image") -> { image: { url, publicId } }
 // Ảnh chỉ gắn vào đánh giá khi khách bấm Gửi; ảnh bỏ dở được job dọn ảnh mồ côi xóa sau.
 export async function uploadReviewImage(req, res) {
   try {
@@ -44,8 +43,6 @@ export async function uploadReviewImage(req, res) {
     throw new AppError('Không upload được ảnh. Vui lòng thử lại.', 502);
   }
 }
-
-// ---------- Admin ----------
 
 export async function adminListReviews(req, res) {
   const { page, limit, rating } = parseReviewQuery(req.query, { maxLimit: 100, defaultLimit: 20 });

@@ -56,7 +56,6 @@ export const env = {
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
     folder: process.env.CLOUDINARY_FOLDER || 'cosmetics-shop',
   },
-  // Job dọn ảnh mồ côi trên Cloudinary (chỉ chạy khi đã cấu hình Cloudinary)
   imageCleanup: {
     intervalHours: parseHours(process.env.IMAGE_CLEANUP_INTERVAL_HOURS, 24), // 0 = tắt
     minAgeHours: parseHours(process.env.IMAGE_CLEANUP_MIN_AGE_HOURS, 24),

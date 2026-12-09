@@ -8,8 +8,6 @@ import AppError from '../../../utils/AppError.js';
 
 export const name = 'ollama';
 
-// ---- Chuyển định dạng chung -> định dạng của Ollama ----
-
 export function toOllamaTools(tools = []) {
   return tools.map((t) => ({
     type: 'function',
@@ -56,8 +54,6 @@ function toToolCall(raw) {
   return { id: raw?.id || `call_${randomUUID()}`, name: fn.name || '', arguments: parseToolArguments(fn.arguments) };
 }
 
-// ---- Lỗi ----
-
 function connectionError(err) {
   if (err?.name === 'TimeoutError') {
     return new AppError('Trợ lý AI phản hồi quá lâu, vui lòng thử lại', 504);
@@ -103,8 +99,6 @@ async function* readLines(body) {
   buffer += decoder.decode();
   if (buffer.trim()) yield buffer.trim();
 }
-
-// ---- API chung của provider ----
 
 /**
  * Gọi model 1 lần. Chữ được đẩy dần qua onText (để stream về trình duyệt).

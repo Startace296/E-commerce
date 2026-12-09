@@ -1,8 +1,5 @@
 import * as account from '../../services/auth/account.service.js';
 
-// Hồ sơ và sổ địa chỉ của user đang đăng nhập (mọi route đều qua protect).
-// Dữ liệu ghi đã được validate() làm sạch (xem routes).
-
 export async function updateProfile(req, res) {
   const user = await account.updateProfile(req.user._id, req.body);
   res.json({ user: user.toJSON() });
