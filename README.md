@@ -896,7 +896,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.27 Hồ sơ và sổ địa chỉ
 
-[`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/auth/account.validator.js)
+[`account.controller.js`](server/src/controllers/auth/account.controller.js) · [`account.routes.js`](server/src/routes/auth/account.routes.js) · [`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/auth/account.validator.js)
 
 - Sửa **họ tên, số điện thoại**. Email chỉ xem (đổi email cần xác minh email mới, chưa làm).
 - **Số điện thoại** di động Việt Nam: nhận khoảng trắng, dấu chấm, gạch nối, `+84`; lưu dạng `0912345678`.
