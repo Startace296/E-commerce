@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/storefront.service.js', async (importOriginal) => ({
+vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   notifyStorefront: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock('../src/services/mail.service.js', async (importOriginal) => ({
+vi.mock('../src/services/mail/mail.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendMail: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isCloudinaryEnabled: vi.fn(() => true),
   uploadImage: vi.fn(async () => ({ url: 'https://res.cloudinary.com/demo/image/upload/v1/cosmetics-shop/reviews/new.jpg', publicId: 'cosmetics-shop/reviews/new' })),
@@ -20,10 +20,10 @@ const { default: app } = await import('../src/app.js');
 const { default: Product } = await import('../src/models/Product.js');
 const { default: Order } = await import('../src/models/Order.js');
 const { default: Review } = await import('../src/models/Review.js');
-const { displayName } = await import('../src/services/review.service.js');
-const { notifyStorefront } = await import('../src/services/storefront.service.js');
-const cloud = await import('../src/services/cloudinary.service.js');
-const { sendMail } = await import('../src/services/mail.service.js');
+const { displayName } = await import('../src/services/catalog/review.service.js');
+const { notifyStorefront } = await import('../src/services/catalog/storefront.service.js');
+const cloud = await import('../src/services/media/cloudinary.service.js');
+const { sendMail } = await import('../src/services/mail/mail.service.js');
 const { bearer, createAdmin } = await import('./helpers.js');
 const { ADDRESS, createProductWithStock, loginAs } = await import('./shop.helpers.js');
 

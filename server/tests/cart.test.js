@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import Product from '../src/models/Product.js';
 import Cart, { MAX_LINE_QUANTITY } from '../src/models/Cart.js';
-import { SHIPPING_FEE } from '../src/services/pricing.js';
+import { SHIPPING_FEE } from '../src/services/order/pricing.js';
 import { createProductWithStock, loginAs } from './shop.helpers.js';
 
 let me;

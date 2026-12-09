@@ -1,7 +1,7 @@
-import Category from '../models/Category.js';
-import Product from '../models/Product.js';
-import AppError from '../utils/AppError.js';
-import { slugify } from '../utils/slugify.js';
+import Category from '../../models/Category.js';
+import Product from '../../models/Product.js';
+import AppError from '../../utils/AppError.js';
+import { slugify } from '../../utils/slugify.js';
 import { assertSlugFree, findByIdOr404 } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy danh mục';

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { slugify } from '../utils/slugify.js';
-import { isOwnPublicId } from '../services/cloudinary.service.js';
+import { isOwnPublicId } from '../services/media/cloudinary.service.js';
 import { MAX_IMAGES, MAX_TEXT, MAX_VARIANTS, SKIN_TYPES } from '../models/Product.js';
 
 // Validator thuần: nhận body thô, trả { errors, data }. Chỉ giữ các field cho phép

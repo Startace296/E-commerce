@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
-import { isCloudinaryEnabled } from '../services/cloudinary.service.js';
-import { cleanupOrphanImages } from '../services/imageCleanup.service.js';
+import { isCloudinaryEnabled } from '../services/media/cloudinary.service.js';
+import { cleanupOrphanImages } from '../services/media/imageCleanup.service.js';
 
 const HOUR = 3600 * 1000;
 

@@ -1,5 +1,5 @@
 import { v2 as cloudinary } from 'cloudinary';
-import { env } from '../config/env.js';
+import { env } from '../../config/env.js';
 
 // Bọc SDK Cloudinary trong một module riêng: phần còn lại của app không phụ thuộc trực tiếp
 // vào SDK, và test chỉ cần mock module này.

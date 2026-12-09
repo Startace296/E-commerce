@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isCloudinaryEnabled: vi.fn(() => true),
   uploadImage: vi.fn(async () => ({
@@ -12,7 +12,7 @@ vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
 }));
 
 const { default: app } = await import('../src/app.js');
-const cloud = await import('../src/services/cloudinary.service.js');
+const cloud = await import('../src/services/media/cloudinary.service.js');
 const { default: Product } = await import('../src/models/Product.js');
 const { bearer, cloudImage, createAdmin } = await import('./helpers.js');
 const { MAX_IMAGE_SIZE } = await import('../src/middlewares/upload.middleware.js');

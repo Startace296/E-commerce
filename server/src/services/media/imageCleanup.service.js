@@ -1,8 +1,8 @@
-import Product from '../models/Product.js';
-import Brand from '../models/Brand.js';
-import Review from '../models/Review.js';
-import { env } from '../config/env.js';
-import AppError from '../utils/AppError.js';
+import Product from '../../models/Product.js';
+import Brand from '../../models/Brand.js';
+import Review from '../../models/Review.js';
+import { env } from '../../config/env.js';
+import AppError from '../../utils/AppError.js';
 import { deleteImages, isCloudinaryEnabled, listImages } from './cloudinary.service.js';
 
 // Ngưỡng an toàn: định xóa nhiều hơn mức này thì dừng lại, trừ khi chạy với force.

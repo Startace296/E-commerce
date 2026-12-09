@@ -3,7 +3,7 @@ import Brand from '../src/models/Brand.js';
 import Product from '../src/models/Product.js';
 import { slugify } from '../src/utils/slugify.js';
 import { validateBrand, validateCategory, validateProduct } from '../src/validators/catalog.validator.js';
-import { createProduct, updateProduct } from '../src/services/product.service.js';
+import { createProduct, updateProduct } from '../src/services/catalog/product.service.js';
 import * as seed from './seed-data.js';
 
 // Đi qua đúng validator + service mà API dùng: dữ liệu seed phải hợp lệ như dữ liệu admin nhập.

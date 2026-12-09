@@ -3,7 +3,7 @@ import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { startImageCleanupJob } from './jobs/imageCleanup.job.js';
 import { startOrderAutoCancelJob } from './jobs/orderAutoCancel.job.js';
-import { backfillUserSearchKeywords } from './services/adminUser.service.js';
+import { backfillUserSearchKeywords } from './services/admin/adminUser.service.js';
 
 async function start() {
   try {

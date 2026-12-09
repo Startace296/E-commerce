@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
-import Cart, { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../models/Cart.js';
-import Product from '../models/Product.js';
-import AppError from '../utils/AppError.js';
+import Cart, { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../../models/Cart.js';
+import Product from '../../models/Product.js';
+import AppError from '../../utils/AppError.js';
 import { computeTotals } from './pricing.js';
 
 // Giỏ hàng của user đang đăng nhập. Giá, tồn kho luôn đọc mới từ Product mỗi lần xem giỏ.

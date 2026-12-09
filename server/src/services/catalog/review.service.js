@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
-import Review from '../models/Review.js';
-import Product from '../models/Product.js';
-import Order from '../models/Order.js';
-import AppError from '../utils/AppError.js';
-import { escapeRegex } from '../utils/slugify.js';
+import Review from '../../models/Review.js';
+import Product from '../../models/Product.js';
+import Order from '../../models/Order.js';
+import AppError from '../../utils/AppError.js';
+import { escapeRegex } from '../../utils/slugify.js';
 import { deleteImagesIfUnused } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy đánh giá';

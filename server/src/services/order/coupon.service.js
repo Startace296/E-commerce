@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
-import Coupon from '../models/Coupon.js';
-import AppError from '../utils/AppError.js';
-import { escapeRegex } from '../utils/slugify.js';
-import { formatVnd } from '../utils/format.js';
+import Coupon from '../../models/Coupon.js';
+import AppError from '../../utils/AppError.js';
+import { escapeRegex } from '../../utils/slugify.js';
+import { formatVnd } from '../../utils/format.js';
 
 const NOT_FOUND = 'Không tìm thấy mã giảm giá';
 export const normalizeCode = (code) => String(code ?? '').trim().toUpperCase();

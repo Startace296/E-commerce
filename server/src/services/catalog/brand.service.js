@@ -1,7 +1,7 @@
-import Brand from '../models/Brand.js';
-import Product from '../models/Product.js';
-import AppError from '../utils/AppError.js';
-import { slugify } from '../utils/slugify.js';
+import Brand from '../../models/Brand.js';
+import Product from '../../models/Product.js';
+import AppError from '../../utils/AppError.js';
+import { slugify } from '../../utils/slugify.js';
 import { assertSlugFree, deleteImagesIfUnused, findByIdOr404 } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy thương hiệu';

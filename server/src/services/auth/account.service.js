@@ -1,5 +1,5 @@
-import User, { MAX_ADDRESSES } from '../models/User.js';
-import AppError from '../utils/AppError.js';
+import User, { MAX_ADDRESSES } from '../../models/User.js';
+import AppError from '../../utils/AppError.js';
 
 // Hồ sơ và sổ địa chỉ của user đang đăng nhập.
 

@@ -1,5 +1,5 @@
-import User from '../models/User.js';
-import AppError from '../utils/AppError.js';
+import User from '../../models/User.js';
+import AppError from '../../utils/AppError.js';
 import { createSession, revokeAllSessions } from './session.service.js';
 
 // Nghiệp vụ xác thực. Không phụ thuộc Express (req/res):

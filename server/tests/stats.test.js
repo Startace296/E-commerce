@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import Order from '../src/models/Order.js';
-import { getDashboardStats, monthRange } from '../src/services/stats.service.js';
+import { getDashboardStats, monthRange } from '../src/services/admin/stats.service.js';
 import { bearer, createAdmin, createUser } from './helpers.js';
 import { ADDRESS } from './shop.helpers.js';
 

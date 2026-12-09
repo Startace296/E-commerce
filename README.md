@@ -514,7 +514,7 @@ Trình duyệt gọi `/api/*` trên chính domain của Next. Next chuyển ti�
 | Cookie | `accessToken` | `refreshToken` |
 | Ai kiểm tra | `protect`: kiểm tra chữ ký, không cần hỏi database | `POST /auth/refresh`: đối chiếu với collection `refreshtokens` |
 
-Phần xử lý nằm ở [`server/src/services/session.service.js`](server/src/services/session.service.js).
+Phần xử lý nằm ở [`server/src/services/auth/session.service.js`](server/src/services/auth/session.service.js).
 
 **Luồng hoạt động:**
 
@@ -612,7 +612,7 @@ variants: [
 
 ### 3.12 Slug và SKU
 
-[`server/src/services/product.service.js`](server/src/services/product.service.js)
+[`server/src/services/catalog/product.service.js`](server/src/services/catalog/product.service.js)
 
 - **Slug** sinh từ tên bằng [`slugify`](server/src/utils/slugify.js): bỏ dấu tiếng Việt, đổi `đ` thành `d`. "Kem Chống Nắng 50ml" thành `kem-chong-nang-50ml`.
   - Danh mục / thương hiệu: slug luôn theo tên, nên hai tên chỉ khác hoa thường hoặc dấu bị báo trùng (`409`).
@@ -629,7 +629,7 @@ variants: [
 
 ### 3.14 Upload ảnh lên Cloudinary
 
-[`cloudinary.service.js`](server/src/services/cloudinary.service.js) · [`upload.middleware.js`](server/src/middlewares/upload.middleware.js) · [`ImageUploader`](client/src/components/admin/ImageUploader.js)
+[`cloudinary.service.js`](server/src/services/media/cloudinary.service.js) · [`upload.middleware.js`](server/src/middlewares/upload.middleware.js) · [`ImageUploader`](client/src/components/admin/ImageUploader.js)
 
 ```
 Admin chọn 3 ảnh ──► kiểm tra loại + dung lượng ở trình duyệt
@@ -681,7 +681,7 @@ Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], v
 
 ### 3.17 Dọn ảnh mồ côi trên Cloudinary
 
-[`imageCleanup.service.js`](server/src/services/imageCleanup.service.js) · [`imageCleanup.job.js`](server/src/jobs/imageCleanup.job.js) · [`scripts/cleanup-images.js`](server/scripts/cleanup-images.js)
+[`imageCleanup.service.js`](server/src/services/media/imageCleanup.service.js) · [`imageCleanup.job.js`](server/src/jobs/imageCleanup.job.js) · [`scripts/cleanup-images.js`](server/scripts/cleanup-images.js)
 
 **Ảnh mồ côi** là ảnh nằm trong `CLOUDINARY_FOLDER` nhưng không sản phẩm (kể cả sản phẩm đang ẩn) hay thương hiệu nào dùng. Ví dụ: admin upload ảnh rồi đóng tab không lưu, hoặc lần xóa ảnh trước đó bị lỗi mạng.
 
@@ -750,7 +750,7 @@ next/image cần 640px ──► loader chèn biến đổi ngay sau /upload/
 
 ### 3.19 Lọc, sắp xếp, sản phẩm liên quan (server)
 
-[`product.service.js`](server/src/services/product.service.js) · [`parseListQuery`](server/src/validators/catalog.validator.js)
+[`product.service.js`](server/src/services/catalog/product.service.js) · [`parseListQuery`](server/src/validators/catalog.validator.js)
 
 **Trường mới của Product:**
 
@@ -826,7 +826,7 @@ HTML có sẵn 12 thẻ sản phẩm
 
 ### 3.23 Trang khách cập nhật ngay khi admin lưu
 
-[`storefront.service.js`](server/src/services/storefront.service.js) · [`app/internal/revalidate/route.js`](client/src/app/internal/revalidate/route.js) · [`lib/revalidate.js`](client/src/lib/revalidate.js)
+[`storefront.service.js`](server/src/services/catalog/storefront.service.js) · [`app/internal/revalidate/route.js`](client/src/app/internal/revalidate/route.js) · [`lib/revalidate.js`](client/src/lib/revalidate.js)
 
 ```
 Admin bấm Lưu ──► Express: lưu DB ──► POST {STOREFRONT_URL}/internal/revalidate
@@ -850,19 +850,19 @@ Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy d�
 
 ### 3.24 Giỏ hàng
 
-[`Cart.js`](server/src/models/Cart.js) · [`cart.service.js`](server/src/services/cart.service.js)
+[`Cart.js`](server/src/models/Cart.js) · [`cart.service.js`](server/src/services/order/cart.service.js)
 
 - **Mỗi user một giỏ, lưu trên server** (theo tài khoản, dùng được trên nhiều thiết bị). Khách chưa đăng nhập có giỏ riêng trên trình duyệt, gộp vào giỏ tài khoản khi đăng nhập (mục 3.32).
 - **Giỏ chỉ lưu sản phẩm, biến thể, số lượng; không lưu giá.** Mỗi lần xem giỏ, giá và tồn kho được đọc mới từ Product. Admin đổi giá thì giỏ hiện giá mới.
 - **Kiểm tra tồn kho:** thêm vào giỏ tính cả số đã có trong giỏ ("Chỉ còn 5 sản phẩm (giỏ hàng đã có 4)"). Tăng số lượng vượt tồn kho thì `409`; giảm số lượng luôn được phép. Tối đa 99 mỗi loại, 50 loại mỗi giỏ.
 - **Trạng thái từng dòng** khi xem giỏ: `ok` · `insufficient` (còn ít hơn số trong giỏ) · `out_of_stock` · `unavailable` (sản phẩm bị ẩn / xóa). Chỉ dòng `ok` được tính tiền; còn dòng khác thì `canCheckout = false`, nút đặt hàng bị khóa.
 - **Hai request sửa giỏ cùng lúc** (2 tab bấm "Thêm"): Cart bật `optimisticConcurrency`, request lưu sau bị báo lỗi phiên bản và tự làm lại, không mất số lượng.
-- **Phí giao hàng** (một chỗ duy nhất: [`pricing.js`](server/src/services/pricing.js)): 30.000 ₫, miễn phí từ 500.000 ₫. Giỏ hàng trả sẵn `subtotal`, `shippingFee`, `total` để client không tự tính.
+- **Phí giao hàng** (một chỗ duy nhất: [`pricing.js`](server/src/services/order/pricing.js)): 30.000 ₫, miễn phí từ 500.000 ₫. Giỏ hàng trả sẵn `subtotal`, `shippingFee`, `total` để client không tự tính.
 - Mọi API giỏ hàng trả về **cả giỏ**, client cập nhật badge từ `count` (tổng số lượng).
 
 ### 3.25 Đặt hàng
 
-[`Order.js`](server/src/models/Order.js) · [`order.service.js`](server/src/services/order.service.js)
+[`Order.js`](server/src/models/Order.js) · [`order.service.js`](server/src/services/order/order.service.js)
 
 ```
 POST /api/orders { addressId | address, note, paymentMethod: "cod", expectedTotal }
@@ -896,7 +896,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.27 Hồ sơ và sổ địa chỉ
 
-[`account.service.js`](server/src/services/account.service.js) · [`account.validator.js`](server/src/validators/account.validator.js)
+[`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/account.validator.js)
 
 - Sửa **họ tên, số điện thoại**. Email chỉ xem (đổi email cần xác minh email mới, chưa làm).
 - **Số điện thoại** di động Việt Nam: nhận khoảng trắng, dấu chấm, gạch nối, `+84`; lưu dạng `0912345678`.
@@ -948,7 +948,7 @@ Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã
 
 ### 3.31 Email
 
-[`mail.service.js`](server/src/services/mail.service.js) · [`orderMail.service.js`](server/src/services/orderMail.service.js)
+[`mail.service.js`](server/src/services/mail/mail.service.js) · [`orderMail.service.js`](server/src/services/mail/orderMail.service.js)
 
 - Gửi qua SMTP bằng `nodemailer`: email xác nhận khi đặt hàng, email khi đơn bị cửa hàng hủy hoặc tự hủy. Có cả bản HTML và bản chữ thường.
 - **Không chờ email gửi xong mới trả kết quả đặt hàng** (SMTP có thể chậm vài giây). Gửi lỗi chỉ ghi log, đơn hàng vẫn thành công.
@@ -984,7 +984,7 @@ Chưa đăng nhập: "Thêm vào giỏ" ──► localStorage "guestCart" [{ pr
 
 ### 3.34 Quản lý người dùng, khóa tài khoản
 
-[`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`AdminUserDetail`](client/src/components/admin/AdminUserDetail.js)
+[`adminUser.service.js`](server/src/services/admin/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`AdminUserDetail`](client/src/components/admin/AdminUserDetail.js)
 
 Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đang mở:
 
@@ -1001,7 +1001,7 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 
 ### 3.35 Dashboard: số liệu và biểu đồ
 
-[`stats.service.js`](server/src/services/stats.service.js) · [`AdminDashboard`](client/src/components/admin/AdminDashboard.js) · [`RevenueChart`](client/src/components/admin/RevenueChart.js)
+[`stats.service.js`](server/src/services/admin/stats.service.js) · [`AdminDashboard`](client/src/components/admin/AdminDashboard.js) · [`RevenueChart`](client/src/components/admin/RevenueChart.js)
 
 `GET /api/admin/stats?months=12` chạy song song các aggregation:
 
@@ -1031,7 +1031,7 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 
 ### 3.37 Tìm kiếm và phân trang người dùng khi dữ liệu lớn
 
-[`utils/search.js`](server/src/utils/search.js) · [`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`Pagination`](client/src/components/admin/Pagination.js)
+[`utils/search.js`](server/src/utils/search.js) · [`adminUser.service.js`](server/src/services/admin/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`Pagination`](client/src/components/admin/Pagination.js)
 
 **Vấn đề:** tìm bằng regex "chứa" không phân biệt hoa thường (`/hoa/i`) thì MongoDB **không dùng được index**, phải đọc từng người dùng một. Vài trăm người thì không sao, vài trăm nghìn người thì mỗi lần gõ là một lần quét cả collection. Thêm nữa, gõ "hoa" không ra "Hòa".
 
@@ -1062,7 +1062,7 @@ Chuỗi admin gõ được tách thành từng từ, mỗi từ thành một reg
 
 ### 3.38 Mã giảm giá
 
-[`Coupon.js`](server/src/models/Coupon.js) · [`coupon.service.js`](server/src/services/coupon.service.js) · [`AdminCoupons`](client/src/components/admin/AdminCoupons.js) · [`CheckoutForm`](client/src/components/checkout/CheckoutForm.js)
+[`Coupon.js`](server/src/models/Coupon.js) · [`coupon.service.js`](server/src/services/order/coupon.service.js) · [`AdminCoupons`](client/src/components/admin/AdminCoupons.js) · [`CheckoutForm`](client/src/components/checkout/CheckoutForm.js)
 
 | Trường | Ý nghĩa |
 |---|---|
@@ -1089,7 +1089,7 @@ Chuỗi admin gõ được tách thành từng từ, mỗi từ thành một reg
 
 ### 3.39 Thanh toán MoMo
 
-[`momo.service.js`](server/src/services/momo.service.js) · [`payment.service.js`](server/src/services/payment.service.js) · [`MomoReturn`](client/src/components/checkout/MomoReturn.js)
+[`momo.service.js`](server/src/services/payment/momo.service.js) · [`payment.service.js`](server/src/services/payment/payment.service.js) · [`MomoReturn`](client/src/components/checkout/MomoReturn.js)
 
 ```
 Khách bấm "Thanh toán với MoMo"
@@ -1119,7 +1119,7 @@ Khách bấm "Thanh toán với MoMo"
 
 ### 3.40 Đánh giá sản phẩm
 
-[`Review.js`](server/src/models/Review.js) · [`review.service.js`](server/src/services/review.service.js) · [`ProductReviews`](client/src/components/shop/ProductReviews.js) · [`AdminReviews`](client/src/components/admin/AdminReviews.js)
+[`Review.js`](server/src/models/Review.js) · [`review.service.js`](server/src/services/catalog/review.service.js) · [`ProductReviews`](client/src/components/shop/ProductReviews.js) · [`AdminReviews`](client/src/components/admin/AdminReviews.js)
 
 - **Ai được đánh giá:** khách có đơn **"Đã giao"** chứa sản phẩm đó. Đánh giá lưu kèm đơn và phân loại đã mua ("Phân loại: 50ml"). Mỗi khách một đánh giá cho mỗi sản phẩm (unique index `{ product, user }`); sửa / xóa được.
 - **Điểm trung bình tính sẵn trên sản phẩm** (`ratingAvg`, `ratingCount`): tính lại bằng aggregation mỗi khi thêm / sửa / xóa / ẩn đánh giá, để thẻ sản phẩm và sắp xếp "Đánh giá cao" không phải đếm lại. Cập nhật với `timestamps: false`: không đổi `updatedAt` của sản phẩm, form sửa sản phẩm admin đang mở không bị báo "dữ liệu đã thay đổi" (mục 3.16).

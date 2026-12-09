@@ -1,5 +1,5 @@
-import { adminGetUser, adminListUsers, setUserLocked } from '../services/adminUser.service.js';
-import { getDashboardStats } from '../services/stats.service.js';
+import { adminGetUser, adminListUsers, setUserLocked } from '../services/admin/adminUser.service.js';
+import { getDashboardStats } from '../services/admin/stats.service.js';
 import { parseAdminUserQuery, parseStatsQuery } from '../validators/shop.validator.js';
 
 // Admin: người dùng và số liệu tổng quan (router admin đã có protect + isAdmin)

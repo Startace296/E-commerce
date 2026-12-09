@@ -1,7 +1,7 @@
 import Order from '../models/Order.js';
 import User from '../models/User.js';
-import * as payments from '../services/payment.service.js';
-import { sendOrderPlacedEmail } from '../services/orderMail.service.js';
+import * as payments from '../services/payment/payment.service.js';
+import { sendOrderPlacedEmail } from '../services/mail/orderMail.service.js';
 import AppError from '../utils/AppError.js';
 
 // Thanh toán online (MoMo). IPN và trang quay về đều công khai: tin cậy nhờ chữ ký MoMo,

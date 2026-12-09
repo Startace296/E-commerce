@@ -1,6 +1,6 @@
-import { env } from '../config/env.js';
-import { formatVnd } from '../utils/format.js';
-import { PAYMENT_METHODS } from '../models/Order.js';
+import { env } from '../../config/env.js';
+import { formatVnd } from '../../utils/format.js';
+import { PAYMENT_METHODS } from '../../models/Order.js';
 import { sendMail } from './mail.service.js';
 
 // Nội dung email đơn hàng. Mọi dữ liệu do khách nhập (tên, địa chỉ, ghi chú, lý do hủy)

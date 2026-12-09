@@ -1,7 +1,7 @@
-import * as reviews from '../services/review.service.js';
-import { TAGS, notifyStorefront } from '../services/storefront.service.js';
-import { uploadImage } from '../services/cloudinary.service.js';
-import { sendReviewReplyEmail } from '../services/orderMail.service.js';
+import * as reviews from '../services/catalog/review.service.js';
+import { TAGS, notifyStorefront } from '../services/catalog/storefront.service.js';
+import { uploadImage } from '../services/media/cloudinary.service.js';
+import { sendReviewReplyEmail } from '../services/mail/orderMail.service.js';
 import { parseReviewQuery } from '../validators/review.validator.js';
 import AppError from '../utils/AppError.js';
 

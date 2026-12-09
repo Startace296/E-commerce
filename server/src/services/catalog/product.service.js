@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import Product from '../models/Product.js';
-import Category from '../models/Category.js';
-import Brand from '../models/Brand.js';
-import AppError from '../utils/AppError.js';
-import { slugify, escapeRegex } from '../utils/slugify.js';
-import { PRODUCT_SORTS } from '../validators/catalog.validator.js';
+import Product from '../../models/Product.js';
+import Category from '../../models/Category.js';
+import Brand from '../../models/Brand.js';
+import AppError from '../../utils/AppError.js';
+import { slugify, escapeRegex } from '../../utils/slugify.js';
+import { PRODUCT_SORTS } from '../../validators/catalog.validator.js';
 import { deleteImagesIfUnused, findByIdOr404 } from './catalog.helpers.js';
 
 const NOT_FOUND = 'Không tìm thấy sản phẩm';

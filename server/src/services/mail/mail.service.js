@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { env } from '../config/env.js';
+import { env } from '../../config/env.js';
 
 // Gửi email qua SMTP. Chưa cấu hình SMTP_HOST thì không gửi (chỉ ghi log): mọi chức năng
 // khác vẫn chạy. Gửi lỗi không bao giờ ném ra ngoài (đặt hàng không được hỏng vì email).

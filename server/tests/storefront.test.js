@@ -3,13 +3,13 @@ import request from 'supertest';
 
 // Phần 1 kiểm tra notifyStorefront thật (fetch giả). Phần 2 kiểm tra controller gọi đúng tag:
 // mock riêng hàm notifyStorefront, giữ nguyên TAGS và các hàm khác.
-vi.mock('../src/services/storefront.service.js', async (importOriginal) => {
+vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, notifyStorefront: vi.fn(actual.notifyStorefront) };
 });
 
 const { env } = await import('../src/config/env.js');
-const storefront = await import('../src/services/storefront.service.js');
+const storefront = await import('../src/services/catalog/storefront.service.js');
 const { default: app } = await import('../src/app.js');
 const { bearer, createAdmin, createBrandDoc, createCategoryDoc, productBody } = await import('./helpers.js');
 

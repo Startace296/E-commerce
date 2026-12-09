@@ -5,7 +5,7 @@
 //       npm run cleanup:images -- --min-age=0   -> xóa cả ảnh vừa upload (cẩn thận: form đang mở)
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
-import { cleanupOrphanImages } from '../src/services/imageCleanup.service.js';
+import { cleanupOrphanImages } from '../src/services/media/imageCleanup.service.js';
 import { formatCleanupResult } from '../src/jobs/imageCleanup.job.js';
 
 const args = process.argv.slice(2);

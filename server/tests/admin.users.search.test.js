@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import User from '../src/models/User.js';
 import { normalizeText, searchTerms, userSearchKeywords } from '../src/utils/search.js';
-import { backfillUserSearchKeywords } from '../src/services/adminUser.service.js';
+import { backfillUserSearchKeywords } from '../src/services/admin/adminUser.service.js';
 import { bearer, createAdmin } from './helpers.js';
 import { loginAs } from './shop.helpers.js';
 

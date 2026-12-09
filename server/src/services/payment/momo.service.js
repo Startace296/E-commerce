@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { env } from '../config/env.js';
-import AppError from '../utils/AppError.js';
+import { env } from '../../config/env.js';
+import AppError from '../../utils/AppError.js';
 
 // Gọi API MoMo (v2): tạo thanh toán, tra cứu, hoàn tiền; ký và kiểm tra chữ ký HMAC-SHA256.
 // Tài liệu: https://developers.momo.vn (One-time payment: "payWithMethod").

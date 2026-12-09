@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import AppError from '../utils/AppError.js';
-import { deleteImages } from './cloudinary.service.js';
+import AppError from '../../utils/AppError.js';
+import { deleteImages } from '../media/cloudinary.service.js';
 
 // Tìm document theo id, id sai định dạng hoặc không có -> 404 (không để lọt CastError 400)
 export async function findByIdOr404(Model, id, message) {

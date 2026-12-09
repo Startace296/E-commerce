@@ -1,4 +1,4 @@
-import { env } from '../config/env.js';
+import { env } from '../../config/env.js';
 
 // Báo trang khách (Next.js) xóa cache theo tag sau khi admin thay đổi dữ liệu.
 // Tag khớp với cacheTag trong client/src/lib/catalog.server.js.

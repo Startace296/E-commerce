@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
-import RefreshToken from '../models/RefreshToken.js';
-import User from '../models/User.js';
-import AppError from '../utils/AppError.js';
-import { env } from '../config/env.js';
-import { generateRefreshToken, hashToken, signAccessToken } from '../utils/token.js';
+import RefreshToken from '../../models/RefreshToken.js';
+import User from '../../models/User.js';
+import AppError from '../../utils/AppError.js';
+import { env } from '../../config/env.js';
+import { generateRefreshToken, hashToken, signAccessToken } from '../../utils/token.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

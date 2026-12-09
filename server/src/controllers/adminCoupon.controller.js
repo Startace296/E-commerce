@@ -1,4 +1,4 @@
-import * as coupons from '../services/coupon.service.js';
+import * as coupons from '../services/order/coupon.service.js';
 import { parseAdminOrderQuery } from '../validators/shop.validator.js';
 import { COUPON_STATES } from '../validators/coupon.validator.js';
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isCloudinaryEnabled: vi.fn(() => true),
   listImages: vi.fn(async () => []),
@@ -9,8 +9,8 @@ vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
 }));
 
 const { default: app } = await import('../src/app.js');
-const cloud = await import('../src/services/cloudinary.service.js');
-const { SAFETY_MIN_COUNT } = await import('../src/services/imageCleanup.service.js');
+const cloud = await import('../src/services/media/cloudinary.service.js');
+const { SAFETY_MIN_COUNT } = await import('../src/services/media/imageCleanup.service.js');
 const { MAX_CLEANUP_IDS, validateOrphanCleanup } = await import('../src/validators/catalog.validator.js');
 const { FOLDER, bearer, cloudImage, createAdmin, createBrandDoc, createUser } = await import('./helpers.js');
 
