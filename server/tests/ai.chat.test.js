@@ -26,6 +26,13 @@ function feed(pieces, opts) {
   return { text: out.join(''), out, stops, guard };
 }
 
+describe('SYSTEM_PROMPT', () => {
+  it('nói rõ cửa hàng bán cả nước hoa và chăm sóc tóc, không hỏi loại da cho tóc / nước hoa', () => {
+    expect(SYSTEM_PROMPT).toMatch(/nước hoa, chăm sóc tóc \(dầu gội/);
+    expect(SYSTEM_PROMPT).toMatch(/Tóc, nước hoa: không hỏi loại da/);
+  });
+});
+
 describe('textGuard', () => {
   it('chữ bình thường đi qua nguyên vẹn, giữ lại vài ký tự cuối đến khi hết', () => {
     const text = 'Bạn thử Gel rửa mặt bí đao Cocoon, giá 175.000đ nhé!';

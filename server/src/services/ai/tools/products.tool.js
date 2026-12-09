@@ -27,13 +27,15 @@ export const searchProductsTool = {
   parameters: {
     type: 'object',
     properties: {
-      query: { type: 'string', description: 'Từ khóa, vd: sữa rửa mặt, serum giảm mụn, kem chống nắng' },
+      query: { type: 'string', description: 'Từ khóa, vd: sữa rửa mặt, serum giảm mụn, dầu gội, nước hoa' },
       skinType: {
         type: 'string',
         enum: Object.keys(SKIN_TYPES),
-        description: 'Loại da: dau (dầu), kho (khô), hon-hop (hỗn hợp), nhay-cam (nhạy cảm), thuong (thường)',
+        description:
+          'Loại da mặt: dau (dầu), kho (khô), hon-hop (hỗn hợp), nhay-cam (nhạy cảm), thuong (thường). ' +
+          'Bỏ trống với tóc, nước hoa',
       },
-      category: { type: 'string', description: 'Danh mục, vd: Toner, Serum, Kem chống nắng' },
+      category: { type: 'string', description: 'Danh mục, vd: Toner, Serum, Nước hoa, Chăm sóc tóc' },
       brand: { type: 'string', description: 'Thương hiệu, vd: Cocoon, CeraVe' },
       minPrice: { type: 'number', description: 'Giá thấp nhất (VND)' },
       maxPrice: { type: 'number', description: 'Giá cao nhất (VND), vd: 400000' },
@@ -157,12 +159,18 @@ async function hintsFor(parsed, { withTerms = false } = {}) {
   return hints;
 }
 
+const hasSkinTypes = (category) =>
+  Product.exists({ category: category._id, isActive: true, 'skinTypes.0': { $exists: true } });
+
 export async function searchProducts(args = {}) {
   const [categories, brands] = await Promise.all([
     Category.find({}, REF).lean(),
     Brand.find({}, REF).lean(),
   ]);
   const parsed = parseSearchArgs(args, { categories, brands });
+  // Danh mục không chia theo loại da (tóc, nước hoa): bỏ lọc loại da. Model hay tự điền
+  // skinType "dầu" khi thấy "dầu gội", còn "da đầu" bỏ dấu thì trùng "da dầu"
+  if (parsed.skinType && parsed.category && !(await hasSkinTypes(parsed.category))) parsed.skinType = null;
   const sort = AI_SORTS.includes(args.sort) ? args.sort : 'best-selling';
   const limit = Math.min(Math.max(Number(args.limit) || SEARCH_LIMIT, 1), SEARCH_MAX_LIMIT);
   const filter = baseFilter(parsed);

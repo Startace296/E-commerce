@@ -217,6 +217,29 @@ describe('tool trên dữ liệu thật (42 sản phẩm seed)', () => {
       expect(cheap.hints).toEqual(['Bỏ giới hạn giá thì có 5 sản phẩm']);
     });
 
+    it('"dầu gội cho da đầu dầu": "da đầu" không bị hiểu là loại da, vẫn ra dầu gội', async () => {
+      const r = await searchProducts({ query: 'dầu gội cho da đầu dầu' });
+      expect(r.appliedFilters).toEqual({ category: 'Chăm sóc tóc' });
+      expect(names(r)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+      expect(r.note).toBeUndefined();
+    });
+
+    it('model tự điền loại da cho tóc / nước hoa -> bỏ lọc loại da', async () => {
+      const hair = await searchProducts({ query: 'dầu gội', skinType: 'dau' });
+      expect(hair.appliedFilters.skinType).toBeUndefined();
+      expect(names(hair)).toContain('Dầu gội bưởi Cocoon giảm gãy rụng');
+
+      const perfume = await searchProducts({ category: 'Nước hoa', skinType: 'kho' });
+      expect(perfume.appliedFilters).toEqual({ category: 'Nước hoa' });
+      expect(names(perfume).sort()).toEqual(['Nước hoa Miss Dior Blooming Bouquet EDT', 'Nước hoa Sauvage Eau de Parfum']);
+    });
+
+    it('danh mục cho da vẫn lọc theo loại da', async () => {
+      const r = await searchProducts({ query: 'sữa rửa mặt', skinType: 'kho' });
+      expect(r.appliedFilters.skinType).toBe('Da khô');
+      expect(r.products.every((p) => p.skinTypes.includes('Da khô'))).toBe(true);
+    });
+
     it('không trả sản phẩm đang ẩn hoặc hết hàng', async () => {
       const hidden = await Product.findOneAndUpdate({ name: 'Gel rửa mặt bí đao Cocoon' }, { isActive: false });
       await Product.updateOne(
