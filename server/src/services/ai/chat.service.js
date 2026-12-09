@@ -73,6 +73,18 @@ export function dropInventedPrice(call, userText) {
   return { ...call, arguments: args };
 }
 
+// Model nhỏ hay bỏ mất món khách hỏi: "Da dầu dưới 300k dùng sữa rửa mặt nào?" ->
+// search_products({ skinType: 'dau', maxPrice: 300000 }) (không có "sữa rửa mặt"), kết quả lẫn
+// toner, kem chống nắng... Thiếu cả query lẫn category thì lấy câu hỏi của khách làm query:
+// tool tự tách danh mục / loại da / giá trong câu, tham số model đã điền vẫn được ưu tiên.
+export function fillMissingQuery(call, question) {
+  if (call.name !== 'search_products' || !call.arguments || typeof call.arguments !== 'object') return call;
+  const { query, category } = call.arguments;
+  const blank = (v) => typeof v !== 'string' || !v.trim();
+  if (!blank(query) || !blank(category) || !question) return call;
+  return { ...call, arguments: { ...call.arguments, query: question } };
+}
+
 const callKey = (c) => `${c.name}:${JSON.stringify(c.arguments, Object.keys(c.arguments || {}).sort())}`;
 
 /**
@@ -129,7 +141,9 @@ export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} }
 
     if (!reply.toolCalls.length || final) break;
 
-    const calls = reply.toolCalls.slice(0, MAX_TOOL_CALLS_PER_ROUND).map((c) => dropInventedPrice(c, userText));
+    const calls = reply.toolCalls
+      .slice(0, MAX_TOOL_CALLS_PER_ROUND)
+      .map((c) => fillMissingQuery(dropInventedPrice(c, userText), history.at(-1).content));
     convo.push({ role: 'assistant', content: reply.text, toolCalls: calls });
     for (const call of calls) onEvent({ type: 'tool', name: call.name, arguments: call.arguments });
 

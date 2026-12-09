@@ -10,7 +10,8 @@ export const DEFAULT_REPLY =
 const queue = [];
 export const calls = [];
 
-// response: { text?, toolCalls?: [{ id?, name, arguments }], error? (AppError sẽ bị throw) }
+// response: { text?, toolCalls?: [{ id?, name, arguments }], error? (AppError sẽ bị throw),
+//             wait? (Promise: chờ trước khi trả lời, để test câu hỏi chạy chồng nhau / khách hủy giữa chừng) }
 export function enqueue(...responses) {
   queue.push(...responses);
 }
@@ -30,6 +31,13 @@ export async function chat({ messages = [], tools = [], signal, onText, temperat
   if (signal?.aborted) throw signal.reason;
 
   const next = queue.shift() ?? { text: DEFAULT_REPLY };
+  if (next.wait) {
+    // Khách hủy trong lúc chờ -> dừng ngay như provider thật
+    await new Promise((resolve, reject) => {
+      next.wait.then(resolve, reject);
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  }
   if (next.error) throw next.error;
 
   const text = next.text ?? '';

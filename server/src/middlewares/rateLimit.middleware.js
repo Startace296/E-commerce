@@ -102,6 +102,15 @@ export const reviewLimiter = createLimiter({
   message: 'Bạn thao tác đánh giá quá nhiều lần. Vui lòng thử lại sau.',
 });
 
+// Chat với trợ lý AI: 20 tin / 10 phút, theo tài khoản (đã đăng nhập) hoặc IP (khách).
+// Mỗi tin chiếm GPU vài giây; đặt SAU optionalAuth.
+export const chatLimiter = createLimiter({
+  windowMs: 10 * MIN,
+  limit: 20,
+  keyGenerator: (req) => `chat|${req.user ? `u:${req.user._id}` : ipKey(req)}`,
+  message: 'Bạn hỏi trợ lý hơi nhiều rồi. Vui lòng thử lại sau ít phút.',
+});
+
 // Dùng trong test để mỗi test bắt đầu với bộ đếm sạch
 export async function resetRateLimits() {
   await Promise.all(stores.map((s) => s.resetAll()));

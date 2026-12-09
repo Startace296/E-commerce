@@ -107,6 +107,9 @@ export const env = {
     },
     // Thời gian tối đa cho 1 lần gọi model (tính cả lần đầu nạp model, có thể lâu)
     timeoutSeconds: parseHours(process.env.AI_TIMEOUT_SECONDS, 120) || 120,
+    // Số câu hỏi xử lý cùng lúc. Model chạy máy (1 GPU) làm từng câu một; quá số này thì báo
+    // "trợ lý đang bận" ngay (429) thay vì để khách chờ rồi hết giờ.
+    maxConcurrent: Math.max(1, Math.floor(parseHours(process.env.AI_MAX_CONCURRENT, 2))) || 2,
   },
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   storefront: {

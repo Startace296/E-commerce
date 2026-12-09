@@ -47,6 +47,7 @@ export default defineConfig({
       OLLAMA_NUM_CTX: '8192',
       OLLAMA_KEEP_ALIVE: '30m',
       AI_TIMEOUT_SECONDS: '120',
+      AI_MAX_CONCURRENT: '2',
     },
   },
 });
