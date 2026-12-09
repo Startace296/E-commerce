@@ -335,6 +335,7 @@ Khách chat hỏi kiểu *"Da dầu, hay mụn, dưới 400k dùng gì?"*, trợ
 - **Bước 4 (xong): API chat** (mục 3.44). `POST /api/chat` trả lời bằng **stream SSE**: chữ hiện dần, sự kiện "đang tìm sản phẩm…", thẻ sản phẩm. Đã đo qua proxy của Next.js: **chữ đầu tiên sau ~1,3 giây, chữ tới dần chứ không dồn cục ở cuối**. Khách chưa đăng nhập vẫn hỏi được; giới hạn 20 tin / 10 phút; quá 2 câu cùng lúc thì báo "trợ lý đang bận"; khách đóng tab thì dừng model ngay.
   - Sau bước 4: trợ lý **luôn xưng "mình"** (server tự đổi "tôi" ngay trên chữ stream) và **không hứa suông**: model dừng ở câu "mình sẽ giới thiệu chi tiết…" mà không tra cứu thì server nhắc 1 lần để nó gọi tool rồi viết tiếp (mục 3.45).
 - **Bước 5 (xong): khung chat trên web** (mục 3.46). Nút tròn góc phải mọi trang (trừ trang quản trị), chữ hiện dần, nhãn "Đang tìm sản phẩm…", thẻ sản phẩm bấm vào là sang trang sản phẩm, câu hỏi gợi ý, nút Dừng / Thử lại / Cuộc trò chuyện mới. Tải lại trang vẫn còn cuộc trò chuyện, đóng tab là xóa. **Server tắt AI thì không hiện nút**; Ollama chưa chạy thì báo "đang bảo trì". Không hiện link do model tự viết.
+- **Luồng hoạt động:** sơ đồ các tầng, đường đi của một câu hỏi, việc của từng tầng và chỗ phát sinh lỗi ở mục 3.47.
 
 ### 2.2 Lịch sử commit
 
@@ -503,6 +504,7 @@ Các commit theo thứ tự thời gian:
 | 94 | `feat(client): khung chat với trợ lý AI` | Mục 3.46 |
 | 95 | `test(client): bộ test cho khung chat` | |
 | 96 | `docs: README trợ lý AI bước 5` | |
+| 97 | `docs: sơ đồ luồng hoạt động của trợ lý AI` | Mục 3.47 |
 
 ---
 
@@ -1291,6 +1293,147 @@ Hai lỗi của model 3B còn lại sau bước 3, sửa ở server (không cầ
 - **Hiện / ẩn:** gọi `GET /api/chat/status` khi mở trang. AI tắt hoặc lỗi mạng: không hiện nút. Ollama chưa sẵn sàng: hiện khung với thông báo bảo trì, ô nhập bị khóa. Không hiện ở `/admin/*`. Khung chat nằm trong `<Suspense>` ở layout: `usePathname` chỉ có lúc chạy, không bọc thì `next build` báo lỗi prerender ở trang động (`cacheComponents`), dev và test đều không thấy lỗi này.
 - **Thao tác:** Enter gửi, Shift+Enter xuống dòng, đang gõ tiếng Việt (bộ gõ IME) thì Enter không gửi; Esc đóng khung (nghe ở cả trang, vì bấm "Cuộc trò chuyện mới" làm nút đó biến mất và focus rơi ra ngoài khung); bấm thẻ sản phẩm thì đóng khung và sang trang sản phẩm; tự cuộn xuống khi có chữ mới; ô nhập tối đa 500 ký tự như server.
 
+### 3.47 Trợ lý AI: luồng hoạt động qua các tầng
+
+Mục này gom phần AI (mục 3.41 – 3.46) thành một bức tranh: một câu hỏi đi từ khung chat qua những tầng nào, mỗi tầng làm gì và trả lại gì.
+
+#### Sơ đồ các tầng
+
+```mermaid
+flowchart TB
+    subgraph Browser["Trình duyệt"]
+        W["ChatWidget<br/>khung chat, nút Gửi / Dừng"]
+        S["chatStore<br/>lịch sử chat, sessionStorage"]
+        R["chatStream<br/>fetch POST, đọc SSE"]
+        T["chatText<br/>hiển thị chữ, bỏ link"]
+        W --> S --> R
+        R -- "sự kiện" --> S
+        S -- "tin nhắn" --> W
+        W --> T
+    end
+
+    subgraph Next["Next.js :3000"]
+        RW["rewrite /api/* sang Express<br/>giữ cookie, không đệm stream"]
+    end
+
+    subgraph Express["Express :5000"]
+        RT["chat.routes"]
+        MW["optionalAuth -> chatLimiter -> validate"]
+        C["chat.controller<br/>bật AI? còn chỗ? Ollama sẵn sàng?<br/>mở SSE, ping 15s, hủy khi khách đóng"]
+        RT --> MW --> C
+    end
+
+    subgraph Service["Vòng lặp trả lời"]
+        CS["chat.service runChat<br/>lịch sử + system prompt, tối đa 4 vòng tool"]
+        G["textGuard<br/>chặn viết lan, tool dạng chữ, tôi -> mình"]
+        P["present<br/>kết quả tool cho model, thẻ sản phẩm"]
+        CS --- G
+        CS --- P
+    end
+
+    subgraph Tools["Tool"]
+        TI["tools/index runTool<br/>không bao giờ ném lỗi"]
+        PT["products.tool<br/>search_products, get_product"]
+        PQ["productQuery<br/>tách loại da, giá, danh mục"]
+        TI --> PT --> PQ
+    end
+
+    subgraph Prov["Provider"]
+        PV["provider.js<br/>chọn theo AI_PROVIDER"]
+        OL["ollama.provider<br/>gọi /api/chat, đọc NDJSON"]
+        MK["mock.provider<br/>dùng cho test"]
+        PV --> OL
+        PV -.-> MK
+    end
+
+    DB[("MongoDB<br/>sản phẩm đang bán")]
+    LLM[["Ollama + qwen2.5:3b<br/>chạy trên GPU của máy"]]
+
+    R -- "POST /api/chat" --> RW --> RT
+    C -- "SSE: tool, text, products, done, error" --> RW -- "SSE" --> R
+    C --> CS
+    CS -- "gọi model" --> PV
+    OL <--> LLM
+    CS -- "model muốn gọi tool" --> TI
+    PT --> DB
+```
+
+#### Một câu hỏi đi qua các tầng
+
+Ví dụ khách hỏi *"Da dầu dưới 300k dùng sữa rửa mặt nào?"*:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor K as Khách
+    participant UI as ChatWidget + chatStore
+    participant NX as Next.js rewrite
+    participant EX as Express route + middleware
+    participant CT as chat.controller
+    participant SV as chat.service
+    participant OL as Ollama
+    participant TL as Tool + MongoDB
+
+    K->>UI: gõ câu hỏi, Enter
+    UI->>UI: thêm tin của khách + tin trả lời rỗng, lấy 20 tin gần nhất
+    UI->>NX: POST /api/chat với messages, kèm cookie
+    NX->>EX: chuyển tiếp nguyên request
+    EX->>EX: optionalAuth đọc cookie (lỗi thì coi là khách), rate limit, kiểm tra dữ liệu
+    EX->>CT: request hợp lệ
+    CT->>CT: AI bật? còn chỗ? kiểm tra nhanh Ollama
+    CT-->>UI: mở stream SSE (header chống đệm)
+    CT->>SV: runChat(messages, user, signal)
+    SV->>OL: vòng 1: system prompt + lịch sử + định nghĩa tool
+    OL-->>SV: tool_calls search_products(skinType dau, maxPrice 300000)
+    SV->>SV: bỏ giá model tự bịa, thiếu món thì lấy câu hỏi làm query
+    SV-->>CT: sự kiện tool
+    CT-->>UI: event tool "Đang tìm sản phẩm..."
+    SV->>TL: runTool(search_products)
+    TL->>TL: tách "sữa rửa mặt", lọc loại da, giá, còn hàng
+    TL-->>SV: 5 sản phẩm thật
+    SV->>OL: vòng 2: thêm kết quả tool (giá viết sẵn, không ảnh)
+    loop từng mẩu chữ
+        OL-->>SV: mẩu chữ
+        SV->>SV: textGuard lọc, đổi tôi thành mình
+        SV-->>CT: sự kiện text
+        CT-->>UI: event text
+        UI->>UI: ghép vào tin trả lời, hiện dần
+    end
+    SV->>SV: hứa suông thì nhắc model 1 lần, chọn thẻ theo sản phẩm được nhắc
+    SV-->>CT: products, done
+    CT-->>UI: event products, done rồi đóng stream
+    UI-->>K: câu trả lời + thẻ sản phẩm (link thật)
+```
+
+#### Việc của từng tầng
+
+| Tầng | File | Nhận | Làm gì | Trả về |
+|---|---|---|---|---|
+| Khung chat | [`ChatWidget`](client/src/components/chat/ChatWidget.js) | Thao tác của khách | Hỏi `/api/chat/status` để biết có hiện nút không; ô nhập, gợi ý, Dừng / Thử lại / Cuộc trò chuyện mới; ẩn ở `/admin` | Gọi hàm của store |
+| Store | [`chatStore`](client/src/store/chatStore.js) | Câu hỏi | Giữ lịch sử ở `sessionStorage`; gửi 20 tin gần nhất (bỏ tin lỗi); ghép chữ stream vào tin trả lời; giữ `AbortController` để Dừng | Danh sách tin nhắn cho khung chat |
+| Đọc stream | [`chatStream`](client/src/lib/chatStream.js) | Lịch sử chat | `fetch` POST, tự tách sự kiện SSE; đổi lỗi `4xx/5xx`, sự kiện `error`, mất kết nối thành `ChatError` | Từng sự kiện `tool / text / products / done` |
+| Hiển thị chữ | [`chatText`](client/src/lib/chatText.js) | Chữ của model | Không dùng HTML thô; chỉ hiểu `**đậm**` và gạch đầu dòng; **bỏ link model tự viết** | Các khối đoạn văn / danh sách |
+| Proxy | [`next.config.mjs`](client/next.config.mjs) | `/api/*` | Chuyển sang Express; trình duyệt thấy cùng domain nên cookie tự gửi kèm | Stream nguyên vẹn |
+| Route + middleware | [`chat.routes`](server/src/routes/ai/chat.routes.js) | Request | `optionalAuth`: có cookie hợp lệ thì biết là ai, không thì là khách; `chatLimiter`: 20 tin / 10 phút; `validateChat`: ≤30 tin, câu hỏi ≤500 ký tự, tin cuối là của khách | `req.user`, `req.body` sạch, hoặc `400 / 429` |
+| Controller | [`chat.controller`](server/src/controllers/ai/chat.controller.js) | Request hợp lệ | AI tắt `503`; quá `AI_MAX_CONCURRENT` câu `429`; Ollama chưa sẵn sàng `503`; mở SSE, ping 15 giây; khách đóng tab thì hủy; đổi sự kiện nội bộ sang SSE (không lộ tham số tool, token) | Stream SSE |
+| Vòng lặp | [`chat.service`](server/src/services/ai/chat.service.js) | Lịch sử + người dùng | Làm sạch lịch sử (10 tin), thêm [`SYSTEM_PROMPT`](server/src/services/ai/prompt.js); gọi model → chạy tool → gửi kết quả lại, tối đa 4 vòng + 1 vòng bắt trả lời; tối đa 3 tool / vòng, không chạy lại tool trùng; sửa tham số model hay sai; nhắc khi hứa suông | Sự kiện + `{ text, products, rounds, usage }` |
+| Lọc chữ | [`textGuard`](server/src/services/ai/textGuard.js) | Mẩu chữ từ model | Cắt khi model viết lan sang lượt "user"; giấu tool call viết thành chữ rồi đọc lại thành lần gọi tool; đổi "tôi" thành "mình" | Chữ an toàn cho khách |
+| Trình bày | [`present`](server/src/services/ai/tools/present.js) | Kết quả tool | Bản cho model: giá viết sẵn "175.000đ", bỏ ảnh / link; bản cho giao diện: thẻ sản phẩm; chọn thẻ theo sản phẩm model nhắc tới | JSON cho model, thẻ cho khách |
+| Tool | [`tools/index`](server/src/services/ai/tools/index.js) · [`products.tool`](server/src/services/ai/tools/products.tool.js) · [`productQuery`](server/src/services/ai/tools/productQuery.js) | Tên tool + tham số model gửi | Không bao giờ ném lỗi (lỗi thành chữ cho model đọc); tách loại da / giá / danh mục trong câu; chỉ sản phẩm đang bán, còn hàng; không có thì gợi ý bỏ bộ lọc | `{ ok, data }` hoặc `{ ok: false, error }` |
+| Provider | [`provider.js`](server/src/services/ai/provider.js) · [`ollama.provider`](server/src/services/ai/providers/ollama.provider.js) | Tin nhắn định dạng chung + tool | Chọn provider theo `AI_PROVIDER`; đổi sang định dạng Ollama, đọc NDJSON từng dòng, đổi lỗi kết nối / hết giờ / chưa tải model thành `503 / 504 / 502` | `{ text, toolCalls, usage }` |
+| Model | Ollama + `qwen2.5:3b` | Prompt + tool | Chạy trên GPU của máy, không tốn phí | Chữ hoặc yêu cầu gọi tool |
+
+#### Lỗi phát sinh ở đâu, khách thấy gì
+
+| Chỗ phát sinh | Ví dụ | Server trả | Khách thấy |
+|---|---|---|---|
+| Middleware | Hỏi quá 20 tin / 10 phút, dữ liệu sai | JSON `429` / `400` | Thông báo lỗi + nút Thử lại |
+| Controller, trước stream | AI tắt, Ollama chưa chạy, quá số câu cùng lúc | JSON `503` / `429` | "Đang bảo trì" / "đang bận"; AI tắt thì không có nút chat |
+| Provider, giữa stream | Ollama lỗi, quá `AI_TIMEOUT_SECONDS` | Sự kiện `error` `502` / `504` | Chữ đã có giữ nguyên, thông báo lỗi bên dưới |
+| Tool | Không tìm thấy sản phẩm, tham số hỏng | Không lỗi: model đọc chữ báo lỗi và tự sửa / báo khách | Câu trả lời bình thường |
+| Mạng / proxy | Mất mạng, stream đóng khi chưa có `done` | — | "Mất kết nối giữa chừng" + Thử lại |
+| Khách bấm Dừng / đóng tab | — | Hủy request tới Ollama, giải phóng chỗ | Giữ chữ đã có |
+
 ---
 
 ## 4. Danh sách API
@@ -1387,7 +1530,7 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | PATCH | `/admin/reviews/:id/visibility` | `hidden`, `reason?` | `{ review }`; điểm sản phẩm tính lại ngay |
 | PUT | `/admin/reviews/:id/reply` | `text` (rỗng = xóa, ≤1000 ký tự) | `{ review: { _id, reply } }`; lần đầu trả lời thì email báo khách |
 
-**Trợ lý AI** (mục 3.41 – 3.46; khách chưa đăng nhập vẫn dùng được):
+**Trợ lý AI** (mục 3.41 – 3.47; khách chưa đăng nhập vẫn dùng được):
 
 | Method | Endpoint | Body | Kết quả |
 |---|---|---|---|
