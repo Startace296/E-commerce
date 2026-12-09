@@ -13,6 +13,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 - **Giai đoạn 5: Admin hoàn chỉnh**
 - **Tính năng nâng cao: đánh giá sản phẩm, mã giảm giá, thanh toán MoMo**
+- **Trợ lý AI tư vấn (đang làm):** bước 1, lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí)
 
 ---
 
@@ -95,6 +96,12 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | *(trống)*, `587`, `false` | Máy chủ gửi email. **Để trống `SMTP_HOST` thì không gửi email**, chỉ ghi log (mục 3.31) |
 | `MAIL_FROM` | `Cosmetics Shop <no-reply@cosmetics-shop.local>` | Người gửi hiển thị trong email |
 | `PUBLIC_SITE_URL` | `http://localhost:3000` | Địa chỉ web khách mở được, dùng cho link "Xem đơn hàng" trong email |
+| `AI_PROVIDER` | *(trống)* | Trợ lý AI. **Trống = tắt**, các phần khác vẫn chạy. `ollama` = model chạy trên máy (miễn phí), `mock` = trả lời mẫu, không cần Ollama. Giá trị khác: server không khởi động (mục 3.41) |
+| `OLLAMA_URL` | `http://localhost:11434` | Địa chỉ Ollama |
+| `OLLAMA_MODEL` | `qwen2.5:3b` | Model dùng. Phải tải trước: `ollama pull qwen2.5:3b`. `qwen2.5:7b` trả lời tốt hơn nhưng chậm hơn nhiều khi card đồ họa ít VRAM |
+| `OLLAMA_NUM_CTX` | `8192` | Số token model đọc được mỗi lần. Ollama mặc định 4096, không đủ cho tool + lịch sử chat |
+| `OLLAMA_KEEP_ALIVE` | `30m` | Giữ model trong bộ nhớ sau lần gọi cuối. Lần đầu nạp model mất 40–100 giây |
+| `AI_TIMEOUT_SECONDS` | `120` | Thời gian tối đa cho 1 lần gọi model, quá thì báo `504` |
 
 **`client/.env.local`**
 
@@ -113,6 +120,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
 | `npm run seed:orders` | Tạo 30 khách mẫu + khoảng 165 đơn mẫu trải 12 tháng để dashboard có số liệu (mục 3.36). `npm run seed:orders -- --remove` để xóa. Bị chặn khi `NODE_ENV=production` |
 | `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17). Cũng làm được bằng nút trên trang `/admin` |
+| `npm run ai:ping` | Hỏi thử trợ lý AI ngay trên terminal: kiểm tra Ollama, model, gọi tool (mục 3.41). `npm run ai:ping -- "câu hỏi"`, thêm `--no-tools` để chỉ xem câu trả lời chữ |
 | `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
 ---
@@ -316,6 +324,13 @@ Các trang mới:
 - Trang đơn hàng admin dùng **phân trang có số trang, chọn 20 / 50 / 100 đơn mỗi trang, tự tìm khi gõ, bộ lọc nằm trên URL** (`/admin/orders?status=delivered&q=0912&page=2`), giống trang người dùng (mục 3.37). Đơn MoMo hiện thêm "đã trả / chưa trả".
 - Dashboard có mục **Mã giảm giá** theo khoảng thời gian đang chọn: số đơn dùng mã (và % trên tổng đơn), tổng tiền đã giảm, doanh số các đơn dùng mã, top 5 mã dùng nhiều nhất (lượt dùng, tiền đã giảm, doanh số).
 
+#### Trợ lý AI tư vấn (đang làm)
+
+Khách chat hỏi kiểu *"Da dầu, hay mụn, dưới 400k dùng gì?"*, trợ lý gợi ý sản phẩm **có thật, còn hàng** trong shop. Model chạy trên máy bằng **Ollama + Qwen**, không tốn phí. Làm theo từng bước:
+
+- **Bước 1 (xong): lớp gọi model** (mục 3.41). App gọi model qua một lớp trung gian, đổi model / nhà cung cấp chỉ cần sửa biến môi trường hoặc thêm 1 file. Có provider `ollama` (chữ trả về dần dần, gọi tool) và `mock` (cho test và làm giao diện). Tắt AI thì phần còn lại vẫn chạy. Lệnh `npm run ai:ping` để thử ngay trên terminal.
+- Bước 2: tool tìm sản phẩm. Bước 3: vòng lặp gọi tool. Bước 4: API chat + stream. Bước 5: khung chat trên web.
+
 ### 2.2 Lịch sử commit
 
 Các commit theo thứ tự thời gian:
@@ -452,6 +467,23 @@ Các commit theo thứ tự thời gian:
 | 73 | `feat(client): phân trang và bộ lọc trên URL cho trang đơn admin, thống kê mã giảm giá` | |
 | 74 | `test(client): bộ test cho trang đơn admin, thống kê mã giảm giá` | |
 | 75 | `docs: README email trả lời đánh giá, trang đơn admin, thống kê mã` | |
+
+**Gọn thư mục server** (nhánh `refactor/gon-services`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 76 | `refactor(server): gom các service vào thư mục con theo nghiệp vụ` | |
+| 77 | `refactor(server): gom controllers và models vào thư mục con theo nghiệp vụ` | |
+| 78 | `refactor(server): gom routes và validators vào thư mục con theo nghiệp vụ` | |
+| 79 | `refactor(server): tách hồ sơ, sổ địa chỉ khỏi shop.controller` | |
+
+**Trợ lý AI** (nhánh `feature/ai-chat`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 80 | `feat(server): lớp gọi model AI (Ollama, mock) và lệnh ai:ping` | Mục 3.41 |
+| 81 | `test(server): bộ test cho lớp gọi model AI` | |
+| 82 | `docs: README trợ lý AI bước 1` | |
 
 ---
 
@@ -1129,6 +1161,31 @@ Khách bấm "Thanh toán với MoMo"
 - **Cửa hàng trả lời** (`reply { text, at, by }`): `PUT /api/admin/reviews/:id/reply`, chuỗi rỗng = xóa. Cập nhật với `timestamps: false` nên không đổi `updatedAt` và không gắn "Đã sửa" cho đánh giá của khách. API công khai chỉ trả `text`, `at`, không lộ admin nào trả lời. **Email báo khách** chỉ gửi khi đánh giá chưa có câu trả lời (lệnh cập nhật trả về bản trước khi sửa để biết điều này): sửa câu trả lời không gửi lại; xóa rồi trả lời lại thì tính là lần đầu. Gửi không chờ, SMTP lỗi vẫn lưu câu trả lời; nội dung khách / admin nhập đều được escape HTML.
 - Trang sản phẩm đã cache (mục 3.20): đánh giá tải phía trình duyệt; điểm trên thẻ sản phẩm cập nhật nhờ báo xóa cache (mục 3.23) mỗi khi đánh giá thay đổi.
 
+### 3.41 Trợ lý AI: lớp gọi model
+
+[`provider.js`](server/src/services/ai/provider.js) · [`ollama.provider.js`](server/src/services/ai/providers/ollama.provider.js) · [`mock.provider.js`](server/src/services/ai/providers/mock.provider.js) · [`ai-ping.js`](server/scripts/ai-ping.js)
+
+- **Một định dạng chung, nhiều provider.** Phần còn lại của app chỉ gọi `getProvider().chat({ messages, tools, signal, onText })` và nhận `{ text, toolCalls, usage }`. Tin nhắn dạng `{ role, content, toolCalls?, toolName? }`, tool dạng `{ name, description, parameters (JSON Schema) }`. Mỗi provider tự đổi sang định dạng riêng của nó. Muốn dùng model trả phí khi deploy demo thì chỉ thêm 1 file trong `providers/`, phần tool, vòng lặp, API, giao diện giữ nguyên.
+- **Chọn bằng `AI_PROVIDER`**, đọc lại mỗi lần gọi. Trống thì tắt: `getProvider()` báo `503`, các phần khác của shop vẫn chạy (giống Cloudinary, MoMo). Giá trị lạ (gõ nhầm) thì server dừng ngay lúc khởi động, không chạy nhầm cấu hình.
+- **Ollama** (`POST /api/chat`, dùng `fetch` có sẵn, không thêm thư viện):
+  - Bật stream: Ollama trả **NDJSON**, mỗi dòng một object JSON. Một dòng có thể bị cắt giữa 2 mẩu dữ liệu mạng, nên phải giữ phần dư và ghép lại trước khi đọc. Chữ được đẩy dần qua `onText` để sau này stream về trình duyệt.
+  - Gửi `num_ctx` (mặc định 8192, vì Ollama mặc định 4096 không đủ chỗ) và `keep_alive` (giữ model trong bộ nhớ 30 phút, tránh lần nào cũng nạp lại mất 40–100 giây).
+  - **Tham số tool model gửi về không đáng tin:** có lúc là object, có lúc là chuỗi JSON, có lúc là chuỗi hỏng. Object và chuỗi JSON đúng được đọc bình thường; chuỗi hỏng thành `null` để vòng lặp ở bước sau báo lại cho model, không làm sập request. Thiếu `id` thì tự tạo.
+  - **Lỗi được đổi thành thông báo dễ hiểu:** Ollama chưa chạy → `503` "Không kết nối được Ollama"; chưa tải model → `503` kèm lệnh `ollama pull ...`; quá `AI_TIMEOUT_SECONDS` → `504`; lỗi khác (hết bộ nhớ, lỗi giữa chừng) → `502`. Dòng JSON hỏng trong stream thì bỏ qua. **Khách tự hủy** (đóng trình duyệt, truyền `signal`) thì ném lại lỗi hủy nguyên vẹn, để nơi gọi bỏ qua thay vì báo lỗi.
+  - `status()` gọi `GET /api/tags`: Ollama có chạy không, đã có model chưa (tên không ghi tag thì hiểu là `:latest`), kèm danh sách model đang có.
+- **Mock:** không có kịch bản thì trả một câu mẫu, chữ hiện dần, để làm giao diện mà không cần Ollama. Trong test thì xếp sẵn kịch bản bằng `enqueue()` (ví dụ lần 1 gọi tool, lần 2 trả lời) và xem lại các lần gọi qua `calls`.
+- **`npm run ai:ping`:** hỏi thử ngay trên terminal, không cần MongoDB hay server. Kiểm tra trạng thái, gửi kèm 1 tool mẫu `search_products` để xem model có biết gọi tool không, in chữ trả về dần dần, tool được gọi, số token và thời gian.
+- **Đã chạy thử thật** (RTX 3050 Laptop 4GB VRAM, RAM 16GB):
+
+  | | `qwen2.5:3b` | `qwen2.5:7b` |
+  |---|---|---|
+  | Câu *"Da dầu, hay mụn, dưới 400k dùng sữa rửa mặt nào?"* | Gọi đúng `search_products({ query: "sữa rửa mặt", skinType: "dau", maxPrice: 400000 })` | Gọi đúng, cùng tham số |
+  | Thời gian gọi tool (model đã nạp) | khoảng 1 giây | khoảng 6 giây |
+  | Trả lời chữ ~120 token | khoảng 7 giây | khoảng 30 giây (không vừa VRAM, chạy một phần bằng CPU) |
+  | Chất lượng tư vấn tự do | **Có lỗi chuyên môn** (chống nắng buổi tối, thứ tự bước sai) | Đúng, nhưng **đôi khi viết lan sang cả một lượt "user" tự bịa** ở cuối |
+
+  Rút ra cho các bước sau: **model nhỏ gọi tool tốt nhưng kiến thức tự do không đáng tin**, nên câu trả lời phải dựa vào dữ liệu thật từ tool (thành phần, loại da, cách dùng của sản phẩm), thẻ sản phẩm hiển thị lấy từ kết quả tool chứ không lấy từ chữ model viết, và cần lọc phần chữ model viết lan ra.
+
 ---
 
 ## 4. Danh sách API
@@ -1237,7 +1294,8 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   ├── scripts/
 │   │   ├── make-admin.js        # Nâng / hạ quyền admin
 │   │   ├── seed*.js             # Dữ liệu mẫu (sản phẩm; seed-orders: khách + đơn mẫu cho dashboard)
-│   │   └── cleanup-images.js    # Dọn ảnh mồ côi Cloudinary bằng tay
+│   │   ├── cleanup-images.js    # Dọn ảnh mồ côi Cloudinary bằng tay
+│   │   └── ai-ping.js           # Hỏi thử trợ lý AI trên terminal
 │   ├── src/
 │   │   ├── config/              # env, kết nối DB
 │   │   ├── routes/              # Định nghĩa endpoint, ghép middleware
@@ -1247,7 +1305,8 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup,
 │   │   │                        # cart, order, account, pricing (phí giao hàng), storefront, mail, orderMail,
 │   │   │                        # adminUser, stats (số liệu dashboard), coupon, momo (gọi API MoMo),
-│   │   │                        # payment (thanh toán, hoàn tiền), review
+│   │   │                        # payment (thanh toán, hoàn tiền), review,
+│   │   │                        # ai/provider + ai/providers/* (lớp gọi model: ollama, mock)
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
 │   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order, Coupon, Review
 │   │   └── utils/               # AppError, token, cookie, slugify, transaction, search (từ khóa tìm người dùng)
@@ -1277,7 +1336,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (389 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (418 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1291,6 +1350,7 @@ npm test --prefix client     # chỉ client
   - Đánh giá: chỉ khách đã nhận hàng, mỗi sản phẩm 1 lần, dữ liệu sai (sao lẻ, quá dài, quá 3 ảnh, ảnh không phải ảnh đánh giá của shop), upload vào thư mục reviews, **điểm trung bình tính lại khi thêm / sửa / xóa / ẩn mà không đổi `updatedAt` sản phẩm**, sắp xếp "Đánh giá cao", tổng hợp + phân bố sao + lọc + phân trang, không lộ email / publicId, sửa / xóa xóa ảnh bị bỏ, admin ẩn / hiện kèm lý do, ẩn / hiện không gắn "Đã sửa"; ảnh đánh giá không bị coi là ảnh mồ côi.
   - Mã công khai (chỉ mã đang áp dụng, số giảm theo giỏ, lý do chưa đủ đơn / hết lượt, thứ tự, không lộ `usedCount`) và trả lời đánh giá (phân quyền, hiện công khai + cho người viết + admin, sửa, xóa, không đổi `updatedAt`, không lộ admin, quá dài `400`).
   - Email trả lời đánh giá (lần đầu mới gửi, sửa / xóa không gửi, xóa rồi trả lời lại thì gửi, escape HTML, link về mục đánh giá, SMTP lỗi vẫn lưu) và thống kê mã giảm giá (số lần dùng, tiền đã giảm, doanh số, không tính đơn hủy / ngoài khoảng, thứ tự, chưa có đơn dùng mã).
+  - Trợ lý AI, lớp gọi model (`fetch` giả, không gọi Ollama thật): đọc `AI_PROVIDER` (trống / off / hoa thường / giá trị lạ), tắt thì `503`, chọn đúng provider; request gửi Ollama (model, stream, `num_ctx`, `keep_alive`, có / không tool); chuyển định dạng tin nhắn gọi tool và kết quả tool; **ghép chữ khi một dòng JSON bị cắt giữa 2 mẩu dữ liệu**, dòng cuối không xuống dòng, dòng hỏng bị bỏ qua; tham số tool là object / chuỗi JSON / chuỗi hỏng, tự tạo id; Ollama chưa chạy `503`, chưa tải model `503` kèm lệnh pull, quá giờ `504`, lỗi HTTP / lỗi giữa stream `502`, khách tự hủy không bị đổi thành lỗi; đổi model / địa chỉ không cần sửa code; kiểm tra trạng thái (có model, tag `:latest`, chưa có model, Ollama chưa chạy); mock (câu mẫu hiện dần, kịch bản xếp sẵn, ghi lại các lần gọi, kịch bản lỗi).
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
 - **Client (272 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
