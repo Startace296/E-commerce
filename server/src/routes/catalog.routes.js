@@ -5,8 +5,8 @@ import {
   publicListCategories,
   publicListProducts,
   publicRelatedProducts,
-} from '../controllers/catalog.controller.js';
-import * as r from '../controllers/review.controller.js';
+} from '../controllers/catalog/catalog.controller.js';
+import * as r from '../controllers/catalog/review.controller.js';
 import { protect } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { reviewLimiter } from '../middlewares/rateLimit.middleware.js';

@@ -1,11 +1,11 @@
-import { setAuthCookies, clearAuthCookies, REFRESH_COOKIE } from '../utils/authCookie.js';
-import { changeUserPassword, loginUser, registerUser } from '../services/auth/auth.service.js';
+import { setAuthCookies, clearAuthCookies, REFRESH_COOKIE } from '../../utils/authCookie.js';
+import { changeUserPassword, loginUser, registerUser } from '../../services/auth/auth.service.js';
 import {
   requestMeta,
   revokeAllSessions,
   revokeSession,
   rotateSession,
-} from '../services/auth/session.service.js';
+} from '../../services/auth/session.service.js';
 
 // Controller chỉ lo phần HTTP: đọc request, gọi service, đặt cookie, trả response.
 // Dữ liệu vào đã được middleware validate() làm sạch (xem auth.routes.js).

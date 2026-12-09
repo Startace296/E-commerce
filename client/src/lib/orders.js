@@ -1,4 +1,4 @@
-// Trạng thái đơn hàng (khớp server/src/models/Order.js)
+// Trạng thái đơn hàng (khớp server/src/models/order/Order.js)
 export const ORDER_STATUS = {
   pending: { label: "Chờ xác nhận", tone: "bg-amber-100 text-amber-800" },
   confirmed: { label: "Đã xác nhận", tone: "bg-sky-100 text-sky-800" },

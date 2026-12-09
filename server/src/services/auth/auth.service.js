@@ -1,4 +1,4 @@
-import User from '../../models/User.js';
+import User from '../../models/auth/User.js';
 import AppError from '../../utils/AppError.js';
 import { createSession, revokeAllSessions } from './session.service.js';
 

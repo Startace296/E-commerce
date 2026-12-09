@@ -1,4 +1,4 @@
-import { cleanupOrphanImages } from '../services/media/imageCleanup.service.js';
+import { cleanupOrphanImages } from '../../services/media/imageCleanup.service.js';
 
 // Chỉ trả những gì trang admin cần hiển thị
 const toPreview = (r) => ({

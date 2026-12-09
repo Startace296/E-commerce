@@ -1,4 +1,4 @@
-import Product from '../src/models/Product.js';
+import Product from '../src/models/catalog/Product.js';
 import { bearer, createBrandDoc, createCategoryDoc, createUser } from './helpers.js';
 
 // Dữ liệu dùng chung cho test giỏ hàng / đơn hàng

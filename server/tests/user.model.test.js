@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import User from '../src/models/User.js';
+import User from '../src/models/auth/User.js';
 
 describe('User model', () => {
   it('hash mật khẩu khi lưu và matchPassword hoạt động', async () => {

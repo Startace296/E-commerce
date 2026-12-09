@@ -8,9 +8,9 @@ vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) 
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Product } = await import('../src/models/Product.js');
-const { default: Order } = await import('../src/models/Order.js');
-const { default: Cart } = await import('../src/models/Cart.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
+const { default: Order } = await import('../src/models/order/Order.js');
+const { default: Cart } = await import('../src/models/order/Cart.js');
 const { notifyStorefront } = await import('../src/services/catalog/storefront.service.js');
 const { generateOrderNumber } = await import('../src/services/order/order.service.js');
 const { SHIPPING_FEE, FREE_SHIPPING_MIN } = await import('../src/services/order/pricing.js');

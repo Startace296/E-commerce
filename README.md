@@ -459,7 +459,7 @@ Các commit theo thứ tự thời gian:
 
 ### 3.1 Model User và mật khẩu
 
-[`server/src/models/User.js`](server/src/models/User.js)
+[`server/src/models/auth/User.js`](server/src/models/auth/User.js)
 
 - Các trường: `name`, `email` (không trùng, tự chuyển chữ thường), `password`, `role` (`user` | `admin`), `passwordChangedAt`.
 - **Mật khẩu được băm bằng bcrypt** (10 vòng) trong hook `pre('save')`. Database không bao giờ lưu mật khẩu gốc.
@@ -850,7 +850,7 @@ Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy d�
 
 ### 3.24 Giỏ hàng
 
-[`Cart.js`](server/src/models/Cart.js) · [`cart.service.js`](server/src/services/order/cart.service.js)
+[`Cart.js`](server/src/models/order/Cart.js) · [`cart.service.js`](server/src/services/order/cart.service.js)
 
 - **Mỗi user một giỏ, lưu trên server** (theo tài khoản, dùng được trên nhiều thiết bị). Khách chưa đăng nhập có giỏ riêng trên trình duyệt, gộp vào giỏ tài khoản khi đăng nhập (mục 3.32).
 - **Giỏ chỉ lưu sản phẩm, biến thể, số lượng; không lưu giá.** Mỗi lần xem giỏ, giá và tồn kho được đọc mới từ Product. Admin đổi giá thì giỏ hiện giá mới.
@@ -862,7 +862,7 @@ Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy d�
 
 ### 3.25 Đặt hàng
 
-[`Order.js`](server/src/models/Order.js) · [`order.service.js`](server/src/services/order/order.service.js)
+[`Order.js`](server/src/models/order/Order.js) · [`order.service.js`](server/src/services/order/order.service.js)
 
 ```
 POST /api/orders { addressId | address, note, paymentMethod: "cod", expectedTotal }
@@ -923,7 +923,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.29 Quản lý đơn hàng (admin)
 
-[`adminOrder.controller.js`](server/src/controllers/adminOrder.controller.js) · [`AdminOrderTable`](client/src/components/admin/AdminOrderTable.js) · [`AdminOrderDetail`](client/src/components/admin/AdminOrderDetail.js)
+[`adminOrder.controller.js`](server/src/controllers/admin/adminOrder.controller.js) · [`AdminOrderTable`](client/src/components/admin/AdminOrderTable.js) · [`AdminOrderDetail`](client/src/components/admin/AdminOrderDetail.js)
 
 ```
 Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã giao (ghi deliveredAt)
@@ -1062,7 +1062,7 @@ Chuỗi admin gõ được tách thành từng từ, mỗi từ thành một reg
 
 ### 3.38 Mã giảm giá
 
-[`Coupon.js`](server/src/models/Coupon.js) · [`coupon.service.js`](server/src/services/order/coupon.service.js) · [`AdminCoupons`](client/src/components/admin/AdminCoupons.js) · [`CheckoutForm`](client/src/components/checkout/CheckoutForm.js)
+[`Coupon.js`](server/src/models/order/Coupon.js) · [`coupon.service.js`](server/src/services/order/coupon.service.js) · [`AdminCoupons`](client/src/components/admin/AdminCoupons.js) · [`CheckoutForm`](client/src/components/checkout/CheckoutForm.js)
 
 | Trường | Ý nghĩa |
 |---|---|
@@ -1119,7 +1119,7 @@ Khách bấm "Thanh toán với MoMo"
 
 ### 3.40 Đánh giá sản phẩm
 
-[`Review.js`](server/src/models/Review.js) · [`review.service.js`](server/src/services/catalog/review.service.js) · [`ProductReviews`](client/src/components/shop/ProductReviews.js) · [`AdminReviews`](client/src/components/admin/AdminReviews.js)
+[`Review.js`](server/src/models/catalog/Review.js) · [`review.service.js`](server/src/services/catalog/review.service.js) · [`ProductReviews`](client/src/components/shop/ProductReviews.js) · [`AdminReviews`](client/src/components/admin/AdminReviews.js)
 
 - **Ai được đánh giá:** khách có đơn **"Đã giao"** chứa sản phẩm đó. Đánh giá lưu kèm đơn và phân loại đã mua ("Phân loại: 50ml"). Mỗi khách một đánh giá cho mỗi sản phẩm (unique index `{ product, user }`); sửa / xóa được.
 - **Điểm trung bình tính sẵn trên sản phẩm** (`ratingAvg`, `ratingCount`): tính lại bằng aggregation mỗi khi thêm / sửa / xóa / ẩn đánh giá, để thẻ sản phẩm và sắp xếp "Đánh giá cao" không phải đếm lại. Cập nhật với `timestamps: false`: không đổi `updatedAt` của sản phẩm, form sửa sản phẩm admin đang mở không bị báo "dữ liệu đã thay đổi" (mục 3.16).

@@ -1,8 +1,8 @@
-import * as categories from '../services/catalog/category.service.js';
-import * as brands from '../services/catalog/brand.service.js';
-import * as products from '../services/catalog/product.service.js';
-import { parseListQuery } from '../validators/catalog.validator.js';
-import { TAGS, notifyStorefront } from '../services/catalog/storefront.service.js';
+import * as categories from '../../services/catalog/category.service.js';
+import * as brands from '../../services/catalog/brand.service.js';
+import * as products from '../../services/catalog/product.service.js';
+import { parseListQuery } from '../../validators/catalog.validator.js';
+import { TAGS, notifyStorefront } from '../../services/catalog/storefront.service.js';
 
 // Controller chỉ lo HTTP. Dữ liệu ghi đã được validate() làm sạch (xem routes).
 // Mỗi thao tác ghi của admin, sau khi lưu DB xong, báo trang khách xóa cache (notifyStorefront

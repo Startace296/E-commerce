@@ -2,7 +2,7 @@
 // Dùng: npm run make-admin -- <email>            -> admin
 //       npm run make-admin -- <email> --revoke   -> user
 import { connectDB, disconnectDB } from '../src/config/db.js';
-import User from '../src/models/User.js';
+import User from '../src/models/auth/User.js';
 
 const [email, flag] = process.argv.slice(2);
 if (!email) {

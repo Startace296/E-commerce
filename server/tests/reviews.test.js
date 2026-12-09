@@ -17,9 +17,9 @@ vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) =>
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Product } = await import('../src/models/Product.js');
-const { default: Order } = await import('../src/models/Order.js');
-const { default: Review } = await import('../src/models/Review.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
+const { default: Order } = await import('../src/models/order/Order.js');
+const { default: Review } = await import('../src/models/catalog/Review.js');
 const { displayName } = await import('../src/services/catalog/review.service.js');
 const { notifyStorefront } = await import('../src/services/catalog/storefront.service.js');
 const cloud = await import('../src/services/media/cloudinary.service.js');

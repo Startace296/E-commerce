@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { savedAddressSchema } from './schemas/address.schema.js';
-import { userSearchKeywords } from '../utils/search.js';
+import { savedAddressSchema } from '../schemas/address.schema.js';
+import { userSearchKeywords } from '../../utils/search.js';
 
 export const ROLES = ['user', 'admin'];
 export const MAX_ADDRESSES = 10;

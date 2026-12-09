@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import User, { ROLES } from '../../models/User.js';
-import Order from '../../models/Order.js';
+import User, { ROLES } from '../../models/auth/User.js';
+import Order from '../../models/order/Order.js';
 import AppError from '../../utils/AppError.js';
 import { searchTerms, userSearchKeywords } from '../../utils/search.js';
 import { revokeAllSessions } from '../auth/session.service.js';

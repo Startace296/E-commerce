@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import User from '../models/User.js';
+import User from '../models/auth/User.js';
 import { autoCancelStaleOrders } from '../services/order/order.service.js';
 import { sendOrderCancelledEmail } from '../services/mail/orderMail.service.js';
 import { TAGS, notifyStorefront } from '../services/catalog/storefront.service.js';

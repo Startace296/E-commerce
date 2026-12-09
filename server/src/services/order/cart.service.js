@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import Cart, { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../../models/Cart.js';
-import Product from '../../models/Product.js';
+import Cart, { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../../models/order/Cart.js';
+import Product from '../../models/catalog/Product.js';
 import AppError from '../../utils/AppError.js';
 import { computeTotals } from './pricing.js';
 

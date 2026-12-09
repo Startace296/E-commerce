@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
-import Product from '../src/models/Product.js';
+import Product from '../src/models/catalog/Product.js';
 import { createBrandDoc, createCategoryDoc } from './helpers.js';
 
 // Bộ dữ liệu nhỏ để kiểm tra lọc / sắp xếp / liên quan của Giai đoạn 3

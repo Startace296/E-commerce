@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import imageSchema from './schemas/image.schema.js';
+import imageSchema from '../schemas/image.schema.js';
 
 const brandSchema = new mongoose.Schema(
   {

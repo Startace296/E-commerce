@@ -134,7 +134,7 @@ describe('POST /api/admin/maintenance/orphan-images/cleanup', () => {
 
 describe('Ảnh đánh giá sản phẩm', () => {
   it('ảnh đang gắn với đánh giá (kể cả đánh giá bị ẩn) không bị coi là ảnh mồ côi', async () => {
-    const { default: Review } = await import('../src/models/Review.js');
+    const { default: Review } = await import('../src/models/catalog/Review.js');
     const mongoose = (await import('mongoose')).default;
     const id = () => new mongoose.Types.ObjectId();
     await Review.create({ product: id(), user: id(), order: id(), rating: 5, images: [file(1)], isHidden: true });

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
-import Review from '../../models/Review.js';
-import Product from '../../models/Product.js';
-import Order from '../../models/Order.js';
+import Review from '../../models/catalog/Review.js';
+import Product from '../../models/catalog/Product.js';
+import Order from '../../models/order/Order.js';
 import AppError from '../../utils/AppError.js';
 import { escapeRegex } from '../../utils/slugify.js';
 import { deleteImagesIfUnused } from './catalog.helpers.js';

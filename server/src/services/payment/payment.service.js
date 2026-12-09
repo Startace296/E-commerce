@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import Order, { PAYMENT_METHODS } from '../../models/Order.js';
+import Order, { PAYMENT_METHODS } from '../../models/order/Order.js';
 import { env } from '../../config/env.js';
 import AppError from '../../utils/AppError.js';
 import * as momo from './momo.service.js';

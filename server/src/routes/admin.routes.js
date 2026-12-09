@@ -1,18 +1,18 @@
 import { Router } from 'express';
-import * as c from '../controllers/catalog.controller.js';
-import { deleteUploadedImage, uploadProductImage } from '../controllers/upload.controller.js';
-import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/maintenance.controller.js';
-import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../controllers/adminOrder.controller.js';
+import * as c from '../controllers/catalog/catalog.controller.js';
+import { deleteUploadedImage, uploadProductImage } from '../controllers/catalog/upload.controller.js';
+import { cleanupOrphanImagesHandler, previewOrphanImages } from '../controllers/admin/maintenance.controller.js';
+import { adminGetOrder, adminListOrders, adminUpdateOrderStatus } from '../controllers/admin/adminOrder.controller.js';
 import { validateOrderStatus, validateUserLock } from '../validators/shop.validator.js';
 import {
   adminGetUserHandler,
   adminListUsersHandler,
   adminLockUserHandler,
   adminStatsHandler,
-} from '../controllers/adminUser.controller.js';
-import * as coupon from '../controllers/adminCoupon.controller.js';
-import { adminListReviews, adminReply, adminSetVisibility } from '../controllers/review.controller.js';
-import { adminRetryRefund } from '../controllers/payment.controller.js';
+} from '../controllers/admin/adminUser.controller.js';
+import * as coupon from '../controllers/admin/adminCoupon.controller.js';
+import { adminListReviews, adminReply, adminSetVisibility } from '../controllers/catalog/review.controller.js';
+import { adminRetryRefund } from '../controllers/order/payment.controller.js';
 import { validateCoupon, validateCouponStatus } from '../validators/coupon.validator.js';
 import { validateReviewReply, validateReviewVisibility } from '../validators/review.validator.js';
 import { protect, isAdmin } from '../middlewares/auth.middleware.js';

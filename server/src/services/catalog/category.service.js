@@ -1,5 +1,5 @@
-import Category from '../../models/Category.js';
-import Product from '../../models/Product.js';
+import Category from '../../models/catalog/Category.js';
+import Product from '../../models/catalog/Product.js';
 import AppError from '../../utils/AppError.js';
 import { slugify } from '../../utils/slugify.js';
 import { assertSlugFree, findByIdOr404 } from './catalog.helpers.js';

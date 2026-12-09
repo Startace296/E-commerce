@@ -1,9 +1,9 @@
-import * as reviews from '../services/catalog/review.service.js';
-import { TAGS, notifyStorefront } from '../services/catalog/storefront.service.js';
-import { uploadImage } from '../services/media/cloudinary.service.js';
-import { sendReviewReplyEmail } from '../services/mail/orderMail.service.js';
-import { parseReviewQuery } from '../validators/review.validator.js';
-import AppError from '../utils/AppError.js';
+import * as reviews from '../../services/catalog/review.service.js';
+import { TAGS, notifyStorefront } from '../../services/catalog/storefront.service.js';
+import { uploadImage } from '../../services/media/cloudinary.service.js';
+import { sendReviewReplyEmail } from '../../services/mail/orderMail.service.js';
+import { parseReviewQuery } from '../../validators/review.validator.js';
+import AppError from '../../utils/AppError.js';
 
 // Điểm trung bình hiện trên thẻ / trang sản phẩm (đã cache) -> báo trang khách cập nhật
 const refreshStorefront = () => notifyStorefront(TAGS.product);

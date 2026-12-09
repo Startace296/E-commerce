@@ -1,8 +1,8 @@
-import Order from '../models/Order.js';
-import User from '../models/User.js';
-import * as payments from '../services/payment/payment.service.js';
-import { sendOrderPlacedEmail } from '../services/mail/orderMail.service.js';
-import AppError from '../utils/AppError.js';
+import Order from '../../models/order/Order.js';
+import User from '../../models/auth/User.js';
+import * as payments from '../../services/payment/payment.service.js';
+import { sendOrderPlacedEmail } from '../../services/mail/orderMail.service.js';
+import AppError from '../../utils/AppError.js';
 
 // Thanh toán online (MoMo). IPN và trang quay về đều công khai: tin cậy nhờ chữ ký MoMo,
 // không nhờ đăng nhập (khách có thể quay về từ thiết bị khác, hoặc phiên đã hết hạn).

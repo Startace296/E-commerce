@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import User from '../models/User.js';
+import User from '../models/auth/User.js';
 import AppError from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/token.js';
 import { ACCESS_COOKIE } from '../utils/authCookie.js';

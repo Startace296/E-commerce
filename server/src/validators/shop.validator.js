@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../models/Cart.js';
-import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.js';
+import { MAX_CART_LINES, MAX_LINE_QUANTITY } from '../models/order/Cart.js';
+import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/order/Order.js';
 import { validateAddressFields } from './account.validator.js';
 import { isMethodEnabled } from '../services/payment/payment.service.js';
 

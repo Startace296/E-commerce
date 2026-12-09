@@ -13,7 +13,7 @@ vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) =>
 
 const { default: app } = await import('../src/app.js');
 const cloud = await import('../src/services/media/cloudinary.service.js');
-const { default: Product } = await import('../src/models/Product.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
 const { bearer, cloudImage, createAdmin } = await import('./helpers.js');
 const { MAX_IMAGE_SIZE } = await import('../src/middlewares/upload.middleware.js');
 

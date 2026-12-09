@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
-import Product from '../src/models/Product.js';
+import Product from '../src/models/catalog/Product.js';
 
 const ID = () => new mongoose.Types.ObjectId();
 const make = (overrides = {}) =>

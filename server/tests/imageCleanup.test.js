@@ -12,7 +12,7 @@ const cloud = await import('../src/services/media/cloudinary.service.js');
 const { cleanupOrphanImages, SAFETY_MIN_COUNT } = await import('../src/services/media/imageCleanup.service.js');
 const { startImageCleanupJob, formatCleanupResult } = await import('../src/jobs/imageCleanup.job.js');
 const { parseHours } = await import('../src/config/env.js');
-const { default: Product } = await import('../src/models/Product.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
 const { FOLDER, cloudImage, createBrandDoc, createCategoryDoc } = await import('./helpers.js');
 
 const NOW = new Date('2026-11-25T12:00:00Z');

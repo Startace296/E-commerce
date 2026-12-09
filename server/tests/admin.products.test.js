@@ -21,7 +21,7 @@ vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) =>
 
 const { default: app } = await import('../src/app.js');
 const { deleteImages } = await import('../src/services/media/cloudinary.service.js');
-const { default: Product } = await import('../src/models/Product.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
 const { bearer, cloudImage, createAdmin, createBrandDoc, createCategoryDoc, productBody } = await import(
   './helpers.js'
 );

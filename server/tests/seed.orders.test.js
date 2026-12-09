@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import Product from '../src/models/Product.js';
-import Order from '../src/models/Order.js';
-import User from '../src/models/User.js';
+import Product from '../src/models/catalog/Product.js';
+import Order from '../src/models/order/Order.js';
+import User from '../src/models/auth/User.js';
 import { seedCatalog } from '../scripts/seed-catalog.js';
 import { removeSampleOrders, seedSampleOrders, SAMPLE_DOMAIN } from '../scripts/seed-orders-data.js';
 import { getDashboardStats } from '../src/services/admin/stats.service.js';

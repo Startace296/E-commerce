@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { addressSnapshotSchema } from './schemas/address.schema.js';
+import { addressSnapshotSchema } from '../schemas/address.schema.js';
 
 // Trạng thái đơn. Khách chỉ tự hủy được khi đơn còn "pending" (chưa xác nhận).
 export const ORDER_STATUSES = {

@@ -13,8 +13,8 @@ vi.mock('../src/services/mail/mail.service.js', async (importOriginal) => ({
 
 const { default: app } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
-const { default: Order } = await import('../src/models/Order.js');
-const { default: Coupon } = await import('../src/models/Coupon.js');
+const { default: Order } = await import('../src/models/order/Order.js');
+const { default: Coupon } = await import('../src/models/order/Coupon.js');
 const { sendMail } = await import('../src/services/mail/mail.service.js');
 const { autoCancelStaleOrders } = await import('../src/services/order/order.service.js');
 const { verifyResult } = await import('../src/services/payment/momo.service.js');

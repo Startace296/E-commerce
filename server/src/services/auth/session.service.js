@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
-import RefreshToken from '../../models/RefreshToken.js';
-import User from '../../models/User.js';
+import RefreshToken from '../../models/auth/RefreshToken.js';
+import User from '../../models/auth/User.js';
 import AppError from '../../utils/AppError.js';
 import { env } from '../../config/env.js';
 import { generateRefreshToken, hashToken, signAccessToken } from '../../utils/token.js';

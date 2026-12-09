@@ -1,5 +1,5 @@
-import Order, { ORDER_STATUSES } from '../../models/Order.js';
-import User from '../../models/User.js';
+import Order, { ORDER_STATUSES } from '../../models/order/Order.js';
+import User from '../../models/auth/User.js';
 
 // Số liệu cho trang tổng quan admin (MongoDB aggregation).
 //

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import Coupon from '../../models/Coupon.js';
+import Coupon from '../../models/order/Coupon.js';
 import AppError from '../../utils/AppError.js';
 import { escapeRegex } from '../../utils/slugify.js';
 import { formatVnd } from '../../utils/format.js';

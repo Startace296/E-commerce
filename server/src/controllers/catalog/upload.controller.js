@@ -1,6 +1,6 @@
-import { isOwnPublicId, uploadImage } from '../services/media/cloudinary.service.js';
-import { deleteImagesIfUnused } from '../services/catalog/catalog.helpers.js';
-import AppError from '../utils/AppError.js';
+import { isOwnPublicId, uploadImage } from '../../services/media/cloudinary.service.js';
+import { deleteImagesIfUnused } from '../../services/catalog/catalog.helpers.js';
+import AppError from '../../utils/AppError.js';
 
 // POST /api/admin/uploads/images (multipart, field "image") -> { image: { url, publicId } }
 // Ảnh chỉ được gắn vào sản phẩm khi admin bấm Lưu form.

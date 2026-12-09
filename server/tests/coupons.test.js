@@ -7,8 +7,8 @@ vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) 
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Coupon } = await import('../src/models/Coupon.js');
-const { default: Order } = await import('../src/models/Order.js');
+const { default: Coupon } = await import('../src/models/order/Coupon.js');
+const { default: Order } = await import('../src/models/order/Order.js');
 const { computeDiscount, couponState } = await import('../src/services/order/coupon.service.js');
 const { bearer, createAdmin } = await import('./helpers.js');
 const { ADDRESS, createProductWithStock, loginAs, stockOf } = await import('./shop.helpers.js');

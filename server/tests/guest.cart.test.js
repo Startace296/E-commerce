@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
-import Product from '../src/models/Product.js';
+import Product from '../src/models/catalog/Product.js';
 import { createProductWithStock, loginAs } from './shop.helpers.js';
 
 let serum;

@@ -7,7 +7,7 @@ import {
   logoutAll,
   changePassword,
   getMe,
-} from '../controllers/auth.controller.js';
+} from '../controllers/auth/auth.controller.js';
 import { protect } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {

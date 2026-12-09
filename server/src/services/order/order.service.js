@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import Cart from '../../models/Cart.js';
-import Order, { CANCELLABLE_STATUSES, ORDER_STATUSES, ORDER_TRANSITIONS } from '../../models/Order.js';
-import Product from '../../models/Product.js';
+import Cart from '../../models/order/Cart.js';
+import Order, { CANCELLABLE_STATUSES, ORDER_STATUSES, ORDER_TRANSITIONS } from '../../models/order/Order.js';
+import Product from '../../models/catalog/Product.js';
 import AppError from '../../utils/AppError.js';
 import { escapeRegex } from '../../utils/slugify.js';
 import { formatVnd } from '../../utils/format.js';

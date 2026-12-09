@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as c from '../controllers/shop.controller.js';
+import * as c from '../controllers/order/shop.controller.js';
 import { protect } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { couponLimiter, orderLimiter } from '../middlewares/rateLimit.middleware.js';

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
-import Order from '../src/models/Order.js';
-import RefreshToken from '../src/models/RefreshToken.js';
+import Order from '../src/models/order/Order.js';
+import RefreshToken from '../src/models/auth/RefreshToken.js';
 import { bearer, createAdmin, getCookie } from './helpers.js';
 import { ADDRESS, loginAs } from './shop.helpers.js';
 

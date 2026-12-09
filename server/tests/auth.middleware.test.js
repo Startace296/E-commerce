@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { protect, isAdmin } from '../src/middlewares/auth.middleware.js';
 import { errorHandler } from '../src/middlewares/error.middleware.js';
-import User from '../src/models/User.js';
+import User from '../src/models/auth/User.js';
 import { createUser } from './helpers.js';
 
 // App nhỏ chỉ để test middleware độc lập với route thật

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import Product from '../../models/Product.js';
-import Category from '../../models/Category.js';
-import Brand from '../../models/Brand.js';
+import Product from '../../models/catalog/Product.js';
+import Category from '../../models/catalog/Category.js';
+import Brand from '../../models/catalog/Brand.js';
 import AppError from '../../utils/AppError.js';
 import { slugify, escapeRegex } from '../../utils/slugify.js';
 import { PRODUCT_SORTS } from '../../validators/catalog.validator.js';

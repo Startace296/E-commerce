@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import imageSchema from './schemas/image.schema.js';
+import imageSchema from '../schemas/image.schema.js';
 
 export const MAX_REVIEW_IMAGES = 3;
 export const MAX_REVIEW_TEXT = 1000;

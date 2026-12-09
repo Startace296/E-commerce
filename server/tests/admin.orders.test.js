@@ -11,7 +11,7 @@ vi.mock('../src/services/mail/mail.service.js', async (importOriginal) => ({
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Order } = await import('../src/models/Order.js');
+const { default: Order } = await import('../src/models/order/Order.js');
 const { notifyStorefront } = await import('../src/services/catalog/storefront.service.js');
 const { sendMail } = await import('../src/services/mail/mail.service.js');
 const { autoCancelStaleOrders } = await import('../src/services/order/order.service.js');

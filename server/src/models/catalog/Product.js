@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import imageSchema from './schemas/image.schema.js';
-import { slugify } from '../utils/slugify.js';
+import imageSchema from '../schemas/image.schema.js';
+import { slugify } from '../../utils/slugify.js';
 
 export const MAX_IMAGES = 10;
 export const MAX_VARIANTS = 20;

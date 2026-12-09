@@ -1,5 +1,5 @@
-import Brand from '../../models/Brand.js';
-import Product from '../../models/Product.js';
+import Brand from '../../models/catalog/Brand.js';
+import Product from '../../models/catalog/Product.js';
 import AppError from '../../utils/AppError.js';
 import { slugify } from '../../utils/slugify.js';
 import { assertSlugFree, deleteImagesIfUnused, findByIdOr404 } from './catalog.helpers.js';

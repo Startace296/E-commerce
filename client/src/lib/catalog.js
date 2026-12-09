@@ -1,6 +1,6 @@
 // Hằng số + hàm thuần cho trang khách (danh sách, chi tiết). Không gọi API ở đây.
 
-// Bản sao của SKIN_TYPES ở server/src/models/Product.js: thêm loại mới thì sửa cả hai
+// Bản sao của SKIN_TYPES ở server/src/models/catalog/Product.js: thêm loại mới thì sửa cả hai
 export const SKIN_TYPES = {
   dau: "Da dầu",
   kho: "Da khô",

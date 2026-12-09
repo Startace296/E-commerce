@@ -1,6 +1,6 @@
-import Product from '../../models/Product.js';
-import Brand from '../../models/Brand.js';
-import Review from '../../models/Review.js';
+import Product from '../../models/catalog/Product.js';
+import Brand from '../../models/catalog/Brand.js';
+import Review from '../../models/catalog/Review.js';
 import { env } from '../../config/env.js';
 import AppError from '../../utils/AppError.js';
 import { deleteImages, isCloudinaryEnabled, listImages } from './cloudinary.service.js';

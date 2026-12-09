@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
-import User from '../src/models/User.js';
-import RefreshToken from '../src/models/RefreshToken.js';
+import User from '../src/models/auth/User.js';
+import RefreshToken from '../src/models/auth/RefreshToken.js';
 import { createUser, getCookie } from './helpers.js';
 
 const creds = { email: 'pw@test.com', password: 'oldpass123' };

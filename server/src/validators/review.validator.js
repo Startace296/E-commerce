@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { MAX_REVIEW_IMAGES, MAX_REVIEW_TEXT } from '../models/Review.js';
+import { MAX_REVIEW_IMAGES, MAX_REVIEW_TEXT } from '../models/catalog/Review.js';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
