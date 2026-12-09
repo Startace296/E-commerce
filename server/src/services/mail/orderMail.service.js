@@ -98,8 +98,6 @@ export async function sendOrderPlacedEmail(order, user) {
   return sendMail({ to: user.email, ...buildOrderPlacedEmail(order, user) });
 }
 
-// ---------- Cửa hàng trả lời đánh giá ----------
-
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 export function buildReviewReplyEmail({ review, product, user, reply }) {

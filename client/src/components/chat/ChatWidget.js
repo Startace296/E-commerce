@@ -160,7 +160,6 @@ export default function ChatWidget() {
     };
   }, []);
 
-  // Có chữ mới -> cuộn xuống cuối
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;

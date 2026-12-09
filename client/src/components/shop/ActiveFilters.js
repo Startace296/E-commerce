@@ -2,7 +2,6 @@ import Link from "next/link";
 import { SKIN_TYPES, listUrl, toggleIn } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 
-// Các bộ lọc đang bật dạng "chip", bấm ✕ để bỏ từng cái
 export function activeChips(filters, { categories = [], brands = [] } = {}) {
   const nameOf = (list, slug) => list.find((x) => x.slug === slug)?.name || slug;
   const chips = [];

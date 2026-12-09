@@ -16,7 +16,6 @@ export async function logout() {
   await api.post("/auth/logout");
 }
 
-// Thu hồi mọi phiên của user trên mọi thiết bị
 export async function logoutAll() {
   await api.post("/auth/logout-all");
 }

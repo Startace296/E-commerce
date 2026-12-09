@@ -1,8 +1,6 @@
 import User, { MAX_ADDRESSES } from '../../models/auth/User.js';
 import AppError from '../../utils/AppError.js';
 
-// Hồ sơ và sổ địa chỉ của user đang đăng nhập.
-
 async function loadUser(userId) {
   const user = await User.findById(userId);
   if (!user) throw new AppError('Không tìm thấy tài khoản', 404);

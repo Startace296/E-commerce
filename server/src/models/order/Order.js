@@ -112,7 +112,6 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Lịch sử đơn của một user, mới nhất trước
 orderSchema.index({ user: 1, createdAt: -1 });
 // Trang quản lý đơn (lọc theo trạng thái) và job tự hủy đơn "Chờ xác nhận" quá hạn
 orderSchema.index({ status: 1, createdAt: -1 });

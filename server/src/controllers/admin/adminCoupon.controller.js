@@ -2,8 +2,6 @@ import * as coupons from '../../services/order/coupon.service.js';
 import { parseAdminOrderQuery } from '../../validators/order/shop.validator.js';
 import { COUPON_STATES } from '../../validators/order/coupon.validator.js';
 
-// Admin: mã giảm giá. Dữ liệu ghi đã được validate(validateCoupon) làm sạch.
-
 export async function list(req, res) {
   const { page, limit, q } = parseAdminOrderQuery(req.query);
   const state = COUPON_STATES.includes(req.query.state) ? req.query.state : null;

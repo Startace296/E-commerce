@@ -45,7 +45,6 @@ reviewSchema.index({ product: 1, user: 1 }, { unique: true });
 // Trang sản phẩm: đánh giá đang hiện, mới nhất trước, lọc theo số sao
 reviewSchema.index({ product: 1, isHidden: 1, createdAt: -1 });
 reviewSchema.index({ product: 1, isHidden: 1, rating: 1, createdAt: -1 });
-// Trang admin
 reviewSchema.index({ createdAt: -1 });
 
 reviewSchema.set('toJSON', {

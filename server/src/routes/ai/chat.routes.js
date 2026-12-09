@@ -6,7 +6,7 @@ import { validate } from '../../middlewares/validate.middleware.js';
 import { validateChat } from '../../validators/ai/chat.validator.js';
 
 // Trợ lý AI: khách chưa đăng nhập vẫn hỏi được. Đã đăng nhập thì server biết là ai
-// (rate limit theo tài khoản; tool đơn hàng sau này dùng req.user, không tin dữ liệu model gửi).
+// (rate limit theo tài khoản).
 export default Router()
   .get('/status', c.status)
   .post('/', optionalAuth, chatLimiter, validate(validateChat), c.chat);

@@ -32,5 +32,4 @@ export function stubObjectUrl() {
 export const imageFile = (name = "a.png", type = "image/png", size = 1000) =>
   new File([new Uint8Array(size)], name, { type });
 
-// Lỗi axios giả
 export const apiError = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } });

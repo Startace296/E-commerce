@@ -152,8 +152,6 @@ export async function clearCart(userId) {
   return describeCart(null);
 }
 
-// ---------- Giỏ hàng của khách chưa đăng nhập (lưu ở trình duyệt) ----------
-
 /** Xem giỏ của khách chưa đăng nhập: cùng định dạng với getCart, giá / tồn kho đọc mới từ DB */
 export async function previewItems(items) {
   // Dòng giỏ ở trình duyệt chưa có _id: dùng variantId làm id dòng

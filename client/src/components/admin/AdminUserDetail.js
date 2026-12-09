@@ -11,7 +11,6 @@ import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { formatAddress, formatDateTime } from "@/lib/orders";
 
-// Chi tiết người dùng: thông tin, thống kê mua hàng, đơn gần đây, sổ địa chỉ; khóa / mở khóa.
 export default function AdminUserDetail() {
   const { id } = useParams();
   const currentAdminId = useAuthStore((s) => s.user?._id);

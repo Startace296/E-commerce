@@ -52,28 +52,23 @@ router.delete('/products/:id', c.adminDeleteProduct);
 router.post('/uploads/images', requireCloudinary, singleImage('image'), uploadProductImage);
 router.delete('/uploads/images', requireCloudinary, deleteUploadedImage);
 
-// Số liệu tổng quan (dashboard)
 router.get('/stats', adminStatsHandler);
 
-// Người dùng
 router.get('/users', adminListUsersHandler);
 router.get('/users/:id', adminGetUserHandler);
 router.patch('/users/:id/lock', validate(validateUserLock), adminLockUserHandler);
 
-// Đơn hàng
 router.get('/orders', adminListOrders);
 router.get('/orders/:orderNumber', adminGetOrder);
 router.patch('/orders/:orderNumber/status', validate(validateOrderStatus), adminUpdateOrderStatus);
 router.post('/orders/:orderNumber/refund', adminRetryRefund);
 
-// Mã giảm giá
 router.get('/coupons', coupon.list);
 router.post('/coupons', validate(validateCoupon), coupon.create);
 router.put('/coupons/:id', validate(validateCoupon), coupon.update);
 router.patch('/coupons/:id/status', validate(validateCouponStatus), coupon.setStatus);
 router.delete('/coupons/:id', coupon.remove);
 
-// Đánh giá sản phẩm
 router.get('/reviews', adminListReviews);
 router.patch('/reviews/:id/visibility', validate(validateReviewVisibility), adminSetVisibility);
 router.put('/reviews/:id/reply', validate(validateReviewReply), adminReply);

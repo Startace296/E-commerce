@@ -43,7 +43,7 @@ beforeEach(async () => {
 
 const post = (body) => request(app).post('/api/admin/products').set(auth).send(body);
 
-describe('Tiêu chí hoàn thành giai đoạn 2', () => {
+describe('Upload ảnh rồi tạo sản phẩm nhiều dung tích', () => {
   it('admin upload 3 ảnh rồi tạo sản phẩm có 2 dung tích -> lưu đúng vào DB', async () => {
     // 1. Upload 3 ảnh (như form làm: mỗi ảnh 1 request)
     const images = [];
@@ -173,7 +173,7 @@ describe('PUT /api/admin/products/:id', () => {
     return res.body.product;
   }
 
-  it('giai đoạn 4: form cũ (updatedAt khác) không được ghi đè tồn kho vừa bị đơn hàng trừ -> 409', async () => {
+  it('form cũ (updatedAt khác) không được ghi đè tồn kho vừa bị đơn hàng trừ -> 409', async () => {
     const p = await createOne();
     const put = (updatedAt) =>
       request(app)

@@ -3,7 +3,7 @@ import { getProduct, getProductTool, searchProducts, searchProductsTool } from '
 
 // Danh sách tool của trợ lý AI. Mỗi tool: { definition (gửi cho model), run(args, ctx) }.
 // ctx (người dùng đang chat...) do server truyền vào, KHÔNG lấy từ tham số model gửi:
-// model có bị khách lừa thì cũng không đọc được dữ liệu của người khác (dùng ở bước sau).
+// model có bị khách lừa thì cũng không đọc được dữ liệu của người khác.
 // Thêm tool mới: viết hàm + định nghĩa rồi đăng ký vào đây.
 
 const registry = {

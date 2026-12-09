@@ -72,7 +72,6 @@ async function findUserOr404(id) {
   return user;
 }
 
-/** Chi tiết: thông tin, thống kê mua hàng, 5 đơn gần nhất, sổ địa chỉ */
 export async function adminGetUser(id) {
   const user = await findUserOr404(id);
   const [stats, recentOrders] = await Promise.all([

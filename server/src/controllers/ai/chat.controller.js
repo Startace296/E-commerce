@@ -25,15 +25,13 @@ const TOOL_LABELS = {
 let running = 0;
 export const runningChats = () => running;
 
-// GET /api/chat/status: client dùng để quyết định hiện nút chat hay không
 export async function status(req, res) {
   const s = await getAiStatus();
   res.json({ enabled: s.enabled, ready: s.ready });
 }
 
-// POST /api/chat
 export async function chat(req, res) {
-  getProvider(); // AI tắt -> 503
+  getProvider();
   if (running >= env.ai.maxConcurrent) {
     throw new AppError('Trợ lý đang bận trả lời khách khác, bạn thử lại sau vài giây nhé.', 429);
   }

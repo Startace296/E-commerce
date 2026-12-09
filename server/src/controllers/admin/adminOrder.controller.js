@@ -3,8 +3,6 @@ import { sendOrderCancelledEmail } from '../../services/mail/orderMail.service.j
 import { TAGS, notifyStorefront } from '../../services/catalog/storefront.service.js';
 import { parseAdminOrderQuery } from '../../validators/order/shop.validator.js';
 
-// Admin quản lý đơn hàng (router admin đã có protect + isAdmin)
-
 export async function adminListOrders(req, res) {
   res.json(await orders.adminListOrders(parseAdminOrderQuery(req.query)));
 }

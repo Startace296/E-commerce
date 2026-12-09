@@ -27,7 +27,6 @@ function initialValues(product) {
   };
 }
 
-// Form thêm (product = null) / sửa sản phẩm: thông tin chung, nhiều ảnh, nhiều biến thể.
 export default function ProductForm({ product = null }) {
   const router = useRouter();
   const isEdit = Boolean(product);

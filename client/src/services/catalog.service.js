@@ -1,6 +1,5 @@
 import api from "@/lib/api";
 
-// ---------- Danh mục ----------
 export async function adminListCategories() {
   const { data } = await api.get("/admin/categories");
   return data.categories;
@@ -17,7 +16,6 @@ export async function deleteCategory(id) {
   await api.delete(`/admin/categories/${id}`);
 }
 
-// ---------- Thương hiệu ----------
 export async function adminListBrands() {
   const { data } = await api.get("/admin/brands");
   return data.brands;
@@ -34,7 +32,6 @@ export async function deleteBrand(id) {
   await api.delete(`/admin/brands/${id}`);
 }
 
-// ---------- Sản phẩm ----------
 // params: { page, limit, q, status, category, brand, sort } -> { items, page, total, totalPages }
 export async function adminListProducts(params = {}) {
   const { data } = await api.get("/admin/products", { params });
@@ -60,7 +57,6 @@ export async function deleteProduct(id) {
   await api.delete(`/admin/products/${id}`);
 }
 
-// ---------- Ảnh ----------
 // Upload 1 ảnh -> { url, publicId }. onProgress(0..100) để hiện tiến độ.
 export async function uploadImage(file, onProgress) {
   const form = new FormData();
@@ -78,7 +74,6 @@ export async function deleteUploadedImage(publicId) {
   await api.delete("/admin/uploads/images", { data: { publicId } });
 }
 
-// ---------- Dọn ảnh mồ côi ----------
 // Xem trước ảnh trên Cloudinary không còn sản phẩm / thương hiệu nào dùng (không xóa gì)
 export async function previewOrphanImages() {
   const { data } = await api.get("/admin/maintenance/orphan-images");

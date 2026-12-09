@@ -108,7 +108,7 @@ describe('Admin: đổi trạng thái', () => {
     expect(await stockOf(serum)).toBe(8); // giao xong không hoàn kho
   });
 
-  it('giai đoạn 5: Chờ xác nhận -> Đang giao luôn (bỏ qua xác nhận); Đã giao ghi deliveredAt', async () => {
+  it('Chờ xác nhận -> Đang giao luôn (bỏ qua xác nhận); Đã giao ghi deliveredAt', async () => {
     const order = await placeOrder();
     expect((await setStatus(order.orderNumber, { status: 'shipping' })).body.order.status).toBe('shipping');
     expect((await Order.findById(order._id)).deliveredAt).toBeNull();

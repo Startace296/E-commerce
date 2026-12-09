@@ -68,8 +68,6 @@ export const guestCart = {
   },
 };
 
-// ---------- Gộp vào giỏ tài khoản khi đăng nhập ----------
-
 let pendingMerge = null;
 
 /**

@@ -83,8 +83,6 @@ export function validateCancel(body = {}) {
   return reason.length > 300 ? { errors: { reason: 'Lý do tối đa 300 ký tự' }, data: {} } : { errors: {}, data: { reason } };
 }
 
-// ---------- Admin: đơn hàng ----------
-
 // PATCH /api/admin/orders/:orderNumber/status { status, note? }
 export function validateOrderStatus(body = {}) {
   const errors = {};
@@ -110,8 +108,6 @@ export function parseAdminOrderQuery(query = {}) {
     q: typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '',
   };
 }
-
-// ---------- Giỏ hàng của khách chưa đăng nhập (lưu ở trình duyệt) ----------
 
 /**
  * POST /api/cart/preview, /api/cart/merge { items: [{ productId, variantId, quantity }] }
@@ -142,8 +138,6 @@ export function validateCartItems(body = {}, { allowEmpty = false } = {}) {
 }
 export const validateCartPreview = (body) => validateCartItems(body, { allowEmpty: true });
 
-// ---------- Admin: người dùng, thống kê ----------
-
 // PATCH /api/admin/users/:id/lock { locked, reason? }
 export function validateUserLock(body = {}) {
   const errors = {};
@@ -153,7 +147,6 @@ export function validateUserLock(body = {}) {
   return { errors, data: { locked: body.locked, reason } };
 }
 
-// GET /api/admin/users?q=&status=&role=&page=&limit=
 export function parseAdminUserQuery(query = {}) {
   const { page, limit, q } = parseAdminOrderQuery(query);
   return {
@@ -165,7 +158,6 @@ export function parseAdminUserQuery(query = {}) {
   };
 }
 
-// GET /api/admin/stats?months=12
 export function parseStatsQuery(query = {}, allowed = [3, 6, 12, 24]) {
   const months = Number.parseInt(query.months, 10);
   return { months: allowed.includes(months) ? months : 12 };

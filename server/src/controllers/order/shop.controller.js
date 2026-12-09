@@ -7,11 +7,6 @@ import * as coupons from '../../services/order/coupon.service.js';
 import AppError from '../../utils/AppError.js';
 import { parseListQuery } from '../../validators/catalog/catalog.validator.js';
 
-// Giỏ hàng, đơn hàng, mã giảm giá của user đang đăng nhập (mọi route đều qua protect).
-// Dữ liệu ghi đã được validate() làm sạch (xem routes).
-
-// ---------- Giỏ hàng: mọi API trả về toàn bộ giỏ (client cập nhật badge từ count) ----------
-
 export async function getCart(req, res) {
   res.json({ cart: await cart.getCart(req.user._id) });
 }
@@ -28,12 +23,10 @@ export async function removeCartItem(req, res) {
   res.json({ cart: await cart.removeItem(req.user._id, req.params.itemId) });
 }
 
-// Khách chưa đăng nhập: xem giỏ lưu ở trình duyệt (không cần đăng nhập)
 export async function previewCart(req, res) {
   res.json({ cart: await cart.previewItems(req.body.items) });
 }
 
-// Vừa đăng nhập: gộp giỏ ở trình duyệt vào giỏ tài khoản
 export async function mergeCart(req, res) {
   res.json(await cart.mergeItems(req.user._id, req.body.items));
 }
@@ -41,8 +34,6 @@ export async function mergeCart(req, res) {
 export async function clearCart(req, res) {
   res.json({ cart: await cart.clearCart(req.user._id) });
 }
-
-// ---------- Đơn hàng ----------
 
 export async function placeOrder(req, res) {
   const order = await orders.placeOrder(req.user._id, req.body);
@@ -69,7 +60,6 @@ export async function payOrder(req, res) {
   res.json(await payments.retryMomoPayment(req.user._id, req.params.orderNumber));
 }
 
-// Trang thanh toán: mã công khai đang chạy, tính theo giỏ hiện tại của khách
 export async function availableCoupons(req, res) {
   const { subtotal } = await cart.getCart(req.user._id);
   res.json({ coupons: await coupons.availableCoupons({ userId: req.user._id, subtotal }) });

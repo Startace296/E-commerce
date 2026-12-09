@@ -128,7 +128,6 @@ export function defaultVariant(product) {
 
 export const LOW_STOCK = 10;
 
-/** Trạng thái tồn kho để hiển thị */
 export function stockStatus(stock) {
   if (!stock || stock <= 0) return { tone: "out", label: "Hết hàng" };
   if (stock <= LOW_STOCK) return { tone: "low", label: `Chỉ còn ${stock} sản phẩm` };

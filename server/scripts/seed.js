@@ -1,4 +1,4 @@
-// Nhập dữ liệu mẫu: danh mục, thương hiệu, ~40 sản phẩm có biến thể.
+// Nhập dữ liệu mẫu: danh mục, thương hiệu, 42 sản phẩm có biến thể.
 // Dùng: npm run seed              -> thêm/cập nhật theo slug (chạy lại an toàn)
 //       npm run seed -- --reset   -> XÓA toàn bộ sản phẩm, danh mục, thương hiệu rồi seed lại
 import { connectDB, disconnectDB } from '../src/config/db.js';

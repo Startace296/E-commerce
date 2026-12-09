@@ -18,7 +18,7 @@ export const SKIN_TYPES = {
 };
 
 // Biến thể = một lựa chọn mua được của sản phẩm (thường là dung tích: 30ml, 50ml...).
-// Mỗi biến thể có giá và tồn kho riêng. Giữ _id để giỏ hàng/đơn hàng sau này trỏ tới
+// Mỗi biến thể có giá và tồn kho riêng. Giữ _id để giỏ hàng / đơn hàng trỏ tới
 // đúng biến thể; khi sửa sản phẩm, client gửi lại _id của biến thể cũ.
 const variantSchema = new mongoose.Schema({
   name: { type: String, required: [true, 'Vui lòng nhập tên biến thể'], trim: true, maxlength: 50 },
@@ -53,7 +53,7 @@ const productSchema = new mongoose.Schema(
       ],
     },
     isActive: { type: Boolean, default: true },
-    // Số đã bán, dùng cho "Bán chạy". Do hệ thống cập nhật (đơn hàng ở giai đoạn sau),
+    // Số đã bán, dùng cho "Bán chạy". Hệ thống cập nhật khi đặt / hủy đơn,
     // admin không sửa qua form; seed đặt sẵn số mẫu.
     soldCount: { type: Number, default: 0, min: 0 },
 

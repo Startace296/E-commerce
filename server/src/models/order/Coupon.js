@@ -16,7 +16,6 @@ const couponSchema = new mongoose.Schema(
     value: { type: Number, required: true, min: 1 },
     // Chỉ cho percent: giảm tối đa bao nhiêu (null = không giới hạn)
     maxDiscount: { type: Number, min: 0, default: null },
-    // Tạm tính tối thiểu để dùng mã
     minSubtotal: { type: Number, min: 0, default: 0 },
     startsAt: { type: Date, default: null },
     expiresAt: { type: Date, default: null },

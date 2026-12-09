@@ -19,7 +19,6 @@ import {
   statusLabel,
 } from "@/lib/orders";
 
-// Chi tiết đơn cho admin + các nút chuyển trạng thái hợp lệ. Hủy đơn cần xác nhận, hoàn kho.
 export default function AdminOrderDetail() {
   const { orderNumber } = useParams();
   const [order, setOrder] = useState(null);

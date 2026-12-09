@@ -52,7 +52,7 @@ describe('Script seed', () => {
     expect(await Product.countDocuments()).toBe(seed.products.length);
   });
 
-  it('giai đoạn 3: loại da, thành phần, cách dùng, số đã bán', async () => {
+  it('loại da, thành phần, cách dùng, số đã bán', async () => {
     await seedCatalog();
     const skincare = await Category.find({ slug: { $in: ['sua-rua-mat', 'serum', 'kem-chong-nang'] } }, { _id: 1 });
     const missingSkin = await Product.countDocuments({

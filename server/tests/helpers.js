@@ -27,8 +27,6 @@ export function getCookie(res, name) {
   };
 }
 
-// ---------- Catalog ----------
-
 export const FOLDER = 'cosmetics-shop';
 
 export async function createAdmin() {

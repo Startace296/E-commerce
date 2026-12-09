@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 
-// ---- Access token: JWT sống ngắn, verify bằng chữ ký, không cần hỏi DB ----
+// Access token: JWT sống ngắn, verify bằng chữ ký, không cần hỏi DB
 
 export function signAccessToken(userId) {
   return jwt.sign({ id: String(userId) }, env.jwtSecret, { expiresIn: env.accessTokenExpiresIn });
@@ -12,7 +12,7 @@ export function verifyAccessToken(token) {
   return jwt.verify(token, env.jwtSecret);
 }
 
-// ---- Refresh token: chuỗi ngẫu nhiên (không phải JWT), DB chỉ lưu bản hash ----
+// Refresh token: chuỗi ngẫu nhiên (không phải JWT), DB chỉ lưu bản hash
 // Lộ DB cũng không dùng được hash để refresh.
 
 export function generateRefreshToken() {

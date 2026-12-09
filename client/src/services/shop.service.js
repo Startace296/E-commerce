@@ -2,7 +2,7 @@ import api from "@/lib/api";
 
 // Giỏ hàng, đơn hàng, hồ sơ của user đang đăng nhập (cookie httpOnly tự gửi kèm).
 
-// ---------- Giỏ hàng: mọi hàm trả về toàn bộ giỏ { items, count, subtotal, shippingFee, total, canCheckout } ----------
+// Mọi hàm giỏ hàng trả về toàn bộ giỏ { items, count, subtotal, shippingFee, total, canCheckout }
 export async function getCart() {
   const { data } = await api.get("/cart");
   return data.cart;
@@ -30,7 +30,6 @@ export async function removeCartItem(itemId) {
   return data.cart;
 }
 
-// ---------- Đơn hàng ----------
 // -> { order, payUrl?, paymentError? }: đơn MoMo có payUrl để chuyển khách sang trang thanh toán
 export async function placeOrder(body) {
   const { data } = await api.post("/orders", body);
@@ -54,7 +53,6 @@ export async function cancelOrder(orderNumber, reason = "") {
   return data.order;
 }
 
-// ---------- Thanh toán, mã giảm giá ----------
 // -> [{ key, label, enabled }]
 export async function getPaymentMethods() {
   const { data } = await api.get("/payments/methods");
@@ -76,7 +74,6 @@ export async function checkCoupon(code) {
   return data;
 }
 
-// ---------- Hồ sơ, sổ địa chỉ ----------
 export async function updateProfile({ name, phone }) {
   const { data } = await api.patch("/account/profile", { name, phone });
   return data.user;

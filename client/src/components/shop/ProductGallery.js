@@ -3,7 +3,6 @@
 import { useState } from "react";
 import CatalogImage from "@/components/ui/CatalogImage";
 
-// Ảnh lớn + dãy ảnh nhỏ. Bấm ảnh nhỏ hoặc mũi tên để đổi ảnh lớn.
 export default function ProductGallery({ images = [], name }) {
   const [index, setIndex] = useState(0);
   const count = images.length;

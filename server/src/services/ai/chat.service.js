@@ -122,7 +122,7 @@ const callKey = (c) => `${c.name}:${JSON.stringify(c.arguments, Object.keys(c.ar
  *   { type: 'text', text } | { type: 'tool', name, arguments } | { type: 'products', products } | { type: 'done', ... }
  */
 export async function runChat({ messages, ctx = {}, signal, onEvent = () => {} } = {}) {
-  const provider = getProvider(); // AI tắt -> 503
+  const provider = getProvider();
   const history = sanitizeHistory(messages);
   const convo = [{ role: 'system', content: SYSTEM_PROMPT }, ...history];
   const tools = getToolDefinitions();
