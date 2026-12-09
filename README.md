@@ -13,7 +13,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 - **Giai đoạn 5: Admin hoàn chỉnh**
 - **Tính năng nâng cao: đánh giá sản phẩm, mã giảm giá, thanh toán MoMo**
-- **Trợ lý AI tư vấn (đang làm):** bước 1, lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí)
+- **Trợ lý AI tư vấn (đang làm):** bước 1 lớp gọi model chạy trên máy (Ollama + Qwen, miễn phí), bước 2 tool tìm sản phẩm
 
 ---
 
@@ -120,7 +120,7 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `npm run seed` | Nhập dữ liệu mẫu. Chạy lại an toàn: cập nhật theo slug, không tạo bản trùng |
 | `npm run seed:orders` | Tạo 30 khách mẫu + khoảng 165 đơn mẫu trải 12 tháng để dashboard có số liệu (mục 3.36). `npm run seed:orders -- --remove` để xóa. Bị chặn khi `NODE_ENV=production` |
 | `npm run cleanup:images -- --dry-run` | Xem trước ảnh mồ côi trên Cloudinary sẽ bị xóa. Bỏ `--dry-run` để xóa thật (mục 3.17). Cũng làm được bằng nút trên trang `/admin` |
-| `npm run ai:ping` | Hỏi thử trợ lý AI ngay trên terminal: kiểm tra Ollama, model, gọi tool (mục 3.41). `npm run ai:ping -- "câu hỏi"`, thêm `--no-tools` để chỉ xem câu trả lời chữ |
+| `npm run ai:ping` | Hỏi thử trợ lý AI ngay trên terminal: kiểm tra Ollama, model gọi tool gì, chạy tool trên MongoDB và in sản phẩm tìm được (mục 3.41, 3.42). `npm run ai:ping -- "câu hỏi"`; `--no-tools` để chỉ xem câu trả lời chữ; `--no-db` để không chạy tool |
 | `npm run seed --prefix server -- --reset` | **Xóa toàn bộ** sản phẩm, danh mục, thương hiệu rồi nhập lại (bị chặn khi `NODE_ENV=production`) |
 
 ---
@@ -329,7 +329,8 @@ Các trang mới:
 Khách chat hỏi kiểu *"Da dầu, hay mụn, dưới 400k dùng gì?"*, trợ lý gợi ý sản phẩm **có thật, còn hàng** trong shop. Model chạy trên máy bằng **Ollama + Qwen**, không tốn phí. Làm theo từng bước:
 
 - **Bước 1 (xong): lớp gọi model** (mục 3.41). App gọi model qua một lớp trung gian, đổi model / nhà cung cấp chỉ cần sửa biến môi trường hoặc thêm 1 file. Có provider `ollama` (chữ trả về dần dần, gọi tool) và `mock` (cho test và làm giao diện). Tắt AI thì phần còn lại vẫn chạy. Lệnh `npm run ai:ping` để thử ngay trên terminal.
-- Bước 2: tool tìm sản phẩm. Bước 3: vòng lặp gọi tool. Bước 4: API chat + stream. Bước 5: khung chat trên web.
+- **Bước 2 (xong): tool tìm sản phẩm** (mục 3.42). `search_products` và `get_product` đọc sản phẩm thật, chỉ sản phẩm đang bán và còn hàng. **Hiểu được câu hỏi tự nhiên dù model điền chưa đúng chỗ**: "toner da nhạy cảm dưới 400k" tự tách thành danh mục Toner + loại da + giá; "nước hoa hồng" hiểu là Toner; "400k", "1tr" là giá. Không có sản phẩm thì báo rõ và gợi ý ("bỏ giới hạn giá thì có 5 sản phẩm"), không để model bịa.
+- Bước 3: vòng lặp gọi tool. Bước 4: API chat + stream. Bước 5: khung chat trên web.
 
 ### 2.2 Lịch sử commit
 
@@ -484,6 +485,9 @@ Các commit theo thứ tự thời gian:
 | 80 | `feat(server): lớp gọi model AI (Ollama, mock) và lệnh ai:ping` | Mục 3.41 |
 | 81 | `test(server): bộ test cho lớp gọi model AI` | |
 | 82 | `docs: README trợ lý AI bước 1` | |
+| 83 | `feat(server): tool tìm sản phẩm cho trợ lý AI` | Mục 3.42 |
+| 84 | `test(server): bộ test cho tool tìm sản phẩm` | |
+| 85 | `docs: README trợ lý AI bước 2` | |
 
 ---
 
@@ -1186,6 +1190,25 @@ Khách bấm "Thanh toán với MoMo"
 
   Rút ra cho các bước sau: **model nhỏ gọi tool tốt nhưng kiến thức tự do không đáng tin**, nên câu trả lời phải dựa vào dữ liệu thật từ tool (thành phần, loại da, cách dùng của sản phẩm), thẻ sản phẩm hiển thị lấy từ kết quả tool chứ không lấy từ chữ model viết, và cần lọc phần chữ model viết lan ra.
 
+### 3.42 Trợ lý AI: tool tìm sản phẩm
+
+[`tools/index.js`](server/src/services/ai/tools/index.js) · [`products.tool.js`](server/src/services/ai/tools/products.tool.js) · [`productQuery.js`](server/src/services/ai/tools/productQuery.js)
+
+- **Hai tool, chỉ đọc:** `search_products({ query, skinType, category, brand, minPrice, maxPrice, sort })` và `get_product({ slug })`. Chỉ sản phẩm **đang bán và còn hàng**; dung tích hết hàng không được kể. Mô tả tool viết bằng tiếng Việt, ngắn: model nhỏ đọc dễ hơn.
+- **Không tin cách model điền tham số** ([`productQuery.js`](server/src/services/ai/tools/productQuery.js), hàm thuần, test không cần DB). Chạy thật thấy model nhỏ hay: nhét loại da / danh mục / giá vào từ khóa (`"toner da nhạy cảm"`), ghi loại da bằng chữ (`"Da khô"`), ghi giá dạng chuỗi (`"400k"`), điền `minPrice: 0` cho đủ trường, gửi `minPrice = maxPrice` cho "tầm 400k". Nên trước khi tìm:
+  - **Loại da:** nhận key (`dau`), nhãn (`Da dầu`), chỉ phần sau chữ "da" (`dầu`, `nhạy cảm`), tiếng Anh (`oily`).
+  - **Giá:** `400000`, `400` (số dưới 1000 hiểu là nghìn), `"400k"`, `"1tr"`, `"1,5 triệu"`, `"400.000đ"`. Trong câu: "dưới / không quá / tầm X", "trên X", "từ X đến Y". Chỉ nhận số có đơn vị hoặc có từ chỉ giá đứng trước, nên **"SPF50", "200ml", "10%" không bị hiểu là giá**. `0` = không lọc; `min > max` thì đổi chỗ; `min = max` hiểu là ngân sách tối đa.
+  - **Danh mục / thương hiệu:** so với dữ liệu trong DB (bỏ dấu, nguyên cụm từ), cộng bảng cách gọi khác cho danh mục có sẵn ("gel rửa mặt" → Sữa rửa mặt, "chống nắng" → Kem chống nắng). Nhiều cụm cùng khớp thì lấy cụm **xuất hiện sớm nhất, cùng chỗ thì lấy cụm dài hơn**: "nước hoa hồng" là Toner, không phải Nước hoa. Danh mục admin tự thêm vẫn nhận theo tên.
+  - Tham số riêng model điền được ưu tiên; chữ trong từ khóa chỉ điền chỗ còn trống. Phần đã hiểu được bỏ khỏi từ khóa, rồi bỏ từ không mang nghĩa ("cho mình hỏi nên dùng loại nào"). Đã lọc loại da thì bỏ luôn chữ "dầu" còn sót, nếu không chỉ sản phẩm có chữ "dầu" trong tên mới được tìm thấy.
+  - Giá trị không hiểu được (thương hiệu shop không bán...) thì bỏ qua và ghi vào `warnings` để model biết.
+- **Tìm theo từng từ khóa, xếp hạng:** lấy tối đa 100 sản phẩm có ít nhất 1 từ khóa (khớp đầu từ: "niacin" ra "Niacinamide") trong bộ lọc, xếp theo số từ khóa khớp, cùng mức thì bán chạy trước. Tìm cũ của trang danh sách đòi khớp nguyên cụm nên "toner da nhạy cảm" không ra gì.
+- **Không có kết quả đúng ý thì nói rõ, không để model bịa:**
+  - Không sản phẩm nào khớp từ khóa → trả sản phẩm cùng bộ lọc kèm `note` "hãy nói rõ với khách", và `hints` kiểu "bỏ giới hạn giá thì có 1 sản phẩm khớp từ khóa" (shop có serum giảm mụn nhưng 990k).
+  - Không có sản phẩm nào → danh sách rỗng, `note` "không được tự bịa", `hints` thử bỏ từng bộ lọc (giá, loại da, thương hiệu).
+- **Dữ liệu trả về gọn** vì model chạy máy chỉ đọc khoảng 8.000 token: danh sách không có mô tả / thành phần, tối đa 4 dung tích (có giới hạn giá thì dung tích vừa túi tiền kể trước), 5 sản phẩm dưới 2.500 ký tự. Chi tiết sản phẩm cắt mô tả / thành phần / cách dùng còn 400–500 ký tự. Có `slug`, `url`, `image` để giao diện vẽ thẻ sản phẩm từ dữ liệu thật.
+- **`get_product`:** model có thể gửi tên thay cho slug, nên thử slug trước, rồi tìm theo **nguyên từ** của tên. Chỉ gần giống ("khong-co" so với "không cồn") thì báo không tìm thấy, không đoán bừa.
+- **`runTool()` không bao giờ throw:** tool không tồn tại (liệt kê tool dùng được), tham số hỏng (provider đổi thành `null`), lỗi 4xx của tool, tất cả trả về `{ ok: false, error }` để model đọc rồi tự sửa hoặc xin lỗi khách. Lỗi hệ thống (DB) chỉ trả câu chung chung, chi tiết ghi log. Tham số `ctx` (người đang chat) do server truyền vào, không lấy từ model, chuẩn bị cho tool đơn hàng sau này.
+
 ---
 
 ## 4. Danh sách API
@@ -1306,7 +1329,8 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   │                        # cart, order, account, pricing (phí giao hàng), storefront, mail, orderMail,
 │   │   │                        # adminUser, stats (số liệu dashboard), coupon, momo (gọi API MoMo),
 │   │   │                        # payment (thanh toán, hoàn tiền), review,
-│   │   │                        # ai/provider + ai/providers/* (lớp gọi model: ollama, mock)
+│   │   │                        # ai/provider + ai/providers/* (lớp gọi model: ollama, mock),
+│   │   │                        # ai/tools/* (tool của trợ lý: tìm sản phẩm, xem chi tiết)
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
 │   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order, Coupon, Review
 │   │   └── utils/               # AppError, token, cookie, slugify, transaction, search (từ khóa tìm người dùng)
@@ -1336,7 +1360,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (418 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (461 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1351,6 +1375,7 @@ npm test --prefix client     # chỉ client
   - Mã công khai (chỉ mã đang áp dụng, số giảm theo giỏ, lý do chưa đủ đơn / hết lượt, thứ tự, không lộ `usedCount`) và trả lời đánh giá (phân quyền, hiện công khai + cho người viết + admin, sửa, xóa, không đổi `updatedAt`, không lộ admin, quá dài `400`).
   - Email trả lời đánh giá (lần đầu mới gửi, sửa / xóa không gửi, xóa rồi trả lời lại thì gửi, escape HTML, link về mục đánh giá, SMTP lỗi vẫn lưu) và thống kê mã giảm giá (số lần dùng, tiền đã giảm, doanh số, không tính đơn hủy / ngoài khoảng, thứ tự, chưa có đơn dùng mã).
   - Trợ lý AI, lớp gọi model (`fetch` giả, không gọi Ollama thật): đọc `AI_PROVIDER` (trống / off / hoa thường / giá trị lạ), tắt thì `503`, chọn đúng provider; request gửi Ollama (model, stream, `num_ctx`, `keep_alive`, có / không tool); chuyển định dạng tin nhắn gọi tool và kết quả tool; **ghép chữ khi một dòng JSON bị cắt giữa 2 mẩu dữ liệu**, dòng cuối không xuống dòng, dòng hỏng bị bỏ qua; tham số tool là object / chuỗi JSON / chuỗi hỏng, tự tạo id; Ollama chưa chạy `503`, chưa tải model `503` kèm lệnh pull, quá giờ `504`, lỗi HTTP / lỗi giữa stream `502`, khách tự hủy không bị đổi thành lỗi; đổi model / địa chỉ không cần sửa code; kiểm tra trạng thái (có model, tag `:latest`, chưa có model, Ollama chưa chạy); mock (câu mẫu hiện dần, kịch bản xếp sẵn, ghi lại các lần gọi, kịch bản lỗi).
+  - Trợ lý AI, tool tìm sản phẩm (chạy trên **42 sản phẩm seed thật**): đọc loại da (key / nhãn / chỉ "dầu" / tiếng Anh), giá ("400k", "1tr", "1,5 triệu", "400.000đ", số nhỏ là nghìn), khoảng giá trong câu, **không hiểu nhầm SPF50 / 200ml / 10% là giá**; gỡ loại da / danh mục / thương hiệu / giá khỏi từ khóa, tham số riêng được ưu tiên, **"nước hoa hồng" là Toner chứ không phải Nước hoa**, "son" phải là nguyên từ, danh mục admin tự thêm, "Ordinary" thiếu "The"; giá 0 / min = max / min > max; câu hỏi mẫu (đúng danh mục, loại da, giá, không lọt sữa rửa mặt da khô); dung tích vừa túi tiền kể trước; xếp theo số từ khóa khớp; không khớp từ khóa thì gợi ý cùng bộ lọc + "bỏ giới hạn giá thì có 1 sản phẩm khớp"; không có kết quả thì gợi ý bỏ bộ lọc; không trả sản phẩm ẩn / hết hàng / dung tích hết hàng; dữ liệu gọn (dưới 2.500 ký tự cho 5 sản phẩm); số lượng mặc định / tối đa; sắp xếp; ký tự đặc biệt không làm lỗi truy vấn; chi tiết sản phẩm (cắt văn bản dài, còn hàng từng dung tích, tên thay slug, **không đoán bừa khi chỉ gần giống**, sản phẩm ẩn 404); tool lạ, tham số hỏng, lỗi hệ thống không lộ chi tiết.
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
 - **Client (272 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
