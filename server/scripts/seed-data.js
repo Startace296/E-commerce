@@ -29,7 +29,7 @@ export const brands = [
 ];
 
 // [tên, brand, category, [[biến thể, giá, tồn kho, giá gốc?], ...], [loại da]]
-// Loại da: key trong SKIN_TYPES (server/src/models/Product.js); [] = không dành riêng cho da
+// Loại da: key trong SKIN_TYPES (server/src/models/catalog/Product.js); [] = không dành riêng cho da
 export const products = [
   ['Sữa rửa mặt tạo bọt Effaclar cho da dầu mụn', 'lrp', 'srm', [['200ml', 395000, 40], ['400ml', 595000, 25]], ['dau', 'hon-hop']],
   ['Gel rửa mặt Toleriane Hydrating Gentle Cleanser', 'lrp', 'srm', [['200ml', 380000, 30], ['400ml', 560000, 12]], ['nhay-cam', 'kho', 'thuong']],

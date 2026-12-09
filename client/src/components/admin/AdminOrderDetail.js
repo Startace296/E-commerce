@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import OrderStatusBadge from "@/components/orders/OrderStatusBadge";
 import CatalogImage from "@/components/ui/CatalogImage";
-import { adminGetOrder, adminUpdateOrderStatus } from "@/services/adminOrder.service";
+import { adminGetOrder, adminRetryRefund, adminUpdateOrderStatus } from "@/services/adminOrder.service";
+import { PaymentStatusBadge } from "@/components/orders/OrderDetail";
 import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
@@ -40,7 +41,11 @@ export default function AdminOrderDetail() {
   const change = async (status) => {
     if (
       status === "cancelled" &&
-      !window.confirm(`Hủy đơn ${order.orderNumber}? Hàng sẽ được hoàn lại kho và khách nhận email thông báo.`)
+      !window.confirm(
+        `Hủy đơn ${order.orderNumber}? Hàng sẽ được hoàn lại kho và khách nhận email thông báo.${
+          order.payment?.status === "paid" && order.paymentMethod === "momo" ? " Khách đã thanh toán MoMo: tiền sẽ được hoàn tự động." : ""
+        }`
+      )
     ) {
       return;
     }
@@ -71,8 +76,27 @@ export default function AdminOrderDetail() {
     );
   }
 
-  const next = ORDER_TRANSITIONS[order.status] ?? [];
   const a = order.shippingAddress;
+  const isMomo = order.paymentMethod === "momo";
+  const paymentStatus = order.payment?.status ?? "unpaid";
+  // Đơn MoMo chưa thanh toán: chỉ hủy được (server cũng chặn), các bước khác chờ khách trả tiền
+  const unpaidMomo = isMomo && order.status === "pending" && paymentStatus === "unpaid";
+  const next = (ORDER_TRANSITIONS[order.status] ?? []).filter((s) => !unpaidMomo || s === "cancelled");
+
+  const retryRefund = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await adminRetryRefund(order.orderNumber);
+      setOrder(updated);
+      setNotice(updated.payment?.status === "refunded" ? "Đã hoàn tiền qua MoMo" : "Hoàn tiền vẫn chưa thành công");
+    } catch (err) {
+      setError(parseApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -98,6 +122,29 @@ export default function AdminOrderDetail() {
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </p>
+      )}
+
+      {unpaidMomo && (
+        <p role="note" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Đơn đang chờ khách thanh toán MoMo (hạn {formatDateTime(order.payment?.expiresAt)}). Chỉ xác nhận được sau khi khách thanh toán; quá hạn đơn tự hủy.
+        </p>
+      )}
+      {paymentStatus === "refund_failed" && (
+        <section className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm" aria-label="Hoàn tiền">
+          <p className="font-semibold text-red-800">Hoàn tiền MoMo thất bại</p>
+          <p className="mt-1 text-red-800">{order.payment.lastError}</p>
+          <p className="mt-1 text-xs text-red-700">
+            Thử lại, hoặc hoàn tiền thủ công trên trang MoMo Business theo mã giao dịch {order.payment.transId}.
+          </p>
+          <button
+            type="button"
+            onClick={retryRefund}
+            disabled={busy}
+            className="mt-3 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            Thử hoàn tiền lại
+          </button>
+        </section>
       )}
 
       {next.length > 0 && (
@@ -156,12 +203,18 @@ export default function AdminOrderDetail() {
               <dt className="text-zinc-600">Tạm tính</dt>
               <dd>{formatPrice(order.subtotal)}</dd>
             </div>
+            {order.discount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Giảm giá{order.coupon?.code ? ` (${order.coupon.code})` : ""}</dt>
+                <dd>-{formatPrice(order.discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-zinc-600">Phí giao hàng</dt>
               <dd>{order.shippingFee === 0 ? "Miễn phí" : formatPrice(order.shippingFee)}</dd>
             </div>
             <div className="flex justify-between text-base font-semibold">
-              <dt>Tổng cộng (thu khi giao)</dt>
+              <dt>{isMomo ? "Tổng cộng" : "Tổng cộng (thu khi giao)"}</dt>
               <dd className="text-rose-700">{formatPrice(order.total)}</dd>
             </div>
           </dl>
@@ -179,6 +232,15 @@ export default function AdminOrderDetail() {
             <p className="text-zinc-600">{formatAddress(a)}</p>
             <h2 className="mt-4 font-semibold">Thanh toán</h2>
             <p className="text-zinc-600">{PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}</p>
+            <p className="mt-1" data-testid="admin-payment-status">
+              <PaymentStatusBadge status={paymentStatus} />
+            </p>
+            {order.payment?.transId && (
+              <p className="mt-1 text-xs text-zinc-500">
+                Mã giao dịch MoMo: <span className="font-mono">{order.payment.transId}</span>
+                {order.payment.paidAt ? ` · ${formatDateTime(order.payment.paidAt)}` : ""}
+              </p>
+            )}
             {order.note && (
               <>
                 <h2 className="mt-4 font-semibold">Ghi chú của khách</h2>

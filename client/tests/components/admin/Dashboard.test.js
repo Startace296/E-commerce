@@ -70,6 +70,15 @@ describe("AdminDashboard", () => {
 
     expect(screen.getByTestId("status-count-pending")).toHaveTextContent("2");
     expect(screen.getByTestId("status-count-pending").closest("a")).toHaveAttribute("href", "/admin/orders?status=pending");
+    // Mã giảm giá: tóm tắt + bảng theo số lần dùng
+    expect(screen.getByTestId("coupon-orders")).toHaveTextContent("12");
+    expect(screen.getByText("15% số đơn")).toBeInTheDocument();
+    expect(screen.getByTestId("coupon-discount")).toHaveTextContent("1.450.000");
+    expect(screen.getByTestId("coupon-sales")).toHaveTextContent("9,8 tr");
+    const couponRows = screen.getAllByTestId("coupon-stat-row");
+    expect(couponRows[0]).toHaveTextContent("GIAM10");
+    expect(couponRows[1].querySelector("[style]").style.width).toBe("50%");
+    expect(screen.getByRole("link", { name: "Quản lý mã →" })).toHaveAttribute("href", "/admin/coupons");
     // Thẻ cửa hàng vẫn còn
     expect(screen.getByTestId("stat-products")).toHaveTextContent("42");
   });
@@ -90,11 +99,13 @@ describe("AdminDashboard", () => {
       statsOf(6, {
         revenueByMonth: statsOf(6).revenueByMonth.map((m) => ({ ...m, revenue: 0, orders: 0 })),
         topProducts: [],
+        coupons: { orders: 0, eligibleOrders: 0, discount: 0, sales: 0, top: [] },
       })
     );
     render(<AdminDashboard />);
     expect(await screen.findByText("Chưa có doanh thu trong khoảng thời gian này.")).toBeInTheDocument();
     expect(screen.getByText("Chưa có đơn hàng trong khoảng thời gian này.")).toBeInTheDocument();
+    expect(screen.getByText("Chưa có đơn nào dùng mã giảm giá trong khoảng thời gian này.")).toBeInTheDocument();
   });
 
   it("API lỗi -> hiện thông báo", async () => {
@@ -301,6 +312,8 @@ describe("Người dùng: phân trang, tìm kiếm phía server, bộ lọc trê
     expect(screen.getByText("Hoa")).toBeInTheDocument();
     expect(screen.queryByText("Đang tải...")).not.toBeInTheDocument();
     expect(screen.getByRole("table").parentElement).toHaveAttribute("aria-busy", "true");
+    // Tóm tắt vẫn khớp với bảng đang thấy (không ghép số trang mới với tổng cũ)
+    expect(screen.getByTestId("pagination-summary")).toHaveTextContent("Hiển thị 1–20 trong 800");
     await act(async () => resolveNext(page({ page: 2, items: [{ ...page().items[0], _id: "u9", name: "Mai" }] })));
     expect(await screen.findByText("Mai")).toBeInTheDocument();
     expect(screen.getByRole("table").parentElement).toHaveAttribute("aria-busy", "false");

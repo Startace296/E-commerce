@@ -86,6 +86,22 @@ export const orderLimiter = createLimiter({
   message: 'Bạn đặt hàng quá nhiều lần. Vui lòng thử lại sau ít phút.',
 });
 
+// Thử mã giảm giá: 20 lần / 10 phút / tài khoản -> chống dò mã
+export const couponLimiter = createLimiter({
+  windowMs: 10 * MIN,
+  limit: 20,
+  keyGenerator: (req) => `coupon|${req.user?._id}`,
+  message: 'Bạn thử mã giảm giá quá nhiều lần. Vui lòng thử lại sau ít phút.',
+});
+
+// Viết đánh giá / upload ảnh đánh giá: 30 lần / giờ / tài khoản
+export const reviewLimiter = createLimiter({
+  windowMs: 60 * MIN,
+  limit: 30,
+  keyGenerator: (req) => `review|${req.user?._id}`,
+  message: 'Bạn thao tác đánh giá quá nhiều lần. Vui lòng thử lại sau.',
+});
+
 // Dùng trong test để mỗi test bắt đầu với bộ đếm sạch
 export async function resetRateLimits() {
   await Promise.all(stores.map((s) => s.resetAll()));

@@ -12,6 +12,7 @@ Website bán mỹ phẩm, viết theo dạng monorepo:
 - **Giai đoạn 3: Phía khách xem sản phẩm**
 - **Giai đoạn 4: Giỏ hàng và Đặt hàng**
 - **Giai đoạn 5: Admin hoàn chỉnh**
+- **Tính năng nâng cao: đánh giá sản phẩm, mã giảm giá, thanh toán MoMo**
 
 ---
 
@@ -86,7 +87,11 @@ npm run make-admin --prefix server -- email@cua-ban.com --revoke   # hạ về u
 | `REVALIDATE_SECRET` | *(trống)* | Khóa bí mật, **giống hệt** biến cùng tên ở client, tối thiểu 16 ký tự. Trống thì trang khách tự cập nhật sau khoảng 1 phút |
 | `MONGO_TRANSACTIONS` | `auto` | `auto`: đặt / hủy đơn dùng transaction nếu MongoDB hỗ trợ (replica set, Atlas). `off`: luôn tắt (mục 3.33) |
 | `ORDER_AUTO_CANCEL_HOURS` | `72` | Tự hủy đơn "Chờ xác nhận" quá số giờ này (hoàn kho, gửi email). `0` = tắt (mục 3.30) |
-| `ORDER_AUTO_CANCEL_INTERVAL_MINUTES` | `60` | Chu kỳ kiểm tra đơn quá hạn (phút) |
+| `ORDER_AUTO_CANCEL_INTERVAL_MINUTES` | `10` | Chu kỳ kiểm tra đơn quá hạn (phút), gồm cả đơn MoMo quá hạn thanh toán |
+| `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` | *(trống)* | Khóa MoMo. **Trống 1 trong 3 thì tắt MoMo**, khách chỉ thấy COD. Chạy thử: dùng khóa test công khai của MoMo ghi trong `server/.env.example` (mục 3.39) |
+| `MOMO_ENDPOINT` | `https://test-payment.momo.vn` | Môi trường thử của MoMo. Production: `https://payment.momo.vn` |
+| `MOMO_IPN_URL` | `PUBLIC_SITE_URL/api/payments/momo/ipn` | Địa chỉ MoMo gọi về báo kết quả, phải truy cập được từ Internet |
+| `PAYMENT_TIMEOUT_MINUTES` | `30` | Quá số phút này chưa thanh toán MoMo thì đơn tự hủy, hoàn kho |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | *(trống)*, `587`, `false` | Máy chủ gửi email. **Để trống `SMTP_HOST` thì không gửi email**, chỉ ghi log (mục 3.31) |
 | `MAIL_FROM` | `Cosmetics Shop <no-reply@cosmetics-shop.local>` | Người gửi hiển thị trong email |
 | `PUBLIC_SITE_URL` | `http://localhost:3000` | Địa chỉ web khách mở được, dùng cho link "Xem đơn hàng" trong email |
@@ -283,6 +288,34 @@ Các trang mới:
 - Đang tải trang mới thì giữ bảng cũ (làm mờ), không nháy "Đang tải...".
 - Người dùng tạo từ trước tự được bổ sung từ khóa khi server khởi động, không cần chạy lệnh gì.
 
+#### Tính năng nâng cao
+
+**Mã giảm giá** (`/admin/coupons`, mục 3.38):
+
+- Admin tạo mã giảm theo % (có mức giảm tối đa) hoặc giảm số tiền; đặt đơn tối thiểu, thời gian bắt đầu / hết hạn, tổng số lượt, số lượt mỗi khách; tắt / bật, sửa, xóa (mã chưa ai dùng).
+- Khách nhập mã ở trang thanh toán, thấy ngay số tiền được giảm và lý do nếu mã không dùng được (hết hạn, hết lượt, chưa đủ đơn tối thiểu...).
+- Server tự tính số tiền giảm, không tin số client gửi. Hai khách cùng dùng lượt cuối thì chỉ một người được. Hủy đơn thì trả lại lượt.
+- **Mã công khai:** admin bật "Hiện ở trang thanh toán" thì mã hiện trong mục "Mã có thể dùng": khách thấy số tiền được giảm với giỏ hiện tại (hoặc lý do chưa dùng được, ví dụ "Mua thêm 150.000 ₫"), bấm "Dùng" là áp mã, không cần gõ. Mã không bật thì là mã riêng, ai biết mã mới dùng được.
+
+**Thanh toán MoMo** (mục 3.39):
+
+- Khách chọn "Ví MoMo / thẻ ATM qua MoMo" ở trang thanh toán, được chuyển sang trang MoMo (ví MoMo, QR ngân hàng, thẻ ATM, thẻ quốc tế), thanh toán xong quay về trang shop.
+- Đơn được giữ hàng 30 phút để khách thanh toán; quá hạn thì tự hủy, hoàn kho. Khách đóng trang giữa chừng thì vào trang đơn bấm "Thanh toán với MoMo" để thanh toán lại.
+- Admin chỉ xác nhận được đơn MoMo **đã thanh toán**. Hủy đơn đã thanh toán (khách hủy, admin hủy, quá hạn) thì **tự hoàn tiền** qua MoMo; hoàn tiền lỗi thì admin bấm thử lại.
+- Đã chạy thử thật trên MoMo sandbox: thanh toán bằng thẻ ATM test, MoMo chuyển về shop, đơn chuyển sang "Đã thanh toán" với mã giao dịch của MoMo.
+
+**Đánh giá sản phẩm** (mục 3.40):
+
+- Khách đã nhận hàng (đơn "Đã giao") đánh giá 1–5 sao, kèm nhận xét và tối đa 3 ảnh; sửa / xóa được đánh giá của mình. Trang đơn hàng có link "Đánh giá sản phẩm".
+- Trang sản phẩm: điểm trung bình, số đánh giá, phân bố từng mức sao, lọc theo sao / có ảnh, xem thêm. Thẻ sản phẩm hiện sao; sắp xếp "Đánh giá cao".
+- Admin (`/admin/reviews`): xem, lọc, tìm; **ẩn đánh giá vi phạm** kèm lý do (không hiện, không tính điểm, người viết thấy lý do), hiện lại.
+- **Admin trả lời đánh giá** (sửa, xóa được): câu trả lời hiện ngay dưới đánh giá trên trang sản phẩm, ghi "Phản hồi từ Cosmetics Shop". **Lần đầu trả lời thì gửi email báo khách** (kèm đánh giá của khách, câu trả lời, link về mục đánh giá); sửa câu trả lời thì không gửi lại.
+
+**Quản lý đơn và dashboard:**
+
+- Trang đơn hàng admin dùng **phân trang có số trang, chọn 20 / 50 / 100 đơn mỗi trang, tự tìm khi gõ, bộ lọc nằm trên URL** (`/admin/orders?status=delivered&q=0912&page=2`), giống trang người dùng (mục 3.37). Đơn MoMo hiện thêm "đã trả / chưa trả".
+- Dashboard có mục **Mã giảm giá** theo khoảng thời gian đang chọn: số đơn dùng mã (và % trên tổng đơn), tổng tiền đã giảm, doanh số các đơn dùng mã, top 5 mã dùng nhiều nhất (lượt dùng, tiền đã giảm, doanh số).
+
 ### 2.2 Lịch sử commit
 
 Các commit theo thứ tự thời gian:
@@ -398,13 +431,35 @@ Các commit theo thứ tự thời gian:
 | 57 | `test(client): bộ test cho phân trang, tìm kiếm, bộ lọc trên URL` | |
 | 58 | `docs: README phân trang và tìm kiếm người dùng` | |
 
+**Tính năng nâng cao** (nhánh `feature/danh-gia-giam-gia-momo`):
+
+| # | Commit | Nội dung |
+|---|---|---|
+| 59 | `feat(server): mã giảm giá` | Mục 3.38 |
+| 60 | `feat(server): thanh toán MoMo, hoàn tiền, hủy đơn quá hạn thanh toán` | Mục 3.39 |
+| 61 | `feat(server): đánh giá sản phẩm` | Mục 3.40 |
+| 62 | `test(server): bộ test cho mã giảm giá, MoMo, đánh giá` | |
+| 63 | `feat(client): mã giảm giá, thanh toán MoMo, đánh giá sản phẩm` | Trang thanh toán, `/checkout/momo-return`, trang đơn, trang sản phẩm, `/admin/coupons`, `/admin/reviews` |
+| 64 | `test(client): bộ test cho mã giảm giá, MoMo, đánh giá` | |
+| 65 | `docs: README tính năng nâng cao` | |
+| 66 | `feat(server): mã giảm giá công khai, admin trả lời đánh giá` | |
+| 67 | `test(server): bộ test cho mã công khai, trả lời đánh giá` | |
+| 68 | `feat(client): chọn mã ở trang thanh toán, trả lời đánh giá` | |
+| 69 | `test(client): bộ test cho mã công khai, trả lời đánh giá` | |
+| 70 | `docs: README mã công khai, trả lời đánh giá` | |
+| 71 | `feat(server): email báo khách khi cửa hàng trả lời đánh giá, thống kê mã giảm giá` | |
+| 72 | `test(server): bộ test cho email trả lời đánh giá, thống kê mã giảm giá` | |
+| 73 | `feat(client): phân trang và bộ lọc trên URL cho trang đơn admin, thống kê mã giảm giá` | |
+| 74 | `test(client): bộ test cho trang đơn admin, thống kê mã giảm giá` | |
+| 75 | `docs: README email trả lời đánh giá, trang đơn admin, thống kê mã` | |
+
 ---
 
 ## 3. Cách hoạt động của từng tính năng
 
 ### 3.1 Model User và mật khẩu
 
-[`server/src/models/User.js`](server/src/models/User.js)
+[`server/src/models/auth/User.js`](server/src/models/auth/User.js)
 
 - Các trường: `name`, `email` (không trùng, tự chuyển chữ thường), `password`, `role` (`user` | `admin`), `passwordChangedAt`.
 - **Mật khẩu được băm bằng bcrypt** (10 vòng) trong hook `pre('save')`. Database không bao giờ lưu mật khẩu gốc.
@@ -419,7 +474,7 @@ Mỗi request đi qua các lớp:
 route → rate limit → validate → controller → auth.service → model
 ```
 
-- **Validate** ([`validate.middleware.js`](server/src/middlewares/validate.middleware.js) + [`auth.validator.js`](server/src/validators/auth.validator.js)): chỉ nhận giá trị kiểu chuỗi, nên chặn được NoSQL injection kiểu `{"$ne": null}`. Email được trim và chuyển chữ thường, field lạ bị bỏ. Sai thì trả `400` kèm lỗi theo từng field để form hiển thị đúng chỗ.
+- **Validate** ([`validate.middleware.js`](server/src/middlewares/validate.middleware.js) + [`auth.validator.js`](server/src/validators/auth/auth.validator.js)): chỉ nhận giá trị kiểu chuỗi, nên chặn được NoSQL injection kiểu `{"$ne": null}`. Email được trim và chuyển chữ thường, field lạ bị bỏ. Sai thì trả `400` kèm lỗi theo từng field để form hiển thị đúng chỗ.
 - **Đăng ký**: email trùng thì trả `409`. Server bỏ qua `role` client gửi lên, nên **không ai tự đăng ký làm admin được**.
 - **Đăng nhập**: sai mật khẩu và email không tồn tại trả **cùng một thông báo** `401`, để người ngoài không dò được email nào đã đăng ký.
 - Thành công thì server đặt cookie phiên (xem 3.4) và chỉ trả `{ user }`, **không trả token trong body**.
@@ -459,7 +514,7 @@ Trình duyệt gọi `/api/*` trên chính domain của Next. Next chuyển ti�
 | Cookie | `accessToken` | `refreshToken` |
 | Ai kiểm tra | `protect`: kiểm tra chữ ký, không cần hỏi database | `POST /auth/refresh`: đối chiếu với collection `refreshtokens` |
 
-Phần xử lý nằm ở [`server/src/services/session.service.js`](server/src/services/session.service.js).
+Phần xử lý nằm ở [`server/src/services/auth/session.service.js`](server/src/services/auth/session.service.js).
 
 **Luồng hoạt động:**
 
@@ -557,7 +612,7 @@ variants: [
 
 ### 3.12 Slug và SKU
 
-[`server/src/services/product.service.js`](server/src/services/product.service.js)
+[`server/src/services/catalog/product.service.js`](server/src/services/catalog/product.service.js)
 
 - **Slug** sinh từ tên bằng [`slugify`](server/src/utils/slugify.js): bỏ dấu tiếng Việt, đổi `đ` thành `d`. "Kem Chống Nắng 50ml" thành `kem-chong-nang-50ml`.
   - Danh mục / thương hiệu: slug luôn theo tên, nên hai tên chỉ khác hoa thường hoặc dấu bị báo trùng (`409`).
@@ -567,14 +622,14 @@ variants: [
 ### 3.13 API công khai và API admin
 
 - **Công khai** (`/api/categories`, `/api/brands`, `/api/products`): không cần đăng nhập, **chỉ trả sản phẩm đang bán** (`isActive`). Lọc theo **slug** danh mục / thương hiệu, tìm theo tên, sắp xếp, phân trang (tối đa 48 / trang).
-- **Admin** (`/api/admin/*`): router gắn `protect, isAdmin` **một lần ở đầu** ([`admin.routes.js`](server/src/routes/admin.routes.js)), nên không route admin nào bị quên kiểm tra quyền. Admin thấy cả sản phẩm đang ẩn và số sản phẩm của mỗi danh mục / thương hiệu.
-- **Validate** ([`catalog.validator.js`](server/src/validators/catalog.validator.js)): chỉ giữ field cho phép (client không tự đặt được `minPrice`, `totalStock`...). Lỗi theo field có dạng `variants.0.price`, `images.2` để form hiện đúng ô. Query danh sách dạng object (`?q[$regex]=...`) bị bỏ qua, chống NoSQL injection.
+- **Admin** (`/api/admin/*`): router gắn `protect, isAdmin` **một lần ở đầu** ([`admin.routes.js`](server/src/routes/admin/admin.routes.js)), nên không route admin nào bị quên kiểm tra quyền. Admin thấy cả sản phẩm đang ẩn và số sản phẩm của mỗi danh mục / thương hiệu.
+- **Validate** ([`catalog.validator.js`](server/src/validators/catalog/catalog.validator.js)): chỉ giữ field cho phép (client không tự đặt được `minPrice`, `totalStock`...). Lỗi theo field có dạng `variants.0.price`, `images.2` để form hiện đúng ô. Query danh sách dạng object (`?q[$regex]=...`) bị bỏ qua, chống NoSQL injection.
 - **Không xóa được danh mục / thương hiệu còn sản phẩm** (`409`), tránh sản phẩm trỏ tới thứ không tồn tại.
 - **Ẩn sản phẩm** (`PATCH .../status`) thay vì xóa khi chỉ muốn tạm ngừng bán.
 
 ### 3.14 Upload ảnh lên Cloudinary
 
-[`cloudinary.service.js`](server/src/services/cloudinary.service.js) · [`upload.middleware.js`](server/src/middlewares/upload.middleware.js) · [`ImageUploader`](client/src/components/admin/ImageUploader.js)
+[`cloudinary.service.js`](server/src/services/media/cloudinary.service.js) · [`upload.middleware.js`](server/src/middlewares/upload.middleware.js) · [`ImageUploader`](client/src/components/admin/ImageUploader.js)
 
 ```
 Admin chọn 3 ảnh ──► kiểm tra loại + dung lượng ở trình duyệt
@@ -626,7 +681,7 @@ Bấm "Thêm sản phẩm" ──► POST /api/admin/products { images: [...], v
 
 ### 3.17 Dọn ảnh mồ côi trên Cloudinary
 
-[`imageCleanup.service.js`](server/src/services/imageCleanup.service.js) · [`imageCleanup.job.js`](server/src/jobs/imageCleanup.job.js) · [`scripts/cleanup-images.js`](server/scripts/cleanup-images.js)
+[`imageCleanup.service.js`](server/src/services/media/imageCleanup.service.js) · [`imageCleanup.job.js`](server/src/jobs/imageCleanup.job.js) · [`scripts/cleanup-images.js`](server/scripts/cleanup-images.js)
 
 **Ảnh mồ côi** là ảnh nằm trong `CLOUDINARY_FOLDER` nhưng không sản phẩm (kể cả sản phẩm đang ẩn) hay thương hiệu nào dùng. Ví dụ: admin upload ảnh rồi đóng tab không lưu, hoặc lần xóa ảnh trước đó bị lỗi mạng.
 
@@ -695,7 +750,7 @@ next/image cần 640px ──► loader chèn biến đổi ngay sau /upload/
 
 ### 3.19 Lọc, sắp xếp, sản phẩm liên quan (server)
 
-[`product.service.js`](server/src/services/product.service.js) · [`parseListQuery`](server/src/validators/catalog.validator.js)
+[`product.service.js`](server/src/services/catalog/product.service.js) · [`parseListQuery`](server/src/validators/catalog/catalog.validator.js)
 
 **Trường mới của Product:**
 
@@ -771,7 +826,7 @@ HTML có sẵn 12 thẻ sản phẩm
 
 ### 3.23 Trang khách cập nhật ngay khi admin lưu
 
-[`storefront.service.js`](server/src/services/storefront.service.js) · [`app/internal/revalidate/route.js`](client/src/app/internal/revalidate/route.js) · [`lib/revalidate.js`](client/src/lib/revalidate.js)
+[`storefront.service.js`](server/src/services/catalog/storefront.service.js) · [`app/internal/revalidate/route.js`](client/src/app/internal/revalidate/route.js) · [`lib/revalidate.js`](client/src/lib/revalidate.js)
 
 ```
 Admin bấm Lưu ──► Express: lưu DB ──► POST {STOREFRONT_URL}/internal/revalidate
@@ -795,19 +850,19 @@ Khách mở trang tiếp theo ──► cache đã bị xóa ──► lấy d�
 
 ### 3.24 Giỏ hàng
 
-[`Cart.js`](server/src/models/Cart.js) · [`cart.service.js`](server/src/services/cart.service.js)
+[`Cart.js`](server/src/models/order/Cart.js) · [`cart.service.js`](server/src/services/order/cart.service.js)
 
 - **Mỗi user một giỏ, lưu trên server** (theo tài khoản, dùng được trên nhiều thiết bị). Khách chưa đăng nhập có giỏ riêng trên trình duyệt, gộp vào giỏ tài khoản khi đăng nhập (mục 3.32).
 - **Giỏ chỉ lưu sản phẩm, biến thể, số lượng; không lưu giá.** Mỗi lần xem giỏ, giá và tồn kho được đọc mới từ Product. Admin đổi giá thì giỏ hiện giá mới.
 - **Kiểm tra tồn kho:** thêm vào giỏ tính cả số đã có trong giỏ ("Chỉ còn 5 sản phẩm (giỏ hàng đã có 4)"). Tăng số lượng vượt tồn kho thì `409`; giảm số lượng luôn được phép. Tối đa 99 mỗi loại, 50 loại mỗi giỏ.
 - **Trạng thái từng dòng** khi xem giỏ: `ok` · `insufficient` (còn ít hơn số trong giỏ) · `out_of_stock` · `unavailable` (sản phẩm bị ẩn / xóa). Chỉ dòng `ok` được tính tiền; còn dòng khác thì `canCheckout = false`, nút đặt hàng bị khóa.
 - **Hai request sửa giỏ cùng lúc** (2 tab bấm "Thêm"): Cart bật `optimisticConcurrency`, request lưu sau bị báo lỗi phiên bản và tự làm lại, không mất số lượng.
-- **Phí giao hàng** (một chỗ duy nhất: [`pricing.js`](server/src/services/pricing.js)): 30.000 ₫, miễn phí từ 500.000 ₫. Giỏ hàng trả sẵn `subtotal`, `shippingFee`, `total` để client không tự tính.
+- **Phí giao hàng** (một chỗ duy nhất: [`pricing.js`](server/src/services/order/pricing.js)): 30.000 ₫, miễn phí từ 500.000 ₫. Giỏ hàng trả sẵn `subtotal`, `shippingFee`, `total` để client không tự tính.
 - Mọi API giỏ hàng trả về **cả giỏ**, client cập nhật badge từ `count` (tổng số lượng).
 
 ### 3.25 Đặt hàng
 
-[`Order.js`](server/src/models/Order.js) · [`order.service.js`](server/src/services/order.service.js)
+[`Order.js`](server/src/models/order/Order.js) · [`order.service.js`](server/src/services/order/order.service.js)
 
 ```
 POST /api/orders { addressId | address, note, paymentMethod: "cod", expectedTotal }
@@ -841,7 +896,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.27 Hồ sơ và sổ địa chỉ
 
-[`account.service.js`](server/src/services/account.service.js) · [`account.validator.js`](server/src/validators/account.validator.js)
+[`account.controller.js`](server/src/controllers/auth/account.controller.js) · [`account.routes.js`](server/src/routes/auth/account.routes.js) · [`account.service.js`](server/src/services/auth/account.service.js) · [`account.validator.js`](server/src/validators/auth/account.validator.js)
 
 - Sửa **họ tên, số điện thoại**. Email chỉ xem (đổi email cần xác minh email mới, chưa làm).
 - **Số điện thoại** di động Việt Nam: nhận khoảng trắng, dấu chấm, gạch nối, `+84`; lưu dạng `0912345678`.
@@ -868,7 +923,7 @@ Lỗi ở bước 2 – 4: hoàn kho các món đã trừ + trả các món về
 
 ### 3.29 Quản lý đơn hàng (admin)
 
-[`adminOrder.controller.js`](server/src/controllers/adminOrder.controller.js) · [`AdminOrderTable`](client/src/components/admin/AdminOrderTable.js) · [`AdminOrderDetail`](client/src/components/admin/AdminOrderDetail.js)
+[`adminOrder.controller.js`](server/src/controllers/admin/adminOrder.controller.js) · [`AdminOrderTable`](client/src/components/admin/AdminOrderTable.js) · [`AdminOrderDetail`](client/src/components/admin/AdminOrderDetail.js)
 
 ```
 Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã giao (ghi deliveredAt)
@@ -893,7 +948,7 @@ Chờ xác nhận ──► Đã xác nhận ──► Đang giao ──► Đã
 
 ### 3.31 Email
 
-[`mail.service.js`](server/src/services/mail.service.js) · [`orderMail.service.js`](server/src/services/orderMail.service.js)
+[`mail.service.js`](server/src/services/mail/mail.service.js) · [`orderMail.service.js`](server/src/services/mail/orderMail.service.js)
 
 - Gửi qua SMTP bằng `nodemailer`: email xác nhận khi đặt hàng, email khi đơn bị cửa hàng hủy hoặc tự hủy. Có cả bản HTML và bản chữ thường.
 - **Không chờ email gửi xong mới trả kết quả đặt hàng** (SMTP có thể chậm vài giây). Gửi lỗi chỉ ghi log, đơn hàng vẫn thành công.
@@ -929,7 +984,7 @@ Chưa đăng nhập: "Thêm vào giỏ" ──► localStorage "guestCart" [{ pr
 
 ### 3.34 Quản lý người dùng, khóa tài khoản
 
-[`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`AdminUserDetail`](client/src/components/admin/AdminUserDetail.js)
+[`adminUser.service.js`](server/src/services/admin/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`AdminUserDetail`](client/src/components/admin/AdminUserDetail.js)
 
 Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đang mở:
 
@@ -946,7 +1001,7 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 
 ### 3.35 Dashboard: số liệu và biểu đồ
 
-[`stats.service.js`](server/src/services/stats.service.js) · [`AdminDashboard`](client/src/components/admin/AdminDashboard.js) · [`RevenueChart`](client/src/components/admin/RevenueChart.js)
+[`stats.service.js`](server/src/services/admin/stats.service.js) · [`AdminDashboard`](client/src/components/admin/AdminDashboard.js) · [`RevenueChart`](client/src/components/admin/RevenueChart.js)
 
 `GET /api/admin/stats?months=12` chạy song song các aggregation:
 
@@ -956,6 +1011,7 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 | Số đơn theo trạng thái | Theo ngày đặt, trong khoảng thời gian |
 | Top 5 sản phẩm | `$unwind` các dòng đơn, cộng số lượng theo sản phẩm, không tính đơn đã hủy |
 | Số khách | Khách có ít nhất 1 đơn không hủy trong khoảng; kèm tổng số tài khoản khách |
+| Mã giảm giá | Đơn **không hủy** đặt trong khoảng, có `coupon.code`: một `$facet` tính tổng (số đơn, tiền đã giảm, doanh số = tổng khách trả) và top 5 mã theo số lần dùng. Tỉ lệ = đơn dùng mã / đơn không hủy |
 | Giá trị trung bình / đơn | Doanh thu / số đơn đã giao |
 
 - **Giờ Việt Nam:** đơn giao lúc 01:00 ngày 1/11 giờ VN (tức 18:00 ngày 31/10 giờ UTC) tính vào tháng 11. Có test riêng cho trường hợp biên này.
@@ -975,7 +1031,7 @@ Khóa tài khoản phải có hiệu lực **ngay**, kể cả với phiên đan
 
 ### 3.37 Tìm kiếm và phân trang người dùng khi dữ liệu lớn
 
-[`utils/search.js`](server/src/utils/search.js) · [`adminUser.service.js`](server/src/services/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`Pagination`](client/src/components/admin/Pagination.js)
+[`utils/search.js`](server/src/utils/search.js) · [`adminUser.service.js`](server/src/services/admin/adminUser.service.js) · [`AdminUserTable`](client/src/components/admin/AdminUserTable.js) · [`Pagination`](client/src/components/admin/Pagination.js)
 
 **Vấn đề:** tìm bằng regex "chứa" không phân biệt hoa thường (`/hoa/i`) thì MongoDB **không dùng được index**, phải đọc từng người dùng một. Vài trăm người thì không sao, vài trăm nghìn người thì mỗi lần gõ là một lần quét cả collection. Thêm nữa, gõ "hoa" không ra "Hòa".
 
@@ -1000,7 +1056,78 @@ Chuỗi admin gõ được tách thành từng từ, mỗi từ thành một reg
 - **Đánh đổi:** chỉ khớp **đầu** từ, không khớp giữa từ ("guyen" không ra "Nguyễn", "345678" không ra "0912345678"). Đổi lại, tìm luôn nhanh dù dữ liệu lớn.
 - **Người dùng cũ** (tạo trước khi có `searchKeywords`): server khởi động thì chạy nền, bổ sung theo lô 500 người, chỉ đụng tới người chưa có. Lần sau không còn gì để làm.
 - **Index thêm cho danh sách:** `{ createdAt, _id }` (mới nhất trước), `{ isLocked, createdAt }`, `{ role, createdAt }`. Số "Tất cả" dùng `estimatedDocumentCount` (đọc từ metadata, không đếm từng người).
+- **Trang đơn hàng admin** dùng cùng cách (bộ lọc `status, q, page, limit` trên URL, tự tìm khi gõ, giữ bảng cũ khi tải). Số trang và tổng trong dòng "Hiển thị 21–40 trong 147" lấy từ **cùng lần tải** với bảng đang hiện, không ghép số trang mới trên URL với tổng của bộ lọc cũ.
 - **Client:** bộ lọc đọc / ghi trên URL bằng `history.pushState` (Next.js đồng bộ với `useSearchParams`), nên nút Back quay về bộ lọc trước. Gõ tìm kiếm dùng `replaceState` để không tạo một mục lịch sử mỗi lần gõ. Giá trị lạ trên URL (`?page=-3&limit=7`) về mặc định.
+
+
+### 3.38 Mã giảm giá
+
+[`Coupon.js`](server/src/models/order/Coupon.js) · [`coupon.service.js`](server/src/services/order/coupon.service.js) · [`AdminCoupons`](client/src/components/admin/AdminCoupons.js) · [`CheckoutForm`](client/src/components/checkout/CheckoutForm.js)
+
+| Trường | Ý nghĩa |
+|---|---|
+| `code` | Chữ không dấu, số, `-`, `_` (3–30 ký tự), lưu chữ hoa; khách gõ thường vẫn khớp |
+| `type`, `value`, `maxDiscount` | `percent` (1–100%, giảm tối đa `maxDiscount`) hoặc `fixed` (số tiền) |
+| `minSubtotal` | Tạm tính tối thiểu (chưa gồm phí giao hàng) |
+| `startsAt`, `expiresAt` | Khoảng thời gian áp dụng (trống = không giới hạn) |
+| `usageLimit`, `perUserLimit` | Tổng số lượt và số lượt mỗi khách (trống = không giới hạn) |
+| `usedCount` | Do hệ thống tăng / giảm |
+
+**Đặt hàng có mã** (trong cùng các bước đặt hàng ở mục 3.25):
+
+1. Kiểm tra lại mã ở server với tạm tính **lấy từ DB**: số tiền giảm client gửi lên bị bỏ qua.
+2. Giữ một lượt bằng **một lệnh có điều kiện**: `updateOne({ _id, isActive, usedCount < usageLimit }, { $inc: { usedCount: 1 } })`. Hai khách cùng dùng lượt cuối thì chỉ một lệnh khớp.
+3. Lượt mỗi khách đếm số đơn **chưa hủy** của khách có mã này.
+4. Đơn lưu lại `coupon { code, type, value }` và `discount`. `expectedTotal` (tổng khách thấy) đã trừ giảm giá: mã vừa đổi mức giảm thì server từ chối, không âm thầm tính số khác.
+5. Lỗi giữa chừng (hết hàng...): transaction hủy cả lượt vừa giữ; không có transaction thì tự trả lại lượt (như hoàn kho).
+
+- **Miễn phí giao hàng xét theo tạm tính trước giảm**: dùng mã không làm khách mất miễn phí giao hàng.
+- **Hủy đơn trả lại lượt** (`usedCount - 1`), khách dùng lại được.
+- Mã đã có người dùng: không đổi được chữ mã, không xóa được (đơn cũ vẫn ghi mã này), chỉ tắt.
+- `POST /api/coupons/check` (trang thanh toán): tính số giảm theo **giỏ hàng hiện tại trên server**; giới hạn 20 lần / 10 phút / tài khoản để chống dò mã.
+- **Mã công khai** (`isPublic`): `GET /api/coupons/available` trả các mã công khai đang áp dụng (đang bật, trong thời gian, còn lượt), mỗi mã kèm số tiền giảm **tính theo giỏ hiện tại** hoặc lý do chưa dùng được (chưa đủ đơn tối thiểu, khách đã dùng hết lượt). Mã dùng được đứng trước, giảm nhiều đứng trước; tối đa 20 mã. Bấm "Dùng" vẫn đi qua `/coupons/check` (server kiểm tra lại). Không trả `usedCount`, `usageLimit` ra ngoài.
+
+### 3.39 Thanh toán MoMo
+
+[`momo.service.js`](server/src/services/payment/momo.service.js) · [`payment.service.js`](server/src/services/payment/payment.service.js) · [`MomoReturn`](client/src/components/checkout/MomoReturn.js)
+
+```
+Khách bấm "Thanh toán với MoMo"
+  └─► POST /api/orders (paymentMethod: momo)
+        ├─ tạo đơn "Chờ xác nhận / Chưa thanh toán", TRỪ KHO (giữ hàng), hạn thanh toán 30 phút
+        └─ gọi MoMo /v2/gateway/api/create (ký HMAC-SHA256) ─► payUrl
+  └─► trình duyệt sang trang MoMo, khách thanh toán
+  └─► MoMo báo kết quả theo 2 đường (đường nào tới trước cũng được, chỉ xử lý 1 lần):
+        ├─ IPN: server MoMo POST /api/payments/momo/ipn
+        └─ chuyển khách về /checkout/momo-return?...&signature=...
+             └─ trang gửi nguyên tham số cho POST /api/payments/momo/return
+  └─► server KIỂM TRA CHỮ KÝ + số tiền ─► "Đã thanh toán" (lưu mã giao dịch), gửi email xác nhận
+```
+
+- **Không tin kết quả trên URL:** `resultCode=0` trên URL ai cũng sửa được. Server ký lại các trường theo đúng thứ tự MoMo quy định bằng `secretKey` của shop và so chữ ký (so sánh thời gian hằng). Sai chữ ký, sai `partnerCode`, sửa số tiền: `400`, đơn không đổi.
+- **Trên máy dev**, MoMo không gọi được IPN tới `localhost`, nhưng đường "chuyển khách về" vẫn xác nhận được (cũng có chữ ký). Production cần `MOMO_IPN_URL` truy cập được từ Internet, để khách đóng trình duyệt ngay sau khi trả tiền vẫn ghi nhận.
+- **Mỗi lần thanh toán một `orderId` MoMo** (`DH...-XXXXXX`): MoMo không nhận trùng `orderId`, khách thanh toán lại thì tạo mã mới. Đơn lưu danh sách các lần thử để nhận ra kết quả gửi về.
+- **Chỉ xử lý 1 lần:** cập nhật có điều kiện `payment.status = "unpaid"`. IPN và trang quay về tới cùng lúc, hay MoMo gửi IPN lặp lại, đều không ghi 2 lần, không gửi 2 email.
+- **Admin:** đơn MoMo chưa thanh toán chỉ hủy được; điều kiện "đã thanh toán hoặc COD" nằm ngay trong lệnh đổi trạng thái.
+- **Quá hạn thanh toán** (`PAYMENT_TIMEOUT_MINUTES`, mặc định 30): job tự hủy đơn (mục 3.30) hủy đơn, hoàn kho, trả lượt mã. Điều kiện "chưa thanh toán" nằm trong lệnh hủy: tiền về đúng lúc đó thì đơn được giữ.
+- **Hoàn tiền:** đơn đã thanh toán bị hủy (khách hủy, admin hủy, quá 72 giờ chưa xác nhận) thì gọi API hoàn tiền của MoMo sau khi đơn đã hủy xong. Thành công: "Đã hoàn tiền". Lỗi: "Hoàn tiền thất bại" kèm lý do, admin bấm "Thử hoàn tiền lại" hoặc hoàn tay trên MoMo Business. **Tiền về sau khi đơn đã bị hủy** (khách thanh toán trên trang MoMo sau hạn): ghi nhận rồi hoàn tiền ngay.
+- **COD:** "Đã thanh toán" khi giao thành công.
+- Trang MoMo sandbox hiện đồng hồ hết hạn khoảng 100 phút (bỏ qua thời hạn shop gửi), dài hơn hạn 30 phút của shop. Khách thanh toán sau khi đơn đã tự hủy thì được hoàn tiền tự động như trên.
+- Chuyển khách sang trang thanh toán chỉ khi `payUrl` là `https://*.momo.vn`.
+
+**Chạy thử:** điền khóa test công khai (ghi trong `server/.env.example`) vào `server/.env`, chọn MoMo khi thanh toán, trên trang MoMo chọn "Thanh toán bằng thẻ ATM" và nhập thẻ test của MoMo: số thẻ `9704 0000 0000 0018`, tên `NGUYEN VAN A`, ngày phát hành `03/07`, số điện thoại bất kỳ, OTP `OTP`.
+
+### 3.40 Đánh giá sản phẩm
+
+[`Review.js`](server/src/models/catalog/Review.js) · [`review.service.js`](server/src/services/catalog/review.service.js) · [`ProductReviews`](client/src/components/shop/ProductReviews.js) · [`AdminReviews`](client/src/components/admin/AdminReviews.js)
+
+- **Ai được đánh giá:** khách có đơn **"Đã giao"** chứa sản phẩm đó. Đánh giá lưu kèm đơn và phân loại đã mua ("Phân loại: 50ml"). Mỗi khách một đánh giá cho mỗi sản phẩm (unique index `{ product, user }`); sửa / xóa được.
+- **Điểm trung bình tính sẵn trên sản phẩm** (`ratingAvg`, `ratingCount`): tính lại bằng aggregation mỗi khi thêm / sửa / xóa / ẩn đánh giá, để thẻ sản phẩm và sắp xếp "Đánh giá cao" không phải đếm lại. Cập nhật với `timestamps: false`: không đổi `updatedAt` của sản phẩm, form sửa sản phẩm admin đang mở không bị báo "dữ liệu đã thay đổi" (mục 3.16).
+- **Tên người viết:** tên gọi + chữ cái đầu của họ ("Nguyễn Thị Hòa" → "Hòa N."), không lộ email.
+- **Ảnh** (tối đa 3): upload qua `POST /api/reviews/images` vào thư mục `CLOUDINARY_FOLDER/reviews`, cạnh dài tối đa 1200px. Validator chỉ nhận ảnh trong thư mục này (không trỏ được tới ảnh sản phẩm hay ảnh ngoài). Bỏ ảnh khi sửa / xóa đánh giá thì xóa trên Cloudinary; job dọn ảnh mồ côi coi ảnh đánh giá (kể cả đánh giá bị ẩn) là đang dùng.
+- **Admin ẩn đánh giá** kèm lý do: không hiện, không tính điểm; người viết thấy đánh giá đang bị ẩn và lý do. "Đã sửa" chỉ hiện khi chính khách sửa (`editedAt`), admin ẩn / hiện không tính.
+- **Cửa hàng trả lời** (`reply { text, at, by }`): `PUT /api/admin/reviews/:id/reply`, chuỗi rỗng = xóa. Cập nhật với `timestamps: false` nên không đổi `updatedAt` và không gắn "Đã sửa" cho đánh giá của khách. API công khai chỉ trả `text`, `at`, không lộ admin nào trả lời. **Email báo khách** chỉ gửi khi đánh giá chưa có câu trả lời (lệnh cập nhật trả về bản trước khi sửa để biết điều này): sửa câu trả lời không gửi lại; xóa rồi trả lời lại thì tính là lần đầu. Gửi không chờ, SMTP lỗi vẫn lưu câu trả lời; nội dung khách / admin nhập đều được escape HTML.
+- Trang sản phẩm đã cache (mục 3.20): đánh giá tải phía trình duyệt; điểm trên thẻ sản phẩm cập nhật nhờ báo xóa cache (mục 3.23) mỗi khi đánh giá thay đổi.
 
 ---
 
@@ -1044,7 +1171,18 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | DELETE | `/cart/items/:itemId`, `/cart` | | `{ cart }` (xóa một dòng / cả giỏ) |
 | POST | `/cart/preview` | `items: [{ productId, variantId, quantity }]` | **Không cần đăng nhập.** `{ cart }` cho giỏ trên trình duyệt, không lưu gì |
 | POST | `/cart/merge` | như trên | `{ cart, notes }`: gộp vào giỏ tài khoản, `notes` là các món không thêm được / bị giảm số lượng |
-| POST | `/orders` | `addressId` hoặc `address {...}` + `saveAddress?`, `note?`, `paymentMethod: "cod"`, `expectedTotal?` | `201 { order }`; giỏ trống `400`; hết hàng / giá đổi `409`; quá 10 đơn / 10 phút `429` |
+| POST | `/orders` | `addressId` hoặc `address {...}` + `saveAddress?`, `note?`, `paymentMethod` (`cod` / `momo`), `couponCode?`, `expectedTotal?` | `201 { order }`, đơn MoMo kèm `payUrl` (hoặc `payUrl: null, paymentError`); giỏ trống / mã không dùng được `400`; hết hàng / giá đổi / mã vừa hết lượt `409`; quá 10 đơn / 10 phút `429` |
+| POST | `/orders/:orderNumber/pay` | | `{ payUrl }`: thanh toán lại đơn MoMo chưa thanh toán; quá hạn / đã thanh toán `409` |
+| POST | `/coupons/check` | `code` | `{ coupon, discount }` theo giỏ hiện tại; lý do không dùng được `400` |
+| GET | `/coupons/available` | | `{ coupons: [{ code, description, type, value, maxDiscount, minSubtotal, expiresAt, eligible, discount, reason }] }`: mã công khai theo giỏ hiện tại |
+| GET | `/payments/methods` | | **Công khai.** `{ methods: [{ key, label, enabled }] }` |
+| POST | `/payments/momo/ipn` | Tham số MoMo gửi | **Công khai, xác thực bằng chữ ký.** `204`; sai chữ ký `400` |
+| POST | `/payments/momo/return` | Tham số trên URL quay về | **Công khai, xác thực bằng chữ ký.** `{ orderNumber, paid, paymentStatus, orderStatus, message }` |
+| GET | `/products/:slug/reviews` | Query `page, limit (≤20), rating?, withImages?` | **Công khai.** `{ items, page, total, totalPages, summary: { average, count, distribution, withImages } }` |
+| GET | `/products/:slug/reviews/me` | | `{ canReview, review, reason }` |
+| POST | `/products/:slug/reviews` | `rating (1–5), comment?, images? (≤3)` | `201 { review }`; chưa nhận hàng `403`; đã đánh giá `409` |
+| PUT / DELETE | `/reviews/:id` | như trên / | `{ review }` / `204`; của người khác `404` |
+| POST | `/reviews/images` | multipart, field `image` | `201 { image: { url, publicId } }` |
 | GET | `/orders` | Query `page, limit (≤50)` | `{ items, page, limit, total, totalPages }` |
 | GET | `/orders/:orderNumber` | | `{ order }`; đơn của người khác `404` |
 | POST | `/orders/:orderNumber/cancel` | `reason?` | `{ order }`; không còn "Chờ xác nhận" thì `409` |
@@ -1078,9 +1216,16 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 | GET | `/admin/users` | Query `status (active / locked), role (user / admin), q, page, limit (tối đa 100)` | `{ items, page, limit, total, totalPages, counts: { all, active, locked } }`; mỗi người kèm `orderCount, totalSpent, lastOrderAt`. `q` khớp đầu từ, không cần dấu (mục 3.37) |
 | GET | `/admin/users/:id` | | `{ user }` kèm thống kê, `recentOrders` (5), `addresses` |
 | PATCH | `/admin/users/:id/lock` | `locked` (bắt buộc, true / false), `reason?` | `{ user }`. Khóa thì thu hồi mọi phiên. Tự khóa mình `400`, khóa admin `409` |
-| GET | `/admin/stats` | Query `months` (3 / 6 / 12 / 24, mặc định 12) | `{ period, totals, ordersByStatus, revenueByMonth: [{ month, revenue, orders }], topProducts }` (mục 3.35) |
+| GET | `/admin/stats` | Query `months` (3 / 6 / 12 / 24, mặc định 12) | `{ period, totals, ordersByStatus, revenueByMonth: [{ month, revenue, orders }], topProducts, coupons: { orders, eligibleOrders, discount, sales, top: [{ code, uses, discount, sales }] } }` (mục 3.35) |
+| POST | `/admin/orders/:orderNumber/refund` | | `{ order }`: thử hoàn tiền MoMo lại; đơn không ở "Hoàn tiền thất bại" `409` |
+| GET | `/admin/coupons` | Query `state (active / expired / inactive), q, page, limit` | `{ items (kèm state), page, total, totalPages }` |
+| POST / PUT | `/admin/coupons`, `/admin/coupons/:id` | `code, type, value, maxDiscount?, minSubtotal?, startsAt?, expiresAt?, usageLimit?, perUserLimit?, description?, isActive?, isPublic?` | `{ coupon }`; trùng mã `409`; đổi chữ mã đã có người dùng `409` |
+| PATCH / DELETE | `/admin/coupons/:id/status`, `/admin/coupons/:id` | `isActive` / | `{ coupon }` / `204`; xóa mã đã có người dùng `409` |
+| GET | `/admin/reviews` | Query `status (visible / hidden), rating, q, page, limit` | `{ items (kèm user, product), page, total, totalPages, counts }` |
+| PATCH | `/admin/reviews/:id/visibility` | `hidden`, `reason?` | `{ review }`; điểm sản phẩm tính lại ngay |
+| PUT | `/admin/reviews/:id/reply` | `text` (rỗng = xóa, ≤1000 ký tự) | `{ review: { _id, reply } }`; lần đầu trả lời thì email báo khách |
 
-**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền / tài khoản bị khóa (khi đăng nhập) · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary lỗi · `503` chưa cấu hình Cloudinary.
+**Mã lỗi:** `400` dữ liệu sai · `401` chưa đăng nhập / phiên hết hạn / sai mật khẩu đăng nhập · `403` không đủ quyền / tài khoản bị khóa (khi đăng nhập) · `404` không tìm thấy · `409` trùng (email, tên, slug, SKU) hoặc còn sản phẩm khi xóa · `413` ảnh quá 5MB · `429` quá giới hạn số lần thử · `502` Cloudinary / MoMo lỗi · `503` chưa cấu hình Cloudinary / MoMo đang tắt.
 
 ---
 
@@ -1101,9 +1246,10 @@ Tất cả nằm dưới `/api`. Lỗi luôn có dạng `{ message, errors? }`, 
 │   │   ├── controllers/         # Chỉ lo HTTP: request -> service -> response/cookie (shop: giỏ, đơn, tài khoản)
 │   │   ├── services/            # auth, session, category, brand, product, cloudinary, imageCleanup,
 │   │   │                        # cart, order, account, pricing (phí giao hàng), storefront, mail, orderMail,
-│   │   │                        # adminUser, stats (số liệu dashboard)
+│   │   │                        # adminUser, stats (số liệu dashboard), coupon, momo (gọi API MoMo),
+│   │   │                        # payment (thanh toán, hoàn tiền), review
 │   │   ├── jobs/                # Việc chạy định kỳ trong server (dọn ảnh mồ côi, tự hủy đơn quá hạn)
-│   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order
+│   │   ├── models/              # User (kèm sổ địa chỉ), RefreshToken, Category, Brand, Product, Cart, Order, Coupon, Review
 │   │   └── utils/               # AppError, token, cookie, slugify, transaction, search (từ khóa tìm người dùng)
 │   └── tests/
 └── client/
@@ -1131,7 +1277,7 @@ npm test --prefix server     # chỉ server
 npm test --prefix client     # chỉ client
 ```
 
-- **Server (342 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
+- **Server (389 test)**: Vitest + Supertest + `mongodb-memory-server`, nên không cần MongoDB thật. Cloudinary được giả lập (mock), không cần tài khoản thật.
   - Giai đoạn 1: model, validator, service, middleware, toàn bộ API xác thực, xoay vòng và phát hiện token bị đánh cắp, refresh song song, đổi mật khẩu, rate limit.
   - Giai đoạn 2: model Product (giá tính sẵn, trùng SKU), validator, phân quyền mọi route admin, CRUD danh mục / thương hiệu / sản phẩm, giữ `_id` biến thể, dọn ảnh, upload (sai loại, quá 5MB, Cloudinary lỗi), API công khai không lộ sản phẩm ẩn, seed. **Có test riêng cho tiêu chí hoàn thành**: upload 3 ảnh + tạo sản phẩm 2 dung tích, rồi đọc lại thẳng từ DB.
   - Giai đoạn 3: đọc query (nhiều giá trị, khoảng giá, chống NoSQL injection), lọc kết hợp (ví dụ `?brand=cocoon&skin=dau`), khoảng giá giao nhau, bán chạy, danh sách không kèm văn bản dài, sản phẩm liên quan (3 mức ưu tiên, không lặp, không lộ sản phẩm ẩn), loại da / thành phần / cách dùng qua API admin, seed.
@@ -1140,8 +1286,13 @@ npm test --prefix client     # chỉ client
   - Sau Giai đoạn 4: quản lý đơn (phân quyền, lọc / tìm, đủ các bước chuyển trạng thái, sai thứ tự 409, hủy hoàn kho + email, khách hủy đúng lúc admin xác nhận); tự hủy đơn quá hạn (chỉ đơn chờ xác nhận, chạy lại không hoàn kho lần 2); email (gửi đúng nội dung, SMTP lỗi đơn vẫn đặt được, escape HTML); giỏ hàng khách (xem trước, gộp không vượt tồn kho, báo lại món hết hàng); **transaction trên replica set** (lỗi ở bước lưu đơn thì mọi thứ về như cũ, tranh món cuối, đặt 2 lần, hủy 2 lần).
   - Giai đoạn 5: người dùng (phân quyền, số đơn / đã chi, lọc / tìm, chi tiết); **khóa tài khoản** (phiên đang mở bị từ chối ngay, refresh thất bại, đăng nhập đúng mật khẩu báo bị khóa kèm lý do, sai mật khẩu vẫn báo chung, mở khóa đăng nhập lại được, không tự khóa / khóa admin); số liệu dashboard (doanh thu chỉ đơn đã giao, **tháng theo giờ VN kể cả trường hợp biên**, đủ tháng kể cả tháng trống, top sản phẩm không tính đơn hủy, khách không tính admin, khoảng 3 / 12 tháng, chưa có đơn không lỗi); đơn mẫu (không đụng tồn kho, chỉ đơn đã xong, chạy lại không nhân đôi, xóa chỉ dữ liệu mẫu); Chờ xác nhận chuyển thẳng sang Đang giao, ghi ngày giao.
   - Sau Giai đoạn 5: từ khóa tìm kiếm (bỏ dấu, email, tên miền, SĐT kể cả +84, không lộ ra API, đổi tên / SĐT thì cập nhật theo); tìm (không cần dấu, nhiều từ phải khớp hết, đầu email, tên miền, SĐT gõ có gạch, chuỗi lạ không ra ai); **kế hoạch truy vấn là IXSCAN, không COLLSCAN**; phân trang (total / totalPages theo bộ lọc, các trang nối tiếp không trùng, limit tối đa 100, trang vượt quá trả rỗng); bổ sung từ khóa cho người dùng cũ (theo lô, chạy lại không làm gì).
+  - Mã giảm giá: tính số giảm (làm tròn, giới hạn tối đa, không vượt tạm tính), trạng thái, CRUD admin (phân quyền, dữ liệu sai, trùng mã, không đổi chữ / không xóa mã đã dùng), kiểm tra mã theo giỏ trên server với đủ các lý do, đặt hàng có mã (bỏ qua số giảm client gửi, miễn phí giao hàng theo tạm tính trước giảm), mỗi khách 1 lượt, **hủy đơn trả lượt**, tổng tiền lệch không giữ lượt, hết hàng giữa chừng trả lượt, **2 khách tranh lượt cuối chỉ 1 người được**.
+  - MoMo (server MoMo giả lập bằng `fetch` giả): bật / tắt theo khóa, **chữ ký gửi đi đúng thứ tự trường**, đơn giữ hàng + hạn thanh toán, MoMo lỗi / mất kết nối vẫn tạo đơn và thanh toán lại được bằng mã mới, **kết quả đúng chữ ký thì ghi nhận 1 lần dù IPN tới sau**, sai chữ ký / sửa số tiền / sai partnerCode `400`, khách hủy trên MoMo, admin không xác nhận được đơn chưa thanh toán, COD giao xong là đã thanh toán, **hủy đơn đã thanh toán tự hoàn tiền** (chữ ký lệnh hoàn tiền), hoàn tiền lỗi rồi admin thử lại, **quá hạn tự hủy + hoàn kho + trả lượt mã**, tiền về sau khi đơn đã hủy thì hoàn ngay.
+  - Đánh giá: chỉ khách đã nhận hàng, mỗi sản phẩm 1 lần, dữ liệu sai (sao lẻ, quá dài, quá 3 ảnh, ảnh không phải ảnh đánh giá của shop), upload vào thư mục reviews, **điểm trung bình tính lại khi thêm / sửa / xóa / ẩn mà không đổi `updatedAt` sản phẩm**, sắp xếp "Đánh giá cao", tổng hợp + phân bố sao + lọc + phân trang, không lộ email / publicId, sửa / xóa xóa ảnh bị bỏ, admin ẩn / hiện kèm lý do, ẩn / hiện không gắn "Đã sửa"; ảnh đánh giá không bị coi là ảnh mồ côi.
+  - Mã công khai (chỉ mã đang áp dụng, số giảm theo giỏ, lý do chưa đủ đơn / hết lượt, thứ tự, không lộ `usedCount`) và trả lời đánh giá (phân quyền, hiện công khai + cho người viết + admin, sửa, xóa, không đổi `updatedAt`, không lộ admin, quá dài `400`).
+  - Email trả lời đánh giá (lần đầu mới gửi, sửa / xóa không gửi, xóa rồi trả lời lại thì gửi, escape HTML, link về mục đánh giá, SMTP lỗi vẫn lưu) và thống kê mã giảm giá (số lần dùng, tiền đã giảm, doanh số, không tính đơn hủy / ngoài khoảng, thứ tự, chưa có đơn dùng mã).
   - Dọn ảnh mồ côi: chỉ xóa ảnh không ai dùng và đủ cũ, giữ ảnh của sản phẩm ẩn và logo, ảnh được lưu trong lúc job chạy, ngưỡng an toàn, chạy thử, job định kỳ (không chạy chồng, lỗi không làm sập server), phân trang Admin API của Cloudinary, API xem trước / dọn (chỉ xóa ảnh được chọn, phân quyền, dữ liệu sai).
-- **Client (234 test)**: Vitest + React Testing Library + jsdom.
+- **Client (272 test)**: Vitest + React Testing Library + jsdom.
   - Giai đoạn 1: store, axios tự refresh (kể cả nhiều request đồng thời), form, Header, AuthGuard, `proxy.js`.
   - Giai đoạn 2: upload song song nhiều ảnh, đổi thứ tự / xóa ảnh, form sản phẩm (tiêu chí hoàn thành: 3 ảnh + 2 dung tích gửi đúng dữ liệu), lỗi server theo biến thể, quản lý danh mục / thương hiệu, bảng sản phẩm.
   - Nút dọn ảnh mồ côi: xem trước, xác nhận, chỉ gửi đúng ảnh đã xem, cảnh báo ngưỡng an toàn, báo ảnh bị giữ lại / xóa lỗi.
@@ -1152,6 +1303,9 @@ npm test --prefix client     # chỉ client
   - Sau Giai đoạn 4: quản lý đơn của admin (tab có số đơn, lọc từ URL, tìm kiếm, nút theo trạng thái, hủy cần xác nhận, lỗi tải lại đơn), thẻ đơn chờ trên trang tổng quan, giỏ hàng khi chưa đăng nhập (lưu trình duyệt, không vượt tồn kho, dữ liệu hỏng, **chỉ gộp một lần**, gộp lỗi trả lại giỏ, trang giỏ hỏi server, nút "Đăng nhập để đặt hàng", thông báo gộp).
   - Giai đoạn 5: dashboard (hàng chỉ số, top sản phẩm với thanh theo tỉ lệ, đơn theo trạng thái có link lọc, đổi khoảng thời gian gọi lại API, chưa có doanh thu, lỗi API), biểu đồ (tháng cao nhất, bản bảng đủ tháng + tổng), định dạng tiền rút gọn / nhãn tháng, quản lý người dùng (tab có số lượng, lọc, tìm, khóa kèm lý do sau khi xác nhận, mở khóa, không hiện nút khóa với chính mình / admin).
   - Sau Giai đoạn 5: số trang hiện (đầu, cuối, quanh trang hiện tại, dấu …), đọc bộ lọc từ URL khi mở trang, giá trị lạ trên URL về mặc định, bấm số trang / đổi số dòng ghi lên URL, đổi bộ lọc về trang 1, gõ tìm chỉ gọi API một lần, nút Back quay về bộ lọc trước, đang tải giữ bảng cũ.
+  - Tính năng nâng cao: chỉ chuyển sang `https://*.momo.vn`; trang thanh toán (chọn MoMo, chuyển sang MoMo, không mở được MoMo thì về trang đơn, MoMo tắt thì chỉ COD; áp mã / mã sai / Enter / bỏ mã, tổng tiền và `expectedTotal` đã trừ giảm); trang MoMo quay về (gửi tham số 1 lần, thành công, khách hủy, chữ ký sai); trang đơn (nút thanh toán lại, lỗi quá hạn, đã thanh toán / đã hoàn tiền, dòng giảm giá, link đánh giá); sao (nhãn đọc màn hình, thẻ sản phẩm); đánh giá (tổng hợp, lọc, xem thêm, mời đăng nhập, chưa mua, viết có ảnh, bắt chọn sao, đánh giá bị ẩn, sửa, xóa, lỗi server); admin mã giảm giá (danh sách, tạo với ô trống / ngày giờ, lỗi theo ô, sửa đổi loại, tắt, xóa), admin đánh giá (ẩn hỏi lý do, hủy không gọi API, hiện lại, lọc), admin đơn MoMo (chưa thanh toán chỉ hủy, đã thanh toán có mã giao dịch, hoàn tiền thất bại thử lại).
+  - Mã có thể dùng ở trang thanh toán (bấm Dùng áp mã, mã chưa dùng được khóa nút kèm lý do, lỗi tải danh sách vẫn gõ mã được), tạo mã công khai, trả lời đánh giá (viết, sửa, xóa có xác nhận, lỗi server), hiện phản hồi của cửa hàng dưới đánh giá.
+  - Trang đơn admin (mở với bộ lọc trên URL, giá trị lạ về mặc định, số trang / số dòng / tab ghi lên URL, tab về trang 1, gõ tìm chỉ gọi API một lần, nút Back, trạng thái MoMo), dòng tóm tắt khớp bảng đang hiện khi đang tải, mục mã giảm giá trên dashboard (số liệu, tỉ lệ, thanh theo lượt dùng, chưa có đơn dùng mã).
 
 ---
 
@@ -1168,3 +1322,4 @@ npm test --prefix client     # chỉ client
 9. **Dùng MongoDB replica set** (Atlas, hoặc tự dựng replica set) để đặt / hủy đơn chạy trong transaction (mục 3.33). Với MongoDB standalone, nếu server bị tắt đột ngột đúng giữa lúc trừ kho và lưu đơn, kho có thể bị trừ mà không có đơn (hiếm).
 10. **Cấu hình SMTP** để khách nhận email (mục 3.31). Gửi từ tên miền riêng thì cần cấu hình SPF / DKIM cho tên miền, nếu không email dễ vào thư rác. Đặt `PUBLIC_SITE_URL` là địa chỉ web thật để link trong email đúng.
 11. Job tự hủy đơn chạy trong process của server (giống job dọn ảnh). Chạy nhiều instance thì mỗi instance đều chạy job: vẫn an toàn (mỗi đơn chỉ hủy được một lần) nhưng tốn truy vấn thừa.
+12. **MoMo production:** đăng ký tài khoản doanh nghiệp, dùng khóa riêng (không commit), đổi `MOMO_ENDPOINT` sang `https://payment.momo.vn`, đặt `MOMO_IPN_URL` là địa chỉ HTTPS public (để ghi nhận thanh toán cả khi khách đóng trình duyệt ngay sau khi trả tiền). Theo dõi các đơn "Hoàn tiền thất bại" trên trang admin.

@@ -1,6 +1,6 @@
-import User from '../src/models/User.js';
-import Category from '../src/models/Category.js';
-import Brand from '../src/models/Brand.js';
+import User from '../src/models/auth/User.js';
+import Category from '../src/models/catalog/Category.js';
+import Brand from '../src/models/catalog/Brand.js';
 import { slugify } from '../src/utils/slugify.js';
 import { signAccessToken } from '../src/utils/token.js';
 

@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/storefront.service.js', async (importOriginal) => ({
+vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   notifyStorefront: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock('../src/services/mail.service.js', async (importOriginal) => ({
+vi.mock('../src/services/mail/mail.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendMail: vi.fn(async () => ({ ok: true })),
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Order } = await import('../src/models/Order.js');
-const { notifyStorefront } = await import('../src/services/storefront.service.js');
-const { sendMail } = await import('../src/services/mail.service.js');
-const { autoCancelStaleOrders } = await import('../src/services/order.service.js');
+const { default: Order } = await import('../src/models/order/Order.js');
+const { notifyStorefront } = await import('../src/services/catalog/storefront.service.js');
+const { sendMail } = await import('../src/services/mail/mail.service.js');
+const { autoCancelStaleOrders } = await import('../src/services/order/order.service.js');
 const { startOrderAutoCancelJob } = await import('../src/jobs/orderAutoCancel.job.js');
 const { ADDRESS, createProductWithStock, loginAs, stockOf } = await import('./shop.helpers.js');
 const { bearer, createAdmin } = await import('./helpers.js');

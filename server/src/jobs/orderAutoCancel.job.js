@@ -1,8 +1,8 @@
 import { env } from '../config/env.js';
-import User from '../models/User.js';
-import { autoCancelStaleOrders } from '../services/order.service.js';
-import { sendOrderCancelledEmail } from '../services/orderMail.service.js';
-import { TAGS, notifyStorefront } from '../services/storefront.service.js';
+import User from '../models/auth/User.js';
+import { autoCancelStaleOrders } from '../services/order/order.service.js';
+import { sendOrderCancelledEmail } from '../services/mail/orderMail.service.js';
+import { TAGS, notifyStorefront } from '../services/catalog/storefront.service.js';
 
 const MIN = 60 * 1000;
 const FIRST_RUN_DELAY_MS = 30 * 1000;

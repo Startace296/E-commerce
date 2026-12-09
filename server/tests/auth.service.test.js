@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
-import User from '../src/models/User.js';
-import RefreshToken from '../src/models/RefreshToken.js';
+import User from '../src/models/auth/User.js';
+import RefreshToken from '../src/models/auth/RefreshToken.js';
 import { hashToken } from '../src/utils/token.js';
-import { changeUserPassword, loginUser, registerUser } from '../src/services/auth.service.js';
+import { changeUserPassword, loginUser, registerUser } from '../src/services/auth/auth.service.js';
 import { createUser } from './helpers.js';
 
 // Test nghiệp vụ trực tiếp, không qua HTTP/Express

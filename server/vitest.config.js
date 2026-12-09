@@ -32,6 +32,14 @@ export default defineConfig({
       SMTP_HOST: '',
       ORDER_AUTO_CANCEL_HOURS: '72',
       MONGO_TRANSACTIONS: 'auto',
+      // MoMo tắt mặc định; test thanh toán tự bật bằng khóa giả và giả lập fetch
+      MOMO_PARTNER_CODE: '',
+      MOMO_ACCESS_KEY: '',
+      MOMO_SECRET_KEY: '',
+      MOMO_ENDPOINT: 'https://test-payment.momo.vn',
+      MOMO_IPN_URL: '',
+      PAYMENT_TIMEOUT_MINUTES: '30',
+      PUBLIC_SITE_URL: 'http://localhost:3000',
     },
   },
 });

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
-import User from '../src/models/User.js';
-import RefreshToken from '../src/models/RefreshToken.js';
+import User from '../src/models/auth/User.js';
+import RefreshToken from '../src/models/auth/RefreshToken.js';
 import { hashToken } from '../src/utils/token.js';
-import { REUSE_GRACE_MS } from '../src/services/session.service.js';
+import { REUSE_GRACE_MS } from '../src/services/auth/session.service.js';
 import { createUser, getCookie } from './helpers.js';
 
 const creds = { email: 'session@test.com', password: 'secret123' };

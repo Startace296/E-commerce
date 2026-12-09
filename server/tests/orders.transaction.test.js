@@ -5,15 +5,15 @@ import request from 'supertest';
 
 // Chạy các kịch bản đặt / hủy đơn trên REPLICA SET (giống Atlas) để đi nhánh có transaction.
 // tests/setup.js đã kết nối MongoDB standalone; file này đổi sang replica set riêng.
-vi.mock('../src/services/storefront.service.js', async (importOriginal) => ({
+vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   notifyStorefront: vi.fn(async () => ({ ok: true })),
 }));
 
 const { default: app } = await import('../src/app.js');
-const { default: Product } = await import('../src/models/Product.js');
-const { default: Order } = await import('../src/models/Order.js');
-const { default: Cart } = await import('../src/models/Cart.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
+const { default: Order } = await import('../src/models/order/Order.js');
+const { default: Cart } = await import('../src/models/order/Cart.js');
 const { supportsTransactions } = await import('../src/utils/transaction.js');
 const { ADDRESS, createProductWithStock, loginAs, stockOf } = await import('./shop.helpers.js');
 

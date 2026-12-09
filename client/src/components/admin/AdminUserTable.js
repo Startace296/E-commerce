@@ -223,11 +223,12 @@ export default function AdminUserTable() {
       </div>
 
       {data && (
+        // Số trang / tổng lấy từ CÙNG lần tải: đang tải trang mới thì vẫn hiện đúng số liệu của bảng đang thấy
         <Pagination
-          page={page}
+          page={data.page ?? page}
           totalPages={data.totalPages}
           total={data.total}
-          limit={limit}
+          limit={data.limit ?? limit}
           pageSizes={PAGE_SIZES}
           label="người dùng"
           onPage={(p) => {

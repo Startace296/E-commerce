@@ -24,6 +24,12 @@ export function CartSummary({ cart, children }) {
           <dt className="text-zinc-600">Tạm tính</dt>
           <dd data-testid="subtotal">{formatPrice(cart.subtotal)}</dd>
         </div>
+        {cart.discount > 0 && (
+          <div className="flex justify-between text-emerald-700">
+            <dt>Giảm giá{cart.couponCode ? ` (${cart.couponCode})` : ""}</dt>
+            <dd data-testid="discount">-{formatPrice(cart.discount)}</dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt className="text-zinc-600">Phí giao hàng</dt>
           <dd data-testid="shipping-fee">{cart.shippingFee === 0 ? "Miễn phí" : formatPrice(cart.shippingFee)}</dd>

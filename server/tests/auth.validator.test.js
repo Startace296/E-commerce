@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateLogin, validateRegister } from '../src/validators/auth.validator.js';
+import { validateLogin, validateRegister } from '../src/validators/auth/auth.validator.js';
 
 describe('validateRegister', () => {
   it('hợp lệ -> không lỗi, dữ liệu đã chuẩn hóa', () => {

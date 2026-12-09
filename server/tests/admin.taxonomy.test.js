@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   deleteImages: vi.fn(async () => {}),
 }));
 
 const { default: app } = await import('../src/app.js');
-const { deleteImages } = await import('../src/services/cloudinary.service.js');
-const { default: Category } = await import('../src/models/Category.js');
-const { default: Brand } = await import('../src/models/Brand.js');
-const { default: Product } = await import('../src/models/Product.js');
+const { deleteImages } = await import('../src/services/media/cloudinary.service.js');
+const { default: Category } = await import('../src/models/catalog/Category.js');
+const { default: Brand } = await import('../src/models/catalog/Brand.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
 const { bearer, cloudImage, createAdmin, createBrandDoc, createCategoryDoc, createUser } = await import(
   './helpers.js'
 );

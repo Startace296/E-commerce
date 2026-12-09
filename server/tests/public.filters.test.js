@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
-import Product from '../src/models/Product.js';
+import Product from '../src/models/catalog/Product.js';
 import { createBrandDoc, createCategoryDoc } from './helpers.js';
 
 // Bộ dữ liệu nhỏ để kiểm tra lọc / sắp xếp / liên quan của Giai đoạn 3
@@ -113,8 +113,8 @@ describe('GET /api/products: sắp xếp, dữ liệu trả về', () => {
 
   it('API admin vẫn trả đầy đủ trường (dùng cho form sửa)', async () => {
     // admin list dùng chung service: kiểm tra trực tiếp để không cần đăng nhập
-    const { listProducts } = await import('../src/services/product.service.js');
-    const { parseListQuery } = await import('../src/validators/catalog.validator.js');
+    const { listProducts } = await import('../src/services/catalog/product.service.js');
+    const { parseListQuery } = await import('../src/validators/catalog/catalog.validator.js');
     const r = await listProducts(parseListQuery({ brand: 'dior' }), { admin: true });
     expect(r.items[0].description).toBe('Mô tả Son Dior');
   });

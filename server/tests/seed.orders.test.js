@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import Product from '../src/models/Product.js';
-import Order from '../src/models/Order.js';
-import User from '../src/models/User.js';
+import Product from '../src/models/catalog/Product.js';
+import Order from '../src/models/order/Order.js';
+import User from '../src/models/auth/User.js';
 import { seedCatalog } from '../scripts/seed-catalog.js';
 import { removeSampleOrders, seedSampleOrders, SAMPLE_DOMAIN } from '../scripts/seed-orders-data.js';
-import { getDashboardStats } from '../src/services/stats.service.js';
+import { getDashboardStats } from '../src/services/admin/stats.service.js';
 import { createUser } from './helpers.js';
 
 const NOW = new Date('2026-12-01T05:00:00Z');

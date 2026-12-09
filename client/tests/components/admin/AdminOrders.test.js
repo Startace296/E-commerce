@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as admin from "@/services/adminOrder.service";
 import { resetNav } from "../../helpers/navigation-mock";
@@ -11,7 +11,7 @@ import AdminSidebar from "@/components/admin/AdminSidebar";
 
 vi.mock("next/navigation", async () => {
   const mod = await import("../../helpers/navigation-mock");
-  return { ...mod.navigationMock(), useParams: () => ({ orderNumber: "DH261127ABCDEF" }) };
+  return { ...mod.navigationMock(), useParams: () => ({ orderNumber: "DH261127ABCDEF" }), useSearchParams: await mod.liveSearchParamsHook() };
 });
 vi.mock("@/services/adminOrder.service", () => ({
   adminListOrders: vi.fn(),
@@ -35,6 +35,7 @@ const row = (n, status = "pending") => ({
 
 beforeEach(() => {
   resetNav({ pathname: "/admin/orders" });
+  window.history.replaceState(null, "", "/admin/orders");
   vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 
@@ -64,12 +65,71 @@ describe("AdminOrderTable", () => {
   });
 
   it("?status=pending trên URL chọn sẵn tab", async () => {
-    resetNav({ pathname: "/admin/orders", search: "status=pending" });
+    window.history.replaceState(null, "", "/admin/orders?status=pending");
     vi.mocked(admin.adminListOrders).mockResolvedValue({ items: [], page: 1, totalPages: 0, total: 0, counts });
     render(<AdminOrderTable />);
     expect(await screen.findByText("Không có đơn hàng nào")).toBeInTheDocument();
     expect(admin.adminListOrders).toHaveBeenCalledWith({ page: 1, limit: 20, status: "pending" });
     expect(screen.getByRole("tab", { name: /Chờ xác nhận/ })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("AdminOrderTable: phân trang, bộ lọc trên URL", () => {
+  const pageOf = (p, limit = 20) => ({ items: [row(p)], page: p, limit, total: 800, totalPages: Math.ceil(800 / limit), counts });
+  const goBack = () =>
+    act(async () => {
+      const popped = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+      window.history.back();
+      await popped;
+    });
+
+  it("mở trang với bộ lọc trên URL (tải lại / gửi link); giá trị lạ về mặc định", async () => {
+    window.history.replaceState(null, "", "/admin/orders?status=shipping&q=0912&page=3&limit=50&bogus=1");
+    vi.mocked(admin.adminListOrders).mockImplementation(async ({ page: p, limit }) => pageOf(p, limit));
+    render(<AdminOrderTable />);
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenCalledWith({ page: 3, limit: 50, status: "shipping", q: "0912" }));
+    expect(screen.getByLabelText("Tìm đơn hàng")).toHaveValue("0912");
+    expect(screen.getByRole("tab", { name: /Đang giao/ })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("pagination-summary")).toHaveTextContent("Hiển thị 101–150 trong 800 đơn hàng");
+  });
+
+  it("bấm số trang, đổi số dòng, đổi tab -> ghi lên URL; tab về trang 1; gõ tìm chỉ gọi API một lần; Back quay lại", async () => {
+    vi.mocked(admin.adminListOrders).mockImplementation(async ({ page: p = 1, limit = 20 }) => pageOf(p, limit));
+    render(<AdminOrderTable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Trang 2" }));
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenLastCalledWith({ page: 2, limit: 20 }));
+    expect(window.location.search).toBe("?page=2");
+
+    await userEvent.click(screen.getByRole("tab", { name: /Chờ xác nhận/ }));
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenLastCalledWith({ page: 1, limit: 20, status: "pending" }));
+    expect(window.location.search).toBe("?status=pending");
+
+    await userEvent.selectOptions(screen.getByLabelText("Mỗi trang"), "100");
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenLastCalledWith({ page: 1, limit: 100, status: "pending" }));
+
+    vi.mocked(admin.adminListOrders).mockClear();
+    await userEvent.type(screen.getByLabelText("Tìm đơn hàng"), "DH2611");
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenCalledWith({ page: 1, limit: 100, status: "pending", q: "DH2611" }));
+    expect(admin.adminListOrders).toHaveBeenCalledTimes(1);
+
+    await goBack(); // gõ tìm dùng replace -> Back về trước khi đổi số dòng
+    await waitFor(() => expect(admin.adminListOrders).toHaveBeenLastCalledWith({ page: 1, limit: 20, status: "pending" }));
+    await waitFor(() => expect(screen.getByLabelText("Tìm đơn hàng")).toHaveValue(""));
+  });
+
+  it("đơn MoMo hiện trạng thái thanh toán trong danh sách", async () => {
+    vi.mocked(admin.adminListOrders).mockResolvedValue({
+      items: [{ ...row(1), paymentMethod: "momo", paymentStatus: "unpaid" }, { ...row(2), paymentMethod: "momo", paymentStatus: "paid" }, row(3)],
+      page: 1,
+      totalPages: 1,
+      total: 3,
+      counts,
+    });
+    render(<AdminOrderTable />);
+    const rows = await screen.findAllByTestId("admin-order-row");
+    expect(rows[0]).toHaveTextContent("MoMo · chưa trả");
+    expect(rows[1]).toHaveTextContent("MoMo · đã trả");
+    expect(rows[2]).not.toHaveTextContent("MoMo");
   });
 });
 

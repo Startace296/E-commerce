@@ -14,15 +14,15 @@ vi.mock('nodemailer', () => ({
     })),
   },
 }));
-vi.mock('../src/services/storefront.service.js', async (importOriginal) => ({
+vi.mock('../src/services/catalog/storefront.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   notifyStorefront: vi.fn(async () => ({ ok: true })),
 }));
 
 const { env } = await import('../src/config/env.js');
 const { default: app } = await import('../src/app.js');
-const { sendMail, resetMailTransport } = await import('../src/services/mail.service.js');
-const { buildOrderPlacedEmail, escapeHtml } = await import('../src/services/orderMail.service.js');
+const { sendMail, resetMailTransport } = await import('../src/services/mail/mail.service.js');
+const { buildOrderPlacedEmail, escapeHtml } = await import('../src/services/mail/orderMail.service.js');
 const { ADDRESS, createProductWithStock, loginAs } = await import('./shop.helpers.js');
 
 const original = { ...env.mail };

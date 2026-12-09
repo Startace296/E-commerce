@@ -4,7 +4,7 @@
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { seedCatalog } from './seed-catalog.js';
-import { TAGS, isStorefrontConfigured, notifyStorefront } from '../src/services/storefront.service.js';
+import { TAGS, isStorefrontConfigured, notifyStorefront } from '../src/services/catalog/storefront.service.js';
 
 const reset = process.argv.includes('--reset');
 

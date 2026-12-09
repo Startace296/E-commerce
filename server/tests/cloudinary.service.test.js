@@ -9,7 +9,7 @@ const sdk = vi.hoisted(() => ({
 vi.mock('cloudinary', () => ({ v2: sdk }));
 
 const { env } = await import('../src/config/env.js');
-const { listImages, deleteImages } = await import('../src/services/cloudinary.service.js');
+const { listImages, deleteImages } = await import('../src/services/media/cloudinary.service.js');
 const { FOLDER } = await import('./helpers.js');
 
 const original = { ...env.cloudinary };

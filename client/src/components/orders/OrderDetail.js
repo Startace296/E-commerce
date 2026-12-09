@@ -2,17 +2,66 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import CatalogImage from "@/components/ui/CatalogImage";
 import OrderStatusBadge from "./OrderStatusBadge";
-import { cancelOrder, getOrder } from "@/services/shop.service";
+import { cancelOrder, getOrder, payOrder } from "@/services/shop.service";
+import { goToPayment } from "@/lib/redirect";
 import { parseApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { productUrl } from "@/lib/catalog";
-import { canCancel, formatAddress, formatDateTime, PAYMENT_METHODS, statusLabel } from "@/lib/orders";
+import {
+  awaitingPayment,
+  canCancel,
+  formatAddress,
+  formatDateTime,
+  PAYMENT_METHODS,
+  PAYMENT_STATUS,
+  statusLabel,
+} from "@/lib/orders";
+
+export function PaymentStatusBadge({ status }) {
+  const s = PAYMENT_STATUS[status] ?? PAYMENT_STATUS.unpaid;
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${s.tone}`}>{s.label}</span>;
+}
+
+// Đơn MoMo chưa thanh toán: nút thanh toán (lại) và hạn thanh toán
+function PayNow({ order, onError }) {
+  const [paying, setPaying] = useState(false);
+  const pay = async () => {
+    setPaying(true);
+    onError("");
+    try {
+      const { payUrl } = await payOrder(order.orderNumber);
+      if (!goToPayment(payUrl)) throw new Error("Không mở được trang thanh toán MoMo");
+    } catch (err) {
+      onError(parseApiError(err).message);
+      setPaying(false);
+    }
+  };
+  return (
+    <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm" data-testid="pay-now">
+      <h2 className="font-semibold text-amber-900">Đơn hàng đang chờ thanh toán</h2>
+      <p className="mt-1 text-amber-900">
+        Vui lòng thanh toán trước {formatDateTime(order.payment.expiresAt)}. Quá hạn, đơn sẽ tự hủy.
+      </p>
+      {order.payment.lastError && <p className="mt-1 text-xs text-amber-800">Lần trước: {order.payment.lastError}</p>}
+      <button
+        type="button"
+        onClick={pay}
+        disabled={paying}
+        className="mt-3 w-full rounded-lg bg-[#a50064] px-4 py-2.5 font-semibold text-white hover:bg-[#8a0054] disabled:opacity-60"
+      >
+        {paying ? "Đang chuyển sang MoMo..." : "Thanh toán với MoMo"}
+      </button>
+    </section>
+  );
+}
 
 export default function OrderDetail() {
   const { orderNumber } = useParams();
+  // Đặt hàng xong nhưng tạo thanh toán MoMo lỗi -> trang thanh toán đưa về đây với ?payment=failed
+  const paymentFailed = useSearchParams().get("payment") === "failed";
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -77,6 +126,11 @@ export default function OrderDetail() {
         <OrderStatusBadge status={order.status} />
       </div>
 
+      {paymentFailed && awaitingPayment(order) && !error && (
+        <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Đã đặt hàng nhưng chưa mở được trang thanh toán MoMo. Vui lòng bấm &quot;Thanh toán với MoMo&quot; để thử lại.
+        </p>
+      )}
       {notice && (
         <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {notice}
@@ -106,6 +160,11 @@ export default function OrderDetail() {
                   <p className="mt-1 text-zinc-600">
                     {formatPrice(item.price)} × {item.quantity}
                   </p>
+                  {order.status === "delivered" && (
+                    <Link href={`${productUrl(item.slug)}#reviews`} className="mt-1 inline-block text-xs font-medium text-rose-600 hover:underline">
+                      Đánh giá sản phẩm
+                    </Link>
+                  )}
                 </div>
                 <p className="shrink-0 text-sm font-semibold">{formatPrice(item.lineTotal)}</p>
               </li>
@@ -116,6 +175,12 @@ export default function OrderDetail() {
               <dt className="text-zinc-600">Tạm tính</dt>
               <dd>{formatPrice(order.subtotal)}</dd>
             </div>
+            {order.discount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Giảm giá{order.coupon?.code ? ` (${order.coupon.code})` : ""}</dt>
+                <dd data-testid="order-discount">-{formatPrice(order.discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-zinc-600">Phí giao hàng</dt>
               <dd>{order.shippingFee === 0 ? "Miễn phí" : formatPrice(order.shippingFee)}</dd>
@@ -130,6 +195,7 @@ export default function OrderDetail() {
         </section>
 
         <aside className="flex flex-col gap-4">
+          {awaitingPayment(order) && <PayNow order={order} onError={setError} />}
           <section className="rounded-xl border border-zinc-200 bg-white p-5 text-sm">
             <h2 className="font-semibold">Giao tới</h2>
             <p className="mt-2 font-medium">
@@ -138,6 +204,15 @@ export default function OrderDetail() {
             <p className="text-zinc-600">{formatAddress(a)}</p>
             <h2 className="mt-4 font-semibold">Thanh toán</h2>
             <p className="mt-1 text-zinc-600">{PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}</p>
+            <p className="mt-1" data-testid="payment-status">
+              <PaymentStatusBadge status={order.payment?.status} />
+            </p>
+            {order.payment?.status === "refunded" && (
+              <p className="mt-1 text-xs text-zinc-500">Tiền đã được hoàn về tài khoản MoMo / ngân hàng của bạn.</p>
+            )}
+            {order.payment?.status === "refund_failed" && (
+              <p className="mt-1 text-xs text-zinc-500">Cửa hàng đang xử lý hoàn tiền cho bạn.</p>
+            )}
             {order.note && (
               <>
                 <h2 className="mt-4 font-semibold">Ghi chú</h2>

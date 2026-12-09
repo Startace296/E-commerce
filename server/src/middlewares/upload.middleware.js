@@ -1,6 +1,6 @@
 import multer from 'multer';
 import AppError from '../utils/AppError.js';
-import { isCloudinaryEnabled } from '../services/cloudinary.service.js';
+import { isCloudinaryEnabled } from '../services/media/cloudinary.service.js';
 
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];

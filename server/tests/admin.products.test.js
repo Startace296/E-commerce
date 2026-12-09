@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
 // Không gọi Cloudinary thật: giả lập upload trả publicId theo thứ tự
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => {
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => {
   const actual = await importOriginal();
   let n = 0;
   return {
@@ -20,8 +20,8 @@ vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => {
 });
 
 const { default: app } = await import('../src/app.js');
-const { deleteImages } = await import('../src/services/cloudinary.service.js');
-const { default: Product } = await import('../src/models/Product.js');
+const { deleteImages } = await import('../src/services/media/cloudinary.service.js');
+const { default: Product } = await import('../src/models/catalog/Product.js');
 const { bearer, cloudImage, createAdmin, createBrandDoc, createCategoryDoc, productBody } = await import(
   './helpers.js'
 );

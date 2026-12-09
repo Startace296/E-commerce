@@ -73,7 +73,12 @@ export default function OrderList() {
                   <span className="font-mono font-semibold">{o.orderNumber}</span>
                   <span className="ml-2 text-zinc-500">{formatDateTime(o.createdAt)}</span>
                 </div>
-                <OrderStatusBadge status={o.status} />
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {o.paymentMethod === "momo" && o.status === "pending" && o.paymentStatus === "unpaid" && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Chờ thanh toán</span>
+                  )}
+                  <OrderStatusBadge status={o.status} />
+                </span>
               </div>
               <div className="mt-3 flex items-center gap-2">
                 {o.preview.map((p, i) => (

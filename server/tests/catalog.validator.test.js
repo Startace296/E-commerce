@@ -5,7 +5,7 @@ import {
   validateCategory,
   validateProduct,
   validateProductStatus,
-} from '../src/validators/catalog.validator.js';
+} from '../src/validators/catalog/catalog.validator.js';
 import { slugify } from '../src/utils/slugify.js';
 import { cloudImage } from './helpers.js';
 

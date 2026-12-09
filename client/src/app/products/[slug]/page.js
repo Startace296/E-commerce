@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import ProductGallery from "@/components/shop/ProductGallery";
 import ProductPurchase from "@/components/shop/ProductPurchase";
 import ProductTabs from "@/components/shop/ProductTabs";
+import ProductReviews from "@/components/shop/ProductReviews";
+import Stars, { formatRating } from "@/components/ui/Stars";
 import ProductGrid, { ProductGridSkeleton } from "@/components/shop/ProductGrid";
 import { SKIN_TYPES, listUrl } from "@/lib/catalog";
 import { getProduct, getRelatedProducts } from "@/lib/catalog.server";
@@ -79,8 +81,17 @@ async function ProductDetail({ params }) {
               </Link>
             )}
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{product.name}</h1>
-            {product.soldCount > 0 && (
-              <p className="mt-1 text-sm text-zinc-500">Đã bán {product.soldCount.toLocaleString("vi-VN")}</p>
+            {(product.ratingCount > 0 || product.soldCount > 0) && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-500">
+                {product.ratingCount > 0 && (
+                  <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-rose-600">
+                    <span className="font-medium text-zinc-800">{formatRating(product.ratingAvg)}</span>
+                    <Stars value={product.ratingAvg} size={15} />
+                    <span>({product.ratingCount} đánh giá)</span>
+                  </a>
+                )}
+                {product.soldCount > 0 && <span>Đã bán {product.soldCount.toLocaleString("vi-VN")}</span>}
+              </p>
             )}
           </div>
 
@@ -109,6 +120,8 @@ async function ProductDetail({ params }) {
       <section className="mt-10 rounded-2xl border border-zinc-200 bg-white px-5">
         <ProductTabs product={product} />
       </section>
+
+      <ProductReviews slug={product.slug} />
 
       <section className="mt-12" aria-labelledby="related-heading">
         <h2 id="related-heading" className="mb-4 text-xl font-semibold tracking-tight">

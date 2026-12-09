@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
+vi.mock('../src/services/media/cloudinary.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isCloudinaryEnabled: vi.fn(() => true),
   listImages: vi.fn(async () => []),
@@ -9,9 +9,9 @@ vi.mock('../src/services/cloudinary.service.js', async (importOriginal) => ({
 }));
 
 const { default: app } = await import('../src/app.js');
-const cloud = await import('../src/services/cloudinary.service.js');
-const { SAFETY_MIN_COUNT } = await import('../src/services/imageCleanup.service.js');
-const { MAX_CLEANUP_IDS, validateOrphanCleanup } = await import('../src/validators/catalog.validator.js');
+const cloud = await import('../src/services/media/cloudinary.service.js');
+const { SAFETY_MIN_COUNT } = await import('../src/services/media/imageCleanup.service.js');
+const { MAX_CLEANUP_IDS, validateOrphanCleanup } = await import('../src/validators/catalog/catalog.validator.js');
 const { FOLDER, bearer, cloudImage, createAdmin, createBrandDoc, createUser } = await import('./helpers.js');
 
 const PREVIEW = '/api/admin/maintenance/orphan-images';
@@ -129,5 +129,18 @@ describe('POST /api/admin/maintenance/orphan-images/cleanup', () => {
     });
     const many = Array.from({ length: MAX_CLEANUP_IDS + 1 }, (_, i) => `${FOLDER}/${i}`);
     expect(validateOrphanCleanup({ publicIds: many }).errors.publicIds).toMatch(/Tối đa/);
+  });
+});
+
+describe('Ảnh đánh giá sản phẩm', () => {
+  it('ảnh đang gắn với đánh giá (kể cả đánh giá bị ẩn) không bị coi là ảnh mồ côi', async () => {
+    const { default: Review } = await import('../src/models/catalog/Review.js');
+    const mongoose = (await import('mongoose')).default;
+    const id = () => new mongoose.Types.ObjectId();
+    await Review.create({ product: id(), user: id(), order: id(), rating: 5, images: [file(1)], isHidden: true });
+    vi.mocked(cloud.listImages).mockResolvedValue([file(1), file(2)]);
+
+    const res = await request(app).get(PREVIEW).set(auth);
+    expect(res.body.orphans.map((o) => o.publicId)).toEqual([file(2).publicId]);
   });
 });

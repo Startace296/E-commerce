@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
-import User from '../src/models/User.js';
-import Order from '../src/models/Order.js';
-import Cart from '../src/models/Cart.js';
-import Product from '../src/models/Product.js';
-import RefreshToken from '../src/models/RefreshToken.js';
-import { computeTotals } from '../src/services/pricing.js';
-import { generateOrderNumber } from '../src/services/order.service.js';
+import User from '../src/models/auth/User.js';
+import Order from '../src/models/order/Order.js';
+import Cart from '../src/models/order/Cart.js';
+import Product from '../src/models/catalog/Product.js';
+import RefreshToken from '../src/models/auth/RefreshToken.js';
+import { computeTotals } from '../src/services/order/pricing.js';
+import { generateOrderNumber } from '../src/services/order/order.service.js';
 
 // Khách và đơn hàng MẪU để trang tổng quan admin có số liệu (doanh thu theo tháng, top sản phẩm).
 // - Khách mẫu có email @sample.cosmetics.local, mật khẩu ngẫu nhiên (không đăng nhập được)

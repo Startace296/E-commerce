@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { validate } from '../src/middlewares/validate.middleware.js';
-import { validateLogin } from '../src/validators/auth.validator.js';
+import { validateLogin } from '../src/validators/auth/auth.validator.js';
 
 describe('validate middleware', () => {
   it('hợp lệ -> thay req.body bằng dữ liệu đã làm sạch, gọi next()', () => {

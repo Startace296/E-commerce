@@ -22,5 +22,6 @@ export function proxy(request) {
 // /cart KHÔNG cần đăng nhập (khách chưa đăng nhập có giỏ ở trình duyệt); thanh toán thì cần.
 // Quyền admin không kiểm tra ở đây (proxy không đọc token): AuthGuard adminOnly + API lo.
 export const config = {
-  matcher: ["/profile/:path*", "/admin/:path*", "/checkout/:path*", "/orders/:path*"],
+  // /checkout/momo-return mở được khi chưa đăng nhập: kết quả MoMo được server xác thực bằng chữ ký
+  matcher: ["/profile/:path*", "/admin/:path*", "/checkout", "/checkout/((?!momo-return).*)", "/orders/:path*"],
 };

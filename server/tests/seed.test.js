@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import Product from '../src/models/Product.js';
-import Category from '../src/models/Category.js';
-import Brand from '../src/models/Brand.js';
+import Product from '../src/models/catalog/Product.js';
+import Category from '../src/models/catalog/Category.js';
+import Brand from '../src/models/catalog/Brand.js';
 import { seedCatalog } from '../scripts/seed-catalog.js';
 import * as seed from '../scripts/seed-data.js';
 
