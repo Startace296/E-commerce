@@ -191,7 +191,11 @@ describe('Đặt hàng có mã giảm giá', () => {
     await addToCart(me, 1);
     await addToCart(other, 1);
     const results = await Promise.all([placeOrder(me, { couponCode: 'GIAM10' }), placeOrder(other, { couponCode: 'GIAM10' })]);
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    // Người chậm hơn bị chặn ở bước kiểm tra mã (400) hoặc bước giữ lượt (409), tùy ai chạy nhanh hơn
+    const [ok, rejected] = results.sort((a, b) => a.status - b.status);
+    expect(ok.status).toBe(201);
+    expect([400, 409]).toContain(rejected.status);
+    expect(rejected.body.message).toMatch(/hết lượt sử dụng/);
     expect((await Coupon.findById(c._id)).usedCount).toBe(1);
     expect(await Order.countDocuments({ 'coupon.code': 'GIAM10' })).toBe(1);
   });
