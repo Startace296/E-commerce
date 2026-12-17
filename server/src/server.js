@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { startImageCleanupJob } from './jobs/imageCleanup.job.js';
 import { startOrderAutoCancelJob } from './jobs/orderAutoCancel.job.js';
+import { warmUpAi } from './services/ai/warmup.js';
 import { backfillUserSearchKeywords } from './services/admin/adminUser.service.js';
 
 async function start() {
@@ -15,6 +16,11 @@ async function start() {
     backfillUserSearchKeywords()
       .then((n) => n && console.log(`Đã tạo từ khóa tìm kiếm cho ${n} người dùng`))
       .catch((err) => console.error('Tạo từ khóa tìm kiếm người dùng thất bại:', err.message));
+    // Nạp sẵn model AI ở nền (có thể mất khoảng 1 phút), không chặn khởi động
+    warmUpAi().then((r) => {
+      if (r?.ok) console.log(`Trợ lý AI đã sẵn sàng (${Math.round(r.durationMs / 1000)} giây)`);
+      else if (r) console.warn(`Chưa khởi động được trợ lý AI: ${r.reason}`);
+    });
     const cleanupJob = startImageCleanupJob();
     if (cleanupJob) {
       console.log(`Dọn ảnh mồ côi Cloudinary mỗi ${env.imageCleanup.intervalHours} giờ`);
