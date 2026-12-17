@@ -230,6 +230,9 @@ Chạy ở thư mục gốc:
 | `npm run cleanup:images -- --dry-run` | Xem trước ảnh không dùng sẽ bị xóa. Bỏ `--dry-run` để xóa thật |
 | `npm run ai:ping -- "câu hỏi"` | Hỏi thử trợ lý AI trên terminal |
 | `npm test` | Chạy toàn bộ test |
+| `npm run lint` | Kiểm tra lỗi code bằng ESLint (server và client) |
+
+Mỗi pull request và mỗi lần push vào `main`, GitHub Actions tự chạy lint, test và build (`.github/workflows/ci.yml`).
 
 ---
 
