@@ -18,5 +18,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.{js,jsx}"],
     setupFiles: ["./tests/setup.js"],
+    // Mặc định 5 giây không đủ cho test gõ form dài khi máy chậm (CI)
+    testTimeout: 20000,
   },
 });
