@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_INPUT_CHARS, MAX_SENT_MESSAGES, toHistory, useChatStore } from "@/store/chatStore";
+import { MAX_INPUT_CHARS, MAX_SENT_MESSAGES, SLOW_AFTER_MS, toHistory, useChatStore } from "@/store/chatStore";
 import { CARD, fullAnswer, jsonResponse, mockFetch, sse, sseResponse } from "../helpers/chat-mock";
 
 const initial = useChatStore.getState();
@@ -66,6 +66,38 @@ describe("useChatStore", () => {
     expect(state().toolLabel).toBe("");
     release();
     await pending;
+  });
+
+  describe("chờ lâu (model đang nạp)", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    // Phản hồi đứng yên cho tới khi bấm dừng
+    const hang = (chunks) => (init) => sseResponse(chunks, { gate: new Promise(() => {}), signal: init.signal });
+
+    it("quá SLOW_AFTER_MS chưa có chữ -> slow (kể cả đã có nhãn tool); dừng thì tắt", async () => {
+      const { queue } = mockFetch();
+      queue.push(hang([sse("tool", { name: "search_products", label: "Đang tìm…" }), sse("done", {})]));
+      const pending = state().send("hỏi");
+      await vi.advanceTimersByTimeAsync(SLOW_AFTER_MS - 1);
+      expect(state().slow).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state().slow).toBe(true);
+      state().stop();
+      await pending;
+      expect(state()).toMatchObject({ slow: false, status: "idle" });
+    });
+
+    it("chữ đã tới -> không báo chậm dù câu trả lời kéo dài", async () => {
+      const { queue } = mockFetch();
+      queue.push(hang([sse("text", { text: "Có" }), sse("done", {})]));
+      const pending = state().send("hỏi");
+      await vi.advanceTimersByTimeAsync(SLOW_AFTER_MS * 2);
+      expect(state().messages.at(-1).content).toBe("Có");
+      expect(state().slow).toBe(false);
+      state().stop();
+      await pending;
+    });
   });
 
   it("câu hỏi sau gửi kèm lịch sử", async () => {

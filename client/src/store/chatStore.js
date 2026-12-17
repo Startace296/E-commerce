@@ -13,6 +13,9 @@ export const MAX_SENT_MESSAGES = 20; // server chỉ dùng 10 tin gần nhất, 
 const MAX_ASSISTANT_CHARS = 4000;
 const MAX_STORED_MESSAGES = 40;
 const STOPPED_TEXT = "Đã dừng.";
+// Chờ lâu chưa có chữ nào: thường là model đang nạp, báo để khách không tưởng bị treo
+export const SLOW_AFTER_MS = 8000;
+export const SLOW_TEXT = "Trợ lý đang khởi động, lần đầu có thể mất khoảng 1 phút…";
 
 let controller = null; // request đang chạy (không để trong state: không lưu được)
 let nextId = 0;
@@ -46,6 +49,7 @@ export const useChatStore = create()(
         messages: [],
         status: "idle", // idle | streaming
         toolLabel: "", // "Đang tìm sản phẩm…" trong lúc trợ lý gọi tool
+        slow: false, // chờ quá SLOW_AFTER_MS mà chưa có chữ nào
 
         setOpen: (open) => set({ open }),
         toggle: () => set((s) => ({ open: !s.open })),
@@ -58,6 +62,7 @@ export const useChatStore = create()(
           set((s) => ({
             status: "streaming",
             toolLabel: "",
+            slow: false,
             messages: [
               ...s.messages,
               { id: newId(), role: "user", content },
@@ -67,13 +72,15 @@ export const useChatStore = create()(
 
           controller = new AbortController();
           const mine = controller;
+          const slowTimer = setTimeout(() => controller === mine && set({ slow: true }), SLOW_AFTER_MS);
           try {
             await streamChat({
               messages: history,
               signal: mine.signal,
               onEvent: (e) => {
                 if (e.type === "text") {
-                  set({ toolLabel: "" });
+                  clearTimeout(slowTimer);
+                  set({ toolLabel: "", slow: false });
                   patchLast((m) => ({ content: m.content + e.text }));
                 } else if (e.type === "tool") {
                   set({ toolLabel: e.label || "Đang tra cứu…" });
@@ -91,8 +98,9 @@ export const useChatStore = create()(
               patchLast(() => ({ error: message }));
             }
           } finally {
+            clearTimeout(slowTimer);
             if (controller === mine) controller = null;
-            set({ status: "idle", toolLabel: "" });
+            set({ status: "idle", toolLabel: "", slow: false });
           }
         },
 
@@ -114,7 +122,7 @@ export const useChatStore = create()(
         reset() {
           controller?.abort();
           controller = null;
-          set({ messages: [], status: "idle", toolLabel: "" });
+          set({ messages: [], status: "idle", toolLabel: "", slow: false });
         },
       };
     },

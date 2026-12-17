@@ -4,7 +4,7 @@ import * as ollama from './providers/ollama.provider.js';
 import * as mock from './providers/mock.provider.js';
 
 // Lớp trung gian giữa app và model AI. Mọi provider có cùng 2 hàm:
-//   chat({ messages, tools, signal, onText }) -> { text, toolCalls, usage }
+//   chat({ messages, tools, signal, onText, temperature, maxTokens }) -> { text, toolCalls, usage }
 //   status() -> { provider, model, ready, reason? }
 // Định dạng tin nhắn chung (không phụ thuộc nhà cung cấp):
 //   { role: 'system' | 'user' | 'assistant' | 'tool', content,

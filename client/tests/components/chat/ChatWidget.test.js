@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { resetNav } from "../../helpers/navigation-mock";
 import { CARD, fullAnswer, jsonResponse, mockFetch, sse, sseResponse } from "../../helpers/chat-mock";
-import { useChatStore } from "@/store/chatStore";
+import { SLOW_TEXT, useChatStore } from "@/store/chatStore";
 import ChatWidget, { SUGGESTIONS } from "@/components/chat/ChatWidget";
 
 vi.mock("next/navigation", async () => (await import("../../helpers/navigation-mock")).navigationMock());
@@ -88,6 +88,27 @@ describe("ChatWidget", () => {
     expect(within(dialog).getAllByRole("link")).toEqual([card]);
     expect(await within(dialog).findByRole("button", { name: "Gửi" })).toBeInTheDocument();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages).toEqual([{ role: "user", content: "Da dầu dùng gì?" }]);
+  });
+
+  it("chờ lâu -> báo trợ lý đang khởi động thay cho nhãn đang tìm", async () => {
+    const user = userEvent.setup();
+    mockFetch();
+    useChatStore.setState({
+      status: "streaming",
+      toolLabel: "Đang tìm sản phẩm…",
+      messages: [
+        { id: "1", role: "user", content: "hỏi" },
+        { id: "2", role: "assistant", content: "", products: [] },
+      ],
+    });
+    // Giữ state vừa đặt: không đọc lại từ sessionStorage
+    vi.spyOn(useChatStore.persist, "rehydrate").mockImplementation(() => {});
+    render(<ChatWidget />);
+    const dialog = await openChat(user);
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Đang tìm sản phẩm…");
+    act(() => useChatStore.setState({ slow: true }));
+    expect(within(dialog).getByRole("status")).toHaveTextContent(SLOW_TEXT);
+    vi.restoreAllMocks();
   });
 
   it("Shift+Enter xuống dòng, không gửi", async () => {

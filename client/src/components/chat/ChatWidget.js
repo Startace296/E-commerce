@@ -8,7 +8,7 @@ import { fetchChatStatus } from "@/lib/chatStream";
 import { toBlocks } from "@/lib/chatText";
 import { formatPrice, formatPriceRange } from "@/lib/format";
 import { productUrl } from "@/lib/catalog";
-import { MAX_INPUT_CHARS, useChatStore } from "@/store/chatStore";
+import { MAX_INPUT_CHARS, SLOW_TEXT, useChatStore } from "@/store/chatStore";
 
 // Khung chat với trợ lý AI: nút tròn góc phải dưới, bấm mở khung chat.
 // - Server tắt AI (AI_PROVIDER trống) -> không hiện gì
@@ -76,7 +76,7 @@ function ProductMiniCard({ product, onNavigate }) {
   );
 }
 
-function Message({ message, streaming, toolLabel, onRetry, onNavigate }) {
+function Message({ message, streaming, toolLabel, slow, onRetry, onNavigate }) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -93,7 +93,7 @@ function Message({ message, streaming, toolLabel, onRetry, onNavigate }) {
         <div className="max-w-[90%] break-words rounded-2xl rounded-bl-sm bg-zinc-100 px-3 py-2 text-sm text-zinc-800">
           {waiting ? (
             <p className="text-zinc-500" role="status">
-              {toolLabel || "Đang suy nghĩ…"}
+              {slow ? SLOW_TEXT : toolLabel || "Đang suy nghĩ…"}
             </p>
           ) : (
             <>
@@ -143,6 +143,7 @@ export default function ChatWidget() {
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const toolLabel = useChatStore((s) => s.toolLabel);
+  const slow = useChatStore((s) => s.slow);
   const { setOpen, toggle, send, stop, reset, retry } = useChatStore.getState();
   const [input, setInput] = useState("");
   const listRef = useRef(null);
@@ -163,7 +164,7 @@ export default function ChatWidget() {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, toolLabel, open]);
+  }, [messages, toolLabel, slow, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -253,6 +254,7 @@ export default function ChatWidget() {
                 message={m}
                 streaming={streaming && m.id === lastId}
                 toolLabel={toolLabel}
+                slow={slow}
                 onRetry={m.id === lastId && !streaming && ready ? retry : null}
                 onNavigate={() => setOpen(false)}
               />
