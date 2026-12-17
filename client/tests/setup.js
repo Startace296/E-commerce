@@ -1,7 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { useAuthStore } from "@/store/authStore";
+
+// findBy / waitFor mặc định chỉ chờ 1 giây, dễ trượt ngẫu nhiên khi máy chậm (CI)
+configure({ asyncUtilTimeout: 5000 });
 
 // next.config.mjs (images.loaderFile) không được đọc khi chạy Vitest. Truyền cùng loader qua
 // prop `loader` -> next/image thật chạy đúng nhánh "custom loader" như khi build.

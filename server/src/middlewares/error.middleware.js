@@ -25,7 +25,6 @@ function normalize(err) {
   return err;
 }
 
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
   const e = normalize(err);
   const status = e.statusCode || 500;
