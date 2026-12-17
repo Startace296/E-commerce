@@ -1,6 +1,13 @@
 import { setAuthCookies, clearAuthCookies, REFRESH_COOKIE } from '../../utils/authCookie.js';
 import { changeUserPassword, loginUser, registerUser } from '../../services/auth/auth.service.js';
 import {
+  requestPasswordReset,
+  resendVerificationEmail,
+  resetPasswordWithToken,
+  verifyEmailWithToken,
+} from '../../services/auth/emailToken.service.js';
+import { clearLoginFailures } from '../../middlewares/rateLimit.middleware.js';
+import {
   requestMeta,
   revokeAllSessions,
   revokeSession,
@@ -50,6 +57,29 @@ export async function changePassword(req, res) {
   const { user, tokens } = await changeUserPassword(req.user._id, req.body, requestMeta(req));
   setAuthCookies(res, tokens);
   res.json({ message: 'Đổi mật khẩu thành công', user: user.toJSON() });
+}
+
+// Luôn trả cùng một câu, dù email có tài khoản hay không
+export async function forgotPassword(req, res) {
+  requestPasswordReset(req.body.email);
+  res.json({ message: 'Nếu email này có tài khoản, chúng tôi đã gửi link đặt lại mật khẩu tới đó.' });
+}
+
+export async function resetPassword(req, res) {
+  const user = await resetPasswordWithToken(req.body);
+  clearLoginFailures(req, user.email);
+  clearAuthCookies(res); // mọi phiên đã bị thu hồi, kể cả phiên của trình duyệt này
+  res.json({ message: 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.' });
+}
+
+export async function verifyEmail(req, res) {
+  await verifyEmailWithToken(req.body.token);
+  res.json({ message: 'Email đã được xác thực' });
+}
+
+export async function resendVerification(req, res) {
+  const user = await resendVerificationEmail(req.user._id, req.body.email);
+  res.json({ message: `Đã gửi email xác thực tới ${user.email}`, user: user.toJSON() });
 }
 
 export function getMe(req, res) {

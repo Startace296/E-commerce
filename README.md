@@ -43,6 +43,8 @@ Website bán mỹ phẩm: khách xem và lọc sản phẩm, đặt hàng, thanh
 - Xem lịch sử và chi tiết đơn, theo dõi trạng thái: Chờ xác nhận → Đã xác nhận → Đang giao → Đã giao.
 - Hủy đơn khi đơn còn "Chờ xác nhận". Đơn MoMo đã thanh toán được tự hoàn tiền khi bị hủy.
 - Sửa thông tin cá nhân, lưu tối đa 10 địa chỉ giao hàng, đổi mật khẩu, đăng xuất khỏi mọi thiết bị.
+- Quên mật khẩu: nhận link đặt lại qua email, dùng được một lần trong 30 phút.
+- Đăng ký xong cần bấm link xác thực trong email rồi mới đặt hàng được. Nhập sai email thì sửa lại ngay ở trang tài khoản hoặc trang thanh toán.
 
 **Đánh giá sản phẩm**
 
@@ -79,9 +81,10 @@ Ngoài ra:
 ### An toàn
 
 - Mật khẩu được mã hóa; phiên đăng nhập lưu trong cookie mà JavaScript không đọc được.
-- Giới hạn số lần đăng nhập sai, đăng ký, đặt hàng và số tin nhắn gửi trợ lý AI.
+- Giới hạn số lần đăng nhập sai, đăng ký, gửi email quên mật khẩu / xác thực, đặt hàng và số tin nhắn gửi trợ lý AI.
 - Giá, tiền giảm và tồn kho luôn do server tính. Hai khách mua món cuối cùng lúc thì chỉ một người mua được; bấm "Đặt hàng" hai lần chỉ tạo một đơn.
 - Kết quả thanh toán MoMo được kiểm tra chữ ký, không sửa được bằng cách đổi đường link.
+- API và trang web có header bảo mật (helmet, CSP): chặn script từ tên miền lạ và chặn nhúng shop vào trang khác.
 
 ---
 
@@ -173,7 +176,9 @@ Các cấu hình nằm trong `server/.env` (xem mẫu ở `server/.env.example`)
 
 ### Email (SMTP)
 
-Điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` và `MAIL_FROM` (tên người gửi). Chưa điền thì shop không gửi email, đặt hàng vẫn bình thường.
+Điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` và `MAIL_FROM` (tên người gửi). Chưa điền thì shop không gửi email: đặt hàng vẫn bình thường, không đòi xác thực email, và chức năng quên mật khẩu báo chưa hỗ trợ.
+
+Link trong email dùng `PUBLIC_SITE_URL`, nên khi chạy thật phải đặt đúng tên miền của shop. Tài khoản đăng ký trước khi có tính năng xác thực không phải xác thực lại.
 
 ### Thanh toán MoMo
 
@@ -231,8 +236,10 @@ Chạy ở thư mục gốc:
 ## 6. Lưu ý khi triển khai
 
 - Đặt `NODE_ENV=production` và chạy web qua **HTTPS**.
+- Đặt `PUBLIC_SITE_URL` là tên miền của shop (ví dụ `https://shop.com`). Để trống hoặc để `localhost` thì server không khởi động.
 - Đặt nginx hoặc load balancer phía trước, rồi chỉnh `TRUST_PROXY` cho đúng, để giới hạn số lần thử tính đúng theo IP của khách.
 - Nên dùng MongoDB Atlas (hoặc replica set) để đặt / hủy đơn an toàn hơn khi server gặp sự cố.
 - Cấu hình SMTP với tên miền riêng (kèm SPF / DKIM) để email không vào thư rác.
+- Dùng ảnh từ một tên miền mới (ngoài Cloudinary và placehold.co) thì thêm tên miền đó vào `client/security-headers.mjs`, nếu không trình duyệt sẽ chặn ảnh.
 - **MoMo thật:** đăng ký tài khoản doanh nghiệp, đổi `MOMO_ENDPOINT` sang `https://payment.momo.vn` và đặt `MOMO_IPN_URL` là một địa chỉ HTTPS public. Thường xuyên xem các đơn "Hoàn tiền thất bại" trên trang quản trị.
 - **Trợ lý AI** cần máy có card đồ họa để chạy Ollama. Hosting không có GPU thì để trống `AI_PROVIDER`, shop vẫn chạy đủ, chỉ không có nút chat. Nếu đặt nginx trước server, tắt `proxy_buffering` cho `/api/chat` để chữ hiện dần thay vì hiện một lần ở cuối.

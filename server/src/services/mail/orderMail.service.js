@@ -2,13 +2,12 @@ import { env } from '../../config/env.js';
 import { formatVnd } from '../../utils/format.js';
 import { PAYMENT_METHODS } from '../../models/order/Order.js';
 import { sendMail } from './mail.service.js';
+import { escapeHtml, layout } from './mailLayout.js';
 
 // Nội dung email đơn hàng. Mọi dữ liệu do khách nhập (tên, địa chỉ, ghi chú, lý do hủy)
 // được escape trước khi chèn vào HTML.
 
-export function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
+export { escapeHtml };
 
 const orderUrl = (order) => `${env.publicSiteUrl}/orders/${order.orderNumber}`;
 const addressLine = (a) => [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
@@ -32,18 +31,6 @@ function itemsTable(order) {
     ${totalRow('Phí giao hàng', order.shippingFee === 0 ? 'Miễn phí' : formatVnd(order.shippingFee))}
     ${totalRow('Tổng cộng', formatVnd(order.total), true)}
   </table>`;
-}
-
-function layout(title, body) {
-  return `<!doctype html><html lang="vi"><body style="margin:0;background:#fafafa;font-family:Arial,Helvetica,sans-serif;color:#18181b">
-  <div style="max-width:560px;margin:0 auto;padding:24px">
-    <p style="font-size:18px;font-weight:700;color:#e11d48;margin:0 0 16px">Cosmetics Shop</p>
-    <div style="background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:24px">
-      <h1 style="font-size:20px;margin:0 0 12px">${title}</h1>
-      ${body}
-    </div>
-    <p style="font-size:12px;color:#a1a1aa;margin-top:16px">Email tự động, vui lòng không trả lời email này.</p>
-  </div></body></html>`;
 }
 
 export function buildOrderPlacedEmail(order, user) {

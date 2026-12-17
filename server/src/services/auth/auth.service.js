@@ -1,5 +1,7 @@
 import User from '../../models/auth/User.js';
 import AppError from '../../utils/AppError.js';
+import { isMailConfigured } from '../mail/mail.service.js';
+import { discardEmailTokens, sendVerificationInBackground } from './emailToken.service.js';
 import { createSession, revokeAllSessions } from './session.service.js';
 
 // Nghiệp vụ xác thực. Không phụ thuộc Express (req/res):
@@ -16,8 +18,11 @@ export async function registerUser({ name, email, password }, meta = {}) {
     throw new AppError('Email đã được sử dụng', 409, { email: 'Email đã được sử dụng' });
   }
 
+  // Chưa bật SMTP thì không gửi được link -> không đòi xác thực
+  const needsVerify = isMailConfigured();
   // Chỉ nhận các field cho phép -> không thể tự gán role: 'admin'
-  const user = await User.create({ name, email, password });
+  const user = await User.create({ name, email, password, ...(needsVerify && { emailVerified: false }) });
+  if (needsVerify) sendVerificationInBackground(user);
   const tokens = await createSession(user._id, meta);
   return { user, tokens };
 }
@@ -50,6 +55,8 @@ export async function changeUserPassword(userId, { currentPassword, newPassword 
   await user.save();
 
   await revokeAllSessions(user._id, 'password_change');
+  // Link "quên mật khẩu" còn nằm trong hộp thư không được đổi tiếp mật khẩu vừa đặt
+  await discardEmailTokens(user._id, 'reset_password');
   const tokens = await createSession(user._id, meta);
   return { user, tokens };
 }

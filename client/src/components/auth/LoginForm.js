@@ -92,6 +92,9 @@ export default function LoginForm() {
         onChange={onChange}
         error={errors.password}
       />
+      <Link href="/forgot-password" className="self-end text-sm text-rose-600 hover:underline">
+        Quên mật khẩu?
+      </Link>
       <button
         type="submit"
         disabled={busy}

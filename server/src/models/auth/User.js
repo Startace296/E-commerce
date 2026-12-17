@@ -25,6 +25,9 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     role: { type: String, enum: ROLES, default: 'user' },
+    // false: đăng ký xong chưa bấm link xác thực -> chưa đặt hàng được.
+    // Không có giá trị (tài khoản cũ, hoặc đăng ký khi shop chưa bật SMTP): không đòi xác thực.
+    emailVerified: { type: Boolean },
     phone: { type: String, trim: true, maxlength: 15, default: '' },
     // Sổ địa chỉ giao hàng (tối đa MAX_ADDRESSES), tối đa 1 địa chỉ isDefault
     addresses: {

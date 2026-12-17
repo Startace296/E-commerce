@@ -43,6 +43,44 @@ export function validateChangePassword(body = {}) {
   return { errors, data: { currentPassword, newPassword } };
 }
 
+// Link trong email: token ngẫu nhiên, sai định dạng thì coi như link hỏng
+const EMAIL_TOKEN_RE = /^[\w-]{20,100}$/;
+const LINK_ERROR = 'Đường link không hợp lệ';
+
+function checkEmail(email) {
+  if (!email) return 'Vui lòng nhập email';
+  return EMAIL_RE.test(email) ? null : 'Email không hợp lệ';
+}
+
+export function validateForgotPassword(body = {}) {
+  const email = str(body.email).toLowerCase();
+  const error = checkEmail(email);
+  return { errors: error ? { email: error } : {}, data: { email } };
+}
+
+export function validateResetPassword(body = {}) {
+  const errors = {};
+  const token = str(body.token);
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!EMAIL_TOKEN_RE.test(token)) errors.token = LINK_ERROR;
+  const pwError = checkNewPassword(password);
+  if (pwError) errors.password = pwError;
+  return { errors, data: { token, password } };
+}
+
+export function validateVerifyEmail(body = {}) {
+  const token = str(body.token);
+  return { errors: EMAIL_TOKEN_RE.test(token) ? {} : { token: LINK_ERROR }, data: { token } };
+}
+
+// email (tùy chọn): sửa lại địa chỉ đã nhập sai lúc đăng ký
+export function validateResendVerification(body = {}) {
+  if (body.email === undefined) return { errors: {}, data: {} };
+  const email = str(body.email).toLowerCase();
+  const error = checkEmail(email);
+  return { errors: error ? { email: error } : {}, data: { email } };
+}
+
 export function validateLogin(body = {}) {
   const errors = {};
   const email = str(body.email).toLowerCase();

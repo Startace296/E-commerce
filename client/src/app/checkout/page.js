@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import AuthGuard from "@/components/auth/AuthGuard";
+import VerifyEmailNotice from "@/components/auth/VerifyEmailNotice";
 import CheckoutForm from "@/components/checkout/CheckoutForm";
 
 export const metadata = { title: "Thanh toán" };
@@ -10,6 +11,7 @@ export default function CheckoutPage() {
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">Thanh toán</h1>
       <Suspense>
         <AuthGuard>
+          <VerifyEmailNotice className="mb-6" />
           <CheckoutForm />
         </AuthGuard>
       </Suspense>

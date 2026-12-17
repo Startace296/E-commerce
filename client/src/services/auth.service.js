@@ -26,6 +26,27 @@ export async function changePassword({ currentPassword, newPassword }) {
   return data.user;
 }
 
+export async function forgotPassword(email) {
+  const { data } = await api.post("/auth/forgot-password", { email });
+  return data.message;
+}
+
+// Server thu hồi mọi phiên và xóa cookie của trình duyệt này: phải đăng nhập lại
+export async function resetPassword({ token, password }) {
+  const { data } = await api.post("/auth/reset-password", { token, password });
+  return data.message;
+}
+
+export async function verifyEmail(token) {
+  await api.post("/auth/verify-email", { token });
+}
+
+// email: chỉ truyền khi sửa lại địa chỉ đã nhập sai lúc đăng ký
+export async function resendVerification(email) {
+  const { data } = await api.post("/auth/verify-email/resend", email ? { email } : {});
+  return data; // { message, user }
+}
+
 export async function getMe() {
   const { data } = await api.get("/auth/me");
   return data.user;

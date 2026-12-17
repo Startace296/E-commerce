@@ -29,6 +29,20 @@ export function parseHours(value, fallback) {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+// Địa chỉ web khách mở được (link trong email, MoMo chuyển khách quay về).
+// Production mà quên đặt thì mọi link trỏ về localhost và không có lỗi nào báo -> dừng server ngay.
+export function parsePublicSiteUrl(value, isProduction) {
+  const url = (value || '').trim().replace(/\/+$/, '');
+  if (!isProduction) return url || 'http://localhost:3000';
+  const host = /^https?:\/\//i.test(url) && URL.canParse(url) ? new URL(url).hostname : '';
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || /^127\./.test(host) || ['0.0.0.0', '[::1]'].includes(host)) {
+    throw new Error(
+      `PUBLIC_SITE_URL phải là địa chỉ web khách mở được khi chạy production, vd. https://shop.com (đang là: "${value || ''}")`
+    );
+  }
+  return url;
+}
+
 // Trợ lý AI: '' = tắt, 'ollama' = model chạy trên máy (miễn phí), 'mock' = trả lời mẫu (test, dev UI).
 // Giá trị lạ -> dừng server ngay để không chạy nhầm cấu hình.
 export const AI_PROVIDERS = ['ollama', 'mock'];
@@ -71,7 +85,8 @@ export const env = {
     // 10 phút: đủ nhanh để hủy đơn MoMo quá hạn thanh toán (mặc định 30 phút)
     intervalMinutes: parseHours(process.env.ORDER_AUTO_CANCEL_INTERVAL_MINUTES, 10),
   },
-  // Email (SMTP). Thiếu SMTP_HOST -> không gửi, chỉ ghi log (đặt hàng vẫn thành công).
+  // Email (SMTP). Thiếu SMTP_HOST -> không gửi (đặt hàng vẫn thành công), tắt quên mật khẩu và
+  // không đòi xác thực email khi đăng ký.
   mail: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 587,
@@ -110,7 +125,7 @@ export const env = {
     // "trợ lý đang bận" ngay (429) thay vì để khách chờ rồi hết giờ.
     maxConcurrent: Math.max(1, Math.floor(parseHours(process.env.AI_MAX_CONCURRENT, 2))) || 2,
   },
-  publicSiteUrl: (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
+  publicSiteUrl: parsePublicSiteUrl(process.env.PUBLIC_SITE_URL, process.env.NODE_ENV === 'production'),
   storefront: {
     url: (process.env.STOREFRONT_URL || '').replace(/\/+$/, ''),
     revalidateSecret: process.env.REVALIDATE_SECRET || '',

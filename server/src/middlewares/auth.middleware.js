@@ -3,6 +3,7 @@ import User from '../models/auth/User.js';
 import AppError from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/token.js';
 import { ACCESS_COOKIE } from '../utils/authCookie.js';
+import { isMailConfigured } from '../services/mail/mail.service.js';
 
 // Lấy access token từ cookie httpOnly (trình duyệt). Header "Authorization: Bearer" chỉ là
 // phương án dự phòng cho client không dùng cookie (Postman, app mobile...).
@@ -63,6 +64,15 @@ async function userFromToken(token) {
   if (user.isLocked) throw new AppError('Tài khoản đã bị khóa', 401);
 
   return user;
+}
+
+// Dùng sau protect. Đặt hàng cần email thật vì xác nhận đơn gửi tới đó.
+// Shop tắt SMTP thì không ai nhận được link xác thực -> không chặn.
+export function requireVerifiedEmail(req, res, next) {
+  if (req.user.emailVerified === false && isMailConfigured()) {
+    return next(new AppError('Vui lòng xác thực email trước khi đặt hàng', 403));
+  }
+  next();
 }
 
 // Dùng sau protect
