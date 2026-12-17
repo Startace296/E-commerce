@@ -1,5 +1,6 @@
 import AppError from '../../../utils/AppError.js';
 import { getProduct, getProductTool, searchProducts, searchProductsTool } from './products.tool.js';
+import { reportError } from '../../../utils/monitoring.js';
 
 // Danh sách tool của trợ lý AI. Mỗi tool: { definition (gửi cho model), run(args, ctx) }.
 // ctx (người dùng đang chat...) do server truyền vào, KHÔNG lấy từ tham số model gửi:
@@ -36,7 +37,7 @@ export async function runTool(call, ctx = {}) {
     return { ok: true, data: await tool.run(call.arguments, ctx) };
   } catch (err) {
     if (err instanceof AppError && err.statusCode < 500) return { ok: false, error: err.message };
-    console.error(`[ai] Tool ${call.name} lỗi:`, err);
+    reportError(err, 'Tool của trợ lý AI lỗi', { area: 'ai', tool: call.name });
     return { ok: false, error: 'Lỗi hệ thống khi chạy tool, hãy xin lỗi khách và thử lại sau' };
   }
 }

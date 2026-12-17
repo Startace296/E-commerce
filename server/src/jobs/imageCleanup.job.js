@@ -1,4 +1,6 @@
 import { env } from '../config/env.js';
+import { logger as appLogger } from '../utils/logger.js';
+import { reportError } from '../utils/monitoring.js';
 import { isCloudinaryEnabled } from '../services/media/cloudinary.service.js';
 import { cleanupOrphanImages } from '../services/media/imageCleanup.service.js';
 
@@ -21,7 +23,7 @@ export function formatCleanupResult(r) {
  */
 export function startImageCleanupJob({
   intervalHours = env.imageCleanup.intervalHours,
-  logger = console,
+  logger = appLogger,
 } = {}) {
   if (!intervalHours || !isCloudinaryEnabled()) return null;
 
@@ -32,11 +34,11 @@ export function startImageCleanupJob({
     running = true;
     try {
       const result = await cleanupOrphanImages();
-      logger.log(`[image-cleanup] ${formatCleanupResult(result)}`);
+      logger.info({ area: 'image-cleanup' }, `Dọn ảnh: ${formatCleanupResult(result)}`);
       return result;
     } catch (err) {
       // Lỗi không được làm sập server; lần sau thử lại
-      logger.error(`[image-cleanup] ${err.message}`);
+      reportError(err, 'Job dọn ảnh thất bại', { area: 'image-cleanup' }, { log: logger });
       return null;
     } finally {
       running = false;

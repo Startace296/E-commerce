@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { logger } from '../../utils/logger.js';
 
 // Báo trang khách (Next.js) xóa cache theo tag sau khi admin thay đổi dữ liệu.
 // Tag khớp với cacheTag trong client/src/lib/catalog.server.js.
@@ -43,5 +44,5 @@ export async function notifyStorefront(tags) {
 }
 
 function log(message) {
-  if (env.nodeEnv !== 'test') console.warn(`[storefront] Không xóa được cache trang khách: ${message}`);
+  logger.warn({ reason: message }, 'Không xóa được cache trang khách');
 }

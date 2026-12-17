@@ -60,6 +60,8 @@ export const env = {
   port: Number(process.env.PORT) || 5000,
   mongoUri: process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET,
+  // Theo dõi lỗi (Sentry). Để trống: lỗi chỉ ghi vào log
+  sentryDsn: process.env.SENTRY_DSN || '',
   accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m',
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS) || 7,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),

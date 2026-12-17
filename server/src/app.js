@@ -1,9 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import routes from './routes/index.js';
+import { requestLog } from './middlewares/requestLog.middleware.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
 import { env } from './config/env.js';
 
@@ -13,13 +13,13 @@ const app = express();
 // để req.ip là IP thật của người dùng (rate limit dựa vào đó). Xem env.trustProxy.
 app.set('trust proxy', env.trustProxy);
 
+app.use(requestLog);
 // Header bảo mật cho API (CSP của trang web nằm ở client/security-headers.mjs)
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-if (env.nodeEnv === 'development') app.use(morgan('dev'));
 
 app.use('/api', routes);
 

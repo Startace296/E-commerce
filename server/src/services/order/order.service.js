@@ -10,6 +10,8 @@ import { computeTotals } from './pricing.js';
 import { getAddressSnapshot, saveAddressIfNew } from '../auth/account.service.js';
 import { checkCoupon, claimCouponUse, releaseCouponUse } from './coupon.service.js';
 import { paymentDeadline, refundOrderPayment } from '../payment/payment.service.js';
+import { logger } from '../../utils/logger.js';
+import { reportError } from '../../utils/monitoring.js';
 
 const NOT_FOUND = 'Không tìm thấy đơn hàng';
 
@@ -77,7 +79,7 @@ async function restoreCart(userId, claimed) {
     if (line) line.quantity = Math.max(line.quantity, item.quantity);
     else cart.items.push({ product: item.product, variant: item.variant, quantity: item.quantity });
   }
-  await cart.save().catch(() => {}); // không để lỗi khôi phục che mất lỗi đặt hàng thật
+  await cart.save().catch((err) => reportError(err, 'Không trả được món về giỏ sau khi đặt hàng lỗi', { area: 'order' })); // không để lỗi khôi phục che mất lỗi đặt hàng thật
 }
 
 // Gộp các dòng cùng biến thể (phòng trường hợp giỏ có dòng trùng)
@@ -227,13 +229,21 @@ export async function placeOrder(userId, data) {
       order = await orderSteps(userId, data, shippingAddress, null, ctx);
     } catch (err) {
       await returnStock(ctx.taken, null);
-      if (ctx.couponCode) await releaseCouponUse(ctx.couponCode, null).catch(() => {});
+      if (ctx.couponCode) {
+        await releaseCouponUse(ctx.couponCode, null).catch((e) =>
+          reportError(e, 'Không trả được lượt mã giảm giá sau khi đặt hàng lỗi', { area: 'order', coupon: ctx.couponCode })
+        );
+      }
       if (ctx.claimed) await restoreCart(userId, ctx.claimed);
       throw err;
     }
   }
 
-  if (data.saveAddress && data.address) await saveAddressIfNew(userId, data.address).catch(() => {});
+  if (data.saveAddress && data.address) {
+    await saveAddressIfNew(userId, data.address).catch((err) =>
+      logger.warn({ orderNumber: order.orderNumber, reason: err.message }, 'Không lưu được địa chỉ mới vào sổ')
+    );
+  }
   return order;
 }
 
@@ -399,9 +409,19 @@ export const countPendingOrders = () => Order.countDocuments({ status: 'pending'
 
 export const AUTO_CANCEL_BATCH = 100;
 
+async function tryCancel(filter, reason) {
+  try {
+    return await transition(filter, 'cancelled', { from: ['pending'], note: reason, reason, by: 'system' });
+  } catch (err) {
+    reportError(err, 'Không tự hủy được đơn', { area: 'order-auto-cancel', orderId: String(filter._id) });
+    return null;
+  }
+}
+
 /**
  * Hủy các đơn "Chờ xác nhận" tạo trước (now - afterHours) và hoàn kho. Mỗi đơn hủy riêng,
  * có điều kiện: admin vừa xác nhận đúng lúc đó thì đơn đó được giữ nguyên.
+ * Một đơn lỗi thì báo lỗi rồi làm tiếp các đơn còn lại (lần chạy sau thử lại đơn đó).
  * @returns danh sách đơn đã hủy (để gửi email, báo trang khách)
  */
 export async function autoCancelStaleOrders({ afterHours, now = new Date(), batch = AUTO_CANCEL_BATCH }) {
@@ -413,7 +433,7 @@ export async function autoCancelStaleOrders({ afterHours, now = new Date(), batc
   const cancelled = [];
   for (const { _id } of stale) {
     const reason = `Tự động hủy do quá ${afterHours} giờ chưa được xác nhận`;
-    const order = await transition({ _id }, 'cancelled', { from: ['pending'], note: reason, reason, by: 'system' });
+    const order = await tryCancel({ _id }, reason);
     if (order) cancelled.push(order);
   }
 
@@ -428,12 +448,7 @@ export async function autoCancelStaleOrders({ afterHours, now = new Date(), batc
     .lean();
   for (const { _id } of unpaid) {
     const reason = 'Tự động hủy do quá hạn thanh toán MoMo';
-    const order = await transition({ _id, 'payment.status': 'unpaid' }, 'cancelled', {
-      from: ['pending'],
-      note: reason,
-      reason,
-      by: 'system',
-    });
+    const order = await tryCancel({ _id, 'payment.status': 'unpaid' }, reason);
     if (order) cancelled.push(order);
   }
   return cancelled;

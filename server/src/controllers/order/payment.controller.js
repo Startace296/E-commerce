@@ -3,6 +3,7 @@ import User from '../../models/auth/User.js';
 import * as payments from '../../services/payment/payment.service.js';
 import { sendOrderPlacedEmail } from '../../services/mail/orderMail.service.js';
 import AppError from '../../utils/AppError.js';
+import { reportError } from '../../utils/monitoring.js';
 
 // Thanh toán online (MoMo). IPN và trang quay về đều công khai: tin cậy nhờ chữ ký MoMo,
 // không nhờ đăng nhập (khách có thể quay về từ thiết bị khác, hoặc phiên đã hết hạn).
@@ -15,12 +16,14 @@ async function afterResult(result) {
   if (!result.justPaid) return;
   // Đơn MoMo: email xác nhận gửi khi đã thanh toán
   const user = await User.findById(result.order.user, { name: 1, email: 1 }).lean();
-  if (user) sendOrderPlacedEmail(result.order, user).catch(() => {});
+  if (user) sendOrderPlacedEmail(result.order, user).catch((err) =>
+    reportError(err, 'Gửi email xác nhận đơn thất bại', { area: 'email', orderNumber: result.order.orderNumber })
+  );
 }
 
 // IPN do server MoMo gọi. Trả 204 để MoMo không gửi lại.
 export async function momoIpn(req, res) {
-  await afterResult(await payments.handleMomoResult(req.body));
+  await afterResult(await payments.handleMomoResult(req.body, { source: 'ipn' }));
   res.status(204).end();
 }
 
@@ -28,7 +31,7 @@ export async function momoIpn(req, res) {
 // Chạy được cả khi máy dev không nhận được IPN (MoMo không gọi được tới localhost).
 export async function momoReturn(req, res) {
   const params = req.body && typeof req.body === 'object' ? req.body : {};
-  const result = await payments.handleMomoResult(params);
+  const result = await payments.handleMomoResult(params, { source: 'return' });
   await afterResult(result);
   res.json({
     orderNumber: result.order.orderNumber,

@@ -4,6 +4,7 @@ import { uploadImage } from '../../services/media/cloudinary.service.js';
 import { sendReviewReplyEmail } from '../../services/mail/orderMail.service.js';
 import { parseReviewQuery } from '../../validators/catalog/review.validator.js';
 import AppError from '../../utils/AppError.js';
+import { reportError } from '../../utils/monitoring.js';
 
 // Điểm trung bình hiện trên thẻ / trang sản phẩm (đã cache) -> báo trang khách cập nhật
 const refreshStorefront = () => notifyStorefront(TAGS.product);
@@ -54,7 +55,7 @@ export async function adminListReviews(req, res) {
 export async function adminReply(req, res) {
   const { review, notify } = await reviews.setReviewReply(req.params.id, req.user._id, req.body);
   // Lần đầu trả lời: email báo khách (không chờ, lỗi email không ảnh hưởng)
-  if (notify) sendReviewReplyEmail(notify).catch(() => {});
+  if (notify) sendReviewReplyEmail(notify).catch((err) => reportError(err, 'Gửi email trả lời đánh giá thất bại', { area: 'email' }));
   res.json({ review });
 }
 

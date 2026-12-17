@@ -6,6 +6,8 @@ import * as payments from '../../services/payment/payment.service.js';
 import * as coupons from '../../services/order/coupon.service.js';
 import AppError from '../../utils/AppError.js';
 import { parseListQuery } from '../../validators/catalog/catalog.validator.js';
+import { logger } from '../../utils/logger.js';
+import { reportError } from '../../utils/monitoring.js';
 
 export async function getCart(req, res) {
   res.json({ cart: await cart.getCart(req.user._id) });
@@ -37,6 +39,7 @@ export async function clearCart(req, res) {
 
 export async function placeOrder(req, res) {
   const order = await orders.placeOrder(req.user._id, req.body);
+  logger.info({ orderNumber: order.orderNumber, total: order.total, paymentMethod: order.paymentMethod }, 'Đơn hàng mới');
   // Tồn kho, số đã bán vừa đổi -> trang khách cập nhật ngay
   await notifyStorefront(TAGS.product);
 
@@ -47,11 +50,14 @@ export async function placeOrder(req, res) {
       const { payUrl } = await payments.startMomoPayment(order);
       return res.status(201).json({ order, payUrl });
     } catch (err) {
+      logger.warn({ orderNumber: order.orderNumber, reason: err.message }, 'Đơn đã tạo nhưng chưa mở được thanh toán MoMo');
       return res.status(201).json({ order, payUrl: null, paymentError: err.message });
     }
   }
   // Email xác nhận: không chờ (SMTP có thể chậm vài giây), lỗi email không ảnh hưởng đơn hàng
-  sendOrderPlacedEmail(order, req.user).catch(() => {});
+  sendOrderPlacedEmail(order, req.user).catch((err) =>
+    reportError(err, 'Gửi email xác nhận đơn thất bại', { area: 'email', orderNumber: order.orderNumber })
+  );
   res.status(201).json({ order });
 }
 

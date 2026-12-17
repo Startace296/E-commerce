@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 import AppError from '../../utils/AppError.js';
+import { reportError } from '../../utils/monitoring.js';
 
 // Gọi API MoMo (v2): tạo thanh toán, tra cứu, hoàn tiền; ký và kiểm tra chữ ký HMAC-SHA256.
 // Tài liệu: https://developers.momo.vn (One-time payment: "payWithMethod").
@@ -68,11 +69,16 @@ async function post(path, body) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    reportError(err, 'Không gọi được API MoMo', { area: 'momo', api: path }, { throttleKey: 'momo-network' });
     throw new AppError('Không kết nối được tới MoMo. Vui lòng thử lại sau.', 502);
   }
   const data = await res.json().catch(() => null);
-  if (!data) throw new AppError('MoMo trả về dữ liệu không hợp lệ', 502);
+  if (!data) {
+    const err = new AppError('MoMo trả về dữ liệu không hợp lệ', 502);
+    reportError(err, 'MoMo trả về dữ liệu không đọc được', { area: 'momo', api: path, status: res.status }, { throttleKey: 'momo-response' });
+    throw err;
+  }
   return data;
 }
 
@@ -108,7 +114,9 @@ export async function createPayment({ orderId, requestId, amount, orderInfo, ext
     signature,
   });
   if (res.resultCode !== 0 || !res.payUrl) {
-    throw new AppError(`MoMo từ chối tạo thanh toán: ${res.message || `mã lỗi ${res.resultCode}`}`, 502);
+    const err = new AppError(`MoMo từ chối tạo thanh toán: ${res.message || `mã lỗi ${res.resultCode}`}`, 502);
+    reportError(err, 'MoMo từ chối tạo thanh toán', { area: 'momo', orderId, resultCode: res.resultCode }, { throttleKey: `momo-create-${res.resultCode}` });
+    throw err;
   }
   return { payUrl: res.payUrl, deeplink: res.deeplink ?? null, qrCodeUrl: res.qrCodeUrl ?? null };
 }

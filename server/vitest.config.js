@@ -11,6 +11,9 @@ export default defineConfig({
     hookTimeout: 120000,
     env: {
       NODE_ENV: 'test',
+      // Không gửi lỗi của test lên Sentry thật
+      SENTRY_DSN: '',
+      LOG_LEVEL: 'silent',
       JWT_SECRET: 'test_secret_for_vitest_only_0123456789abcdef',
       ACCESS_TOKEN_EXPIRES_IN: '15m',
       REFRESH_TOKEN_DAYS: '7',

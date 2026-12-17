@@ -1,12 +1,16 @@
 import mongoose from 'mongoose';
 import { env } from './env.js';
+import { logger } from '../utils/logger.js';
+import { reportError } from '../utils/monitoring.js';
 
 export async function connectDB() {
   mongoose.connection.on('connected', () =>
-    console.log(`MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`)
+    logger.info({ host: mongoose.connection.host, db: mongoose.connection.name }, 'Đã kết nối MongoDB')
   );
-  mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message));
-  mongoose.connection.on('disconnected', () => console.warn('MongoDB disconnected'));
+  mongoose.connection.on('error', (err) =>
+    reportError(err, 'Lỗi kết nối MongoDB', { area: 'mongodb' }, { throttleKey: 'mongodb' })
+  );
+  mongoose.connection.on('disconnected', () => logger.warn('Mất kết nối MongoDB'));
 
   await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
 }

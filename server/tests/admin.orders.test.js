@@ -16,6 +16,7 @@ const { notifyStorefront } = await import('../src/services/catalog/storefront.se
 const { sendMail } = await import('../src/services/mail/mail.service.js');
 const { autoCancelStaleOrders } = await import('../src/services/order/order.service.js');
 const { startOrderAutoCancelJob } = await import('../src/jobs/orderAutoCancel.job.js');
+const { logger } = await import('../src/utils/logger.js');
 const { ADDRESS, createProductWithStock, loginAs, stockOf } = await import('./shop.helpers.js');
 const { bearer, createAdmin } = await import('./helpers.js');
 
@@ -197,14 +198,33 @@ describe('Tự hủy đơn quá hạn', () => {
     expect(await stockOf(serum)).toBe(6);
   });
 
+  it('một đơn lỗi khi hủy: báo lỗi, các đơn còn lại vẫn được hủy', async () => {
+    const first = await placeOrder();
+    const second = await placeOrder();
+    await ageOrder(first, 110);
+    await ageOrder(second, 100);
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const update = vi.spyOn(Order, 'findOneAndUpdate').mockImplementationOnce(() => {
+      throw new Error('DB lỗi');
+    });
+    try {
+      const cancelled = await autoCancelStaleOrders({ afterHours: 72 });
+      expect(cancelled).toHaveLength(1);
+      expect(error).toHaveBeenCalledWith(expect.objectContaining({ area: 'order-auto-cancel' }), 'Không tự hủy được đơn');
+    } finally {
+      update.mockRestore();
+      error.mockRestore();
+    }
+  });
+
   it('job: hủy đơn quá hạn, báo trang khách, gửi email; tắt khi afterHours = 0', async () => {
-    expect(startOrderAutoCancelJob({ afterHours: 0, logger: { log: vi.fn(), error: vi.fn() } })).toBeNull();
+    expect(startOrderAutoCancelJob({ afterHours: 0, logger: { info: vi.fn(), error: vi.fn() } })).toBeNull();
 
     const old = await placeOrder();
     await ageOrder(old, 100);
     vi.mocked(sendMail).mockClear();
     vi.mocked(notifyStorefront).mockClear();
-    const logger = { log: vi.fn(), error: vi.fn() };
+    const logger = { info: vi.fn(), error: vi.fn() };
     const job = startOrderAutoCancelJob({ afterHours: 72, intervalMinutes: 60, logger, firstRunDelayMs: 60_000 });
     try {
       const cancelled = await job.runOnce();
@@ -212,7 +232,10 @@ describe('Tự hủy đơn quá hạn', () => {
       expect(notifyStorefront).toHaveBeenCalledWith(['products']);
       expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: customer.user.email, subject: expect.stringMatching(/đã bị hủy/) }));
       expect(vi.mocked(sendMail).mock.calls[0][0].html).toContain('tự động hủy');
-      expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('đã hủy 1 đơn'));
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.objectContaining({ count: 1, orderNumbers: [cancelled[0].orderNumber] }),
+        'Đã tự hủy đơn quá hạn'
+      );
     } finally {
       job.stop();
     }

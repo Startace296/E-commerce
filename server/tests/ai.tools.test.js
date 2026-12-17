@@ -13,6 +13,7 @@ import {
 } from '../src/services/ai/tools/productQuery.js';
 import { getProduct, searchProducts, SEARCH_MAX_LIMIT } from '../src/services/ai/tools/products.tool.js';
 import { getToolDefinitions, runTool, TOOL_NAMES } from '../src/services/ai/tools/index.js';
+import { logger } from '../src/utils/logger.js';
 
 const CATEGORIES = [
   { _id: 'c-srm', name: 'Sữa rửa mặt', slug: 'sua-rua-mat' },
@@ -418,7 +419,7 @@ describe('runTool: lỗi do model', () => {
     const spy = vi.spyOn(Category, 'find').mockImplementation(() => {
       throw new Error('connection pool closed: secret-host:27017');
     });
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
     const r = await runTool({ name: 'search_products', arguments: { query: 'toner' } });
     expect(r).toEqual({ ok: false, error: 'Lỗi hệ thống khi chạy tool, hãy xin lỗi khách và thử lại sau' });
     expect(log).toHaveBeenCalled();

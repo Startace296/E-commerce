@@ -5,6 +5,7 @@ import { generateEmailToken, hashToken } from '../../utils/token.js';
 import { isMailConfigured } from '../mail/mail.service.js';
 import { sendResetPasswordEmail, sendVerifyEmail } from '../mail/authMail.service.js';
 import { revokeAllSessions } from './session.service.js';
+import { reportError } from '../../utils/monitoring.js';
 
 // Đặt lại mật khẩu và xác thực email bằng link dùng một lần.
 
@@ -45,7 +46,7 @@ async function consumeToken(token, type) {
 
 export const discardEmailTokens = (userId, type) => EmailToken.deleteMany({ user: userId, ...(type && { type }) });
 
-const logError = (err) => console.error('[email-token]', err.message);
+const logError = (err) => reportError(err, 'Tạo hoặc gửi link email thất bại', { area: 'email' });
 
 async function sendReset(email) {
   const user = await User.findOne({ email });

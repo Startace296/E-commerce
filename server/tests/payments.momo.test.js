@@ -18,6 +18,8 @@ const { default: Coupon } = await import('../src/models/order/Coupon.js');
 const { sendMail } = await import('../src/services/mail/mail.service.js');
 const { autoCancelStaleOrders } = await import('../src/services/order/order.service.js');
 const { verifyResult } = await import('../src/services/payment/momo.service.js');
+const { logger } = await import('../src/utils/logger.js');
+const { setSentryForTest } = await import('../src/utils/monitoring.js');
 const { bearer, createAdmin } = await import('./helpers.js');
 const { ADDRESS, createProductWithStock, loginAs, stockOf } = await import('./shop.helpers.js');
 
@@ -293,5 +295,77 @@ describe('Quá hạn thanh toán', () => {
     const saved = await Order.findOne({ orderNumber: order.orderNumber });
     expect(saved).toMatchObject({ status: 'cancelled', payment: { status: 'refunded' } });
     expect(momoCalls.some((c) => c.api === 'refund')).toBe(true);
+  });
+});
+
+describe('Log và báo lỗi', () => {
+  let info;
+  let warn;
+  let error;
+  const sentry = { captureException: vi.fn() };
+  beforeEach(() => {
+    info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    setSentryForTest(sentry);
+  });
+  afterEach(() => {
+    setSentryForTest(null);
+    vi.restoreAllMocks();
+  });
+
+  it('IPN: ghi lần thanh toán thành công và lần lặp lại, kèm mã đơn để đối soát', async () => {
+    const { order } = (await placeMomo()).body;
+    const params = momoResult({ orderId: await lastAttempt(order.orderNumber), amount: 230000 });
+    await sendIpn(params);
+    await sendIpn(params);
+    const expected = expect.objectContaining({ source: 'ipn', orderNumber: order.orderNumber, transId: '4088878653', amount: '230000' });
+    expect(info).toHaveBeenCalledWith(expected, 'MoMo: đơn đã thanh toán');
+    expect(info).toHaveBeenCalledWith(expected, 'MoMo: kết quả lặp lại, bỏ qua');
+    expect(sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('sai chữ ký: log mọi lần nhưng chỉ gửi Sentry một lần, không ghi chữ ký', async () => {
+    const params = { ...momoResult({ orderId: 'DH-LA', amount: 1 }), signature: 'x'.repeat(64) };
+    await sendIpn(params);
+    await sendIpn(params);
+    const rejected = error.mock.calls.filter(([, msg]) => msg === 'Từ chối kết quả MoMo: sai chữ ký');
+    expect(rejected).toHaveLength(2);
+    expect(rejected[0][0]).toMatchObject({ source: 'ipn', orderId: 'DH-LA' });
+    expect(JSON.stringify(rejected)).not.toContain('xxxxxxxx');
+    expect(sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('khách hủy thanh toán: chỉ ghi warn, không báo Sentry', async () => {
+    const { order } = (await placeMomo()).body;
+    await sendReturn(momoResult({ orderId: await lastAttempt(order.orderNumber), amount: 230000, resultCode: 1006, message: 'Từ chối' }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'return', resultCode: '1006', reason: 'Từ chối' }),
+      'MoMo: thanh toán không thành công'
+    );
+    expect(sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('hoàn tiền thất bại -> báo Sentry kèm mã đơn', async () => {
+    const { order } = (await placeMomo()).body;
+    await sendIpn(momoResult({ orderId: await lastAttempt(order.orderNumber), amount: 230000 }));
+    momoReply.refund = () => ({ resultCode: 1001, message: 'lỗi hệ thống' });
+    await request(app).post(`/api/orders/${order.orderNumber}/cancel`).set(me.auth).send({});
+    expect(sentry.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Hoàn tiền thất bại: lỗi hệ thống' }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ area: 'momo-refund', requestId: expect.any(String) }),
+        extra: expect.objectContaining({ orderNumber: order.orderNumber, amount: 230000 }),
+      })
+    );
+  });
+
+  it('không gọi được MoMo -> báo lỗi gốc, khách vẫn đặt được đơn', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
+    expect((await placeMomo()).status).toBe(201);
+    expect(sentry.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'ECONNREFUSED' }),
+      expect.objectContaining({ tags: expect.objectContaining({ area: 'momo' }) })
+    );
   });
 });

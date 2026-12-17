@@ -14,4 +14,10 @@ describe("security headers", () => {
     expect(contentSecurityPolicy(true)).toMatch(/'unsafe-eval'.*connect-src 'self' ws:/);
     expect(securityHeaders(true).map((h) => h.key)).not.toContain("Strict-Transport-Security");
   });
+
+  it("có DSN Sentry: cho trình duyệt gửi lỗi tới đúng địa chỉ đó, không lộ khóa; không có / sai thì thôi", () => {
+    expect(contentSecurityPolicy(false, "https://khoa@o1.ingest.sentry.io/23")).toContain("connect-src 'self' https://o1.ingest.sentry.io;");
+    expect(contentSecurityPolicy(false, "")).toContain("connect-src 'self';");
+    expect(contentSecurityPolicy(false, "sai")).toContain("connect-src 'self';");
+  });
 });

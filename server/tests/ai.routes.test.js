@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import { env } from '../src/config/env.js';
 import AppError from '../src/utils/AppError.js';
+import { logger } from '../src/utils/logger.js';
 import User from '../src/models/auth/User.js';
 import { seedCatalog } from '../scripts/seed-catalog.js';
 import * as mock from '../src/services/ai/providers/mock.provider.js';
@@ -171,7 +172,7 @@ describe('POST /api/chat: stream SSE', () => {
   });
 
   it('lỗi bất ngờ -> câu chung chung, không lộ chi tiết, có ghi log', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
     mock.enqueue({ error: new Error('secret: mongodb://admin:pw@host') });
     const res = await post();
     const [event] = parseSse(res.text);

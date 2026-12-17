@@ -206,6 +206,27 @@ Link trong email dùng `PUBLIC_SITE_URL`, nên khi chạy thật phải đặt �
 
 Lần đầu hỏi sau khi bật máy có thể mất 40–100 giây để nạp model; các câu sau thường trả lời trong vài giây.
 
+### Log và theo dõi lỗi
+
+Server ghi log ra màn hình: dễ đọc khi dev, JSON khi `NODE_ENV=production`. Mỗi request có một mã (`requestId`), trả về ở header `X-Request-Id`; khi gặp lỗi 500, mã này cũng nằm trong phản hồi để tìm đúng dòng log.
+
+| Muốn xem | Lọc theo |
+|---|---|
+| Thanh toán MoMo (mọi lần MoMo báo kết quả, kể cả bị từ chối) | `area` = `momo` |
+| Hoàn tiền | `area` = `momo-refund` |
+| Job tự hủy đơn | `area` = `order-auto-cancel` |
+| Gửi email | `area` = `email` |
+
+Muốn được báo khi có lỗi, tạo tài khoản [Sentry](https://sentry.io) với 2 project (Express và Next.js), rồi điền:
+
+| Biến | File | Ý nghĩa |
+|---|---|---|
+| `SENTRY_DSN` | `server/.env` | Lỗi của API, MoMo, hoàn tiền, job, email |
+| `NEXT_PUBLIC_SENTRY_DSN` | `client/.env.local` | Lỗi trên trình duyệt và Next.js. Đổi thì phải build lại |
+| `LOG_LEVEL` | `server/.env` | `debug`, `info`, `warn`, `error` |
+
+Để trống thì Sentry tắt, log vẫn ghi. Mật khẩu, token, cookie, nội dung request và tham số URL không được ghi log hay gửi đi.
+
 ### Các cấu hình khác
 
 | Biến | Mặc định | Ý nghĩa |
@@ -239,6 +260,7 @@ Mỗi pull request và mỗi lần push vào `main`, GitHub Actions tự chạy 
 ## 6. Lưu ý khi triển khai
 
 - Đặt `NODE_ENV=production` và chạy web qua **HTTPS**.
+- Điền `SENTRY_DSN` để được báo khi MoMo, hoàn tiền hoặc job tự hủy đơn gặp lỗi.
 - Đặt `PUBLIC_SITE_URL` là tên miền của shop (ví dụ `https://shop.com`). Để trống hoặc để `localhost` thì server không khởi động.
 - Đặt nginx hoặc load balancer phía trước, rồi chỉnh `TRUST_PROXY` cho đúng, để giới hạn số lần thử tính đúng theo IP của khách.
 - Nên dùng MongoDB Atlas (hoặc replica set) để đặt / hủy đơn an toàn hơn khi server gặp sự cố.

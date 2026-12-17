@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../../config/env.js';
+import { logger } from '../../utils/logger.js';
 
 // Bọc SDK Cloudinary trong một module riêng: phần còn lại của app không phụ thuộc trực tiếp
 // vào SDK, và test chỉ cần mock module này.
@@ -95,10 +96,8 @@ export async function deleteImages(publicIds = []) {
       return;
     }
     outcome.failed.push(ids[i]);
-    if (env.nodeEnv !== 'test') {
-      const reason = r.status === 'rejected' ? r.reason?.message : r.value?.result;
-      console.error(`Không xóa được ảnh Cloudinary ${ids[i]}:`, reason);
-    }
+    const reason = r.status === 'rejected' ? r.reason?.message : r.value?.result;
+    logger.warn({ publicId: ids[i], reason }, 'Không xóa được ảnh Cloudinary');
   });
   return outcome;
 }

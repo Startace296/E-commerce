@@ -1,8 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportBoundaryError } from "@/lib/monitoring";
+
 // Lỗi khi tải dữ liệu sản phẩm (API sập, mất kết nối...): cho khách thử lại thay vì trang trắng
 // retry() (Next 16): tải lại dữ liệu rồi render lại; reset() chỉ render lại, không tải lại
-export default function ProductsError({ retry }) {
+export default function ProductsError({ error, retry }) {
+  useEffect(() => {
+    reportBoundaryError(error);
+  }, [error]);
+
   return (
     <main className="mx-auto flex max-w-md flex-1 flex-col items-center gap-3 py-16 text-center">
       <h1 className="text-xl font-semibold">Không tải được sản phẩm</h1>

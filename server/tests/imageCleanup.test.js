@@ -181,7 +181,7 @@ describe('cleanupOrphanImages', () => {
 });
 
 describe('startImageCleanupJob', () => {
-  const logger = () => ({ log: vi.fn(), error: vi.fn() });
+  const logger = () => ({ info: vi.fn(), error: vi.fn() });
 
   it('không bật khi interval = 0 hoặc chưa cấu hình Cloudinary', () => {
     expect(startImageCleanupJob({ intervalHours: 0, logger: logger() })).toBeNull();
@@ -199,7 +199,7 @@ describe('startImageCleanupJob', () => {
 
       await vi.advanceTimersByTimeAsync(3600 * 1000);
       expect(cloud.listImages).toHaveBeenCalledTimes(1);
-      await vi.waitFor(() => expect(log.log).toHaveBeenCalledWith(expect.stringContaining('[image-cleanup]')));
+      await vi.waitFor(() => expect(log.info).toHaveBeenCalledWith({ area: 'image-cleanup' }, expect.stringContaining('Dọn ảnh')));
 
       job.stop();
       await vi.advanceTimersByTimeAsync(5 * 3600 * 1000);
@@ -233,7 +233,10 @@ describe('startImageCleanupJob', () => {
     const job = startImageCleanupJob({ intervalHours: 1, logger: log });
     try {
       expect(await job.runOnce()).toBeNull();
-      expect(log.error).toHaveBeenCalledWith('[image-cleanup] Cloudinary down');
+      expect(log.error).toHaveBeenCalledWith(
+        expect.objectContaining({ err: expect.objectContaining({ message: 'Cloudinary down' }) }),
+        'Job dọn ảnh thất bại'
+      );
     } finally {
       job.stop();
     }

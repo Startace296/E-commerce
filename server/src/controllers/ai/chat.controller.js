@@ -2,6 +2,8 @@ import { env } from '../../config/env.js';
 import AppError from '../../utils/AppError.js';
 import { getAiStatus, getProvider } from '../../services/ai/provider.js';
 import { runChat } from '../../services/ai/chat.service.js';
+import { logger } from '../../utils/logger.js';
+import { reportError } from '../../utils/monitoring.js';
 
 // Trả lời qua SSE (Server-Sent Events): chữ hiện dần thay vì chờ 3-5 giây mới thấy cả câu.
 // Mỗi sự kiện: "event: <loại>\ndata: <JSON>\n\n"
@@ -88,7 +90,8 @@ async function stream(req, res) {
   } catch (err) {
     if (!controller.signal.aborted) {
       const known = err instanceof AppError;
-      if (!known) console.error('[ai] Lỗi khi trả lời:', err);
+      if (!known) reportError(err, 'Trợ lý AI lỗi khi trả lời', { area: 'ai' });
+      else logger.warn({ reason: err.message, status: err.statusCode }, 'Trợ lý AI không trả lời được');
       send('error', {
         message: known ? err.message : 'Trợ lý gặp lỗi, bạn thử lại sau nhé.',
         status: known ? err.statusCode : 500,

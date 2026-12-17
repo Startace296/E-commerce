@@ -7,7 +7,13 @@
 // Thêm nguồn ảnh mới (CDN khác...) thì thêm vào đây, nếu không trình duyệt sẽ chặn
 const IMAGE_HOSTS = ["https://res.cloudinary.com", "https://placehold.co"];
 
-export function contentSecurityPolicy(isDev) {
+// Trình duyệt gửi lỗi thẳng tới Sentry -> phải cho phép địa chỉ nằm trong DSN
+function sentryOrigin(dsn) {
+  return dsn && URL.canParse(dsn) ? new URL(dsn).origin : "";
+}
+
+export function contentSecurityPolicy(isDev, sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN) {
+  const sentry = sentryOrigin(sentryDsn);
   const directives = {
     "default-src": ["'self'"],
     // Chế độ dev: React cần eval để báo lỗi chi tiết, hot reload dùng WebSocket
@@ -16,7 +22,7 @@ export function contentSecurityPolicy(isDev) {
     // blob: ảnh xem trước khi upload
     "img-src": ["'self'", "data:", "blob:", ...IMAGE_HOSTS],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...(isDev ? ["ws:"] : [])],
+    "connect-src": ["'self'", ...(isDev ? ["ws:"] : []), ...(sentry ? [sentry] : [])],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

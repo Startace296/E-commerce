@@ -1,4 +1,6 @@
 import { env } from '../config/env.js';
+import { logger as appLogger } from '../utils/logger.js';
+import { reportError } from '../utils/monitoring.js';
 import User from '../models/auth/User.js';
 import { autoCancelStaleOrders } from '../services/order/order.service.js';
 import { sendOrderCancelledEmail } from '../services/mail/orderMail.service.js';
@@ -16,7 +18,7 @@ const FIRST_RUN_DELAY_MS = 30 * 1000;
 export function startOrderAutoCancelJob({
   afterHours = env.orderAutoCancel.afterHours,
   intervalMinutes = env.orderAutoCancel.intervalMinutes,
-  logger = console,
+  logger = appLogger,
   firstRunDelayMs = FIRST_RUN_DELAY_MS,
 } = {}) {
   if (!afterHours || !intervalMinutes) return null;
@@ -32,11 +34,14 @@ export function startOrderAutoCancelJob({
         const users = await User.find({ _id: { $in: cancelled.map((o) => o.user) } }, { name: 1, email: 1 }).lean();
         const byId = new Map(users.map((u) => [String(u._id), u]));
         await Promise.all(cancelled.map((o) => sendOrderCancelledEmail(o, byId.get(String(o.user)))));
-        logger.log(`[order-auto-cancel] đã hủy ${cancelled.length} đơn quá ${afterHours} giờ chưa xác nhận`);
+        logger.info(
+          { area: 'order-auto-cancel', count: cancelled.length, orderNumbers: cancelled.map((o) => o.orderNumber) },
+          'Đã tự hủy đơn quá hạn'
+        );
       }
       return cancelled;
     } catch (err) {
-      logger.error(`[order-auto-cancel] ${err.message}`);
+      reportError(err, 'Job tự hủy đơn thất bại', { area: 'order-auto-cancel' }, { log: logger });
       return null;
     } finally {
       running = false;
