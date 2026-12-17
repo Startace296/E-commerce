@@ -236,6 +236,7 @@ Chạy ở thư mục gốc:
 ## 6. Lưu ý khi triển khai
 
 - Đặt `NODE_ENV=production` và chạy web qua **HTTPS**.
+- Đặt `PUBLIC_SITE_URL` là tên miền của shop (ví dụ `https://shop.com`). Để trống hoặc để `localhost` thì server không khởi động.
 - Đặt nginx hoặc load balancer phía trước, rồi chỉnh `TRUST_PROXY` cho đúng, để giới hạn số lần thử tính đúng theo IP của khách.
 - Nên dùng MongoDB Atlas (hoặc replica set) để đặt / hủy đơn an toàn hơn khi server gặp sự cố.
 - Cấu hình SMTP với tên miền riêng (kèm SPF / DKIM) để email không vào thư rác.
