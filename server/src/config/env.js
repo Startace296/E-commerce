@@ -71,7 +71,8 @@ export const env = {
     // 10 phút: đủ nhanh để hủy đơn MoMo quá hạn thanh toán (mặc định 30 phút)
     intervalMinutes: parseHours(process.env.ORDER_AUTO_CANCEL_INTERVAL_MINUTES, 10),
   },
-  // Email (SMTP). Thiếu SMTP_HOST -> không gửi, chỉ ghi log (đặt hàng vẫn thành công).
+  // Email (SMTP). Thiếu SMTP_HOST -> không gửi (đặt hàng vẫn thành công), tắt quên mật khẩu và
+  // không đòi xác thực email khi đăng ký.
   mail: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 587,

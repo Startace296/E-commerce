@@ -9,6 +9,19 @@ export function validateLogin({ email, password }) {
   return errors;
 }
 
+export function validateEmail(email) {
+  if (!email.trim()) return "Vui lòng nhập email";
+  return EMAIL_RE.test(email.trim()) ? null : "Email không hợp lệ";
+}
+
+export function validateResetPassword({ password, confirmPassword }) {
+  const errors = {};
+  if (!password) errors.password = "Vui lòng nhập mật khẩu mới";
+  else if (password.length < 6) errors.password = "Mật khẩu tối thiểu 6 ký tự";
+  if (confirmPassword !== password) errors.confirmPassword = "Mật khẩu nhập lại không khớp";
+  return errors;
+}
+
 export function validateRegister({ name, email, password, confirmPassword }) {
   const errors = validateLogin({ email, password });
   if (!name.trim()) errors.name = "Vui lòng nhập họ tên";

@@ -7,6 +7,7 @@ import { useAuthStore } from "@/store/authStore";
 import { logoutAll } from "@/services/auth.service";
 import { parseApiError } from "@/lib/api";
 import ChangePasswordForm from "./ChangePasswordForm";
+import VerifyEmailNotice from "./VerifyEmailNotice";
 import ProfileForm from "@/components/account/ProfileForm";
 import AddressBook from "@/components/account/AddressBook";
 
@@ -47,6 +48,8 @@ export default function ProfileInfo() {
           Đơn hàng của tôi →
         </Link>
       </div>
+
+      <VerifyEmailNotice className="mt-6" />
 
       <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5" aria-labelledby="profile-heading">
         <h2 id="profile-heading" className="text-sm font-semibold text-zinc-900">

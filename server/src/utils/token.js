@@ -19,6 +19,11 @@ export function generateRefreshToken() {
   return crypto.randomBytes(48).toString('base64url');
 }
 
+// Token trong link email (đặt lại mật khẩu, xác thực email): cũng chỉ lưu hash
+export function generateEmailToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
 export function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }

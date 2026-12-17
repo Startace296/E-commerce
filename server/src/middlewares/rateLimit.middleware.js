@@ -58,6 +58,44 @@ export const registerLimiter = createLimiter({
   message: 'Bạn đã tạo quá nhiều tài khoản. Vui lòng thử lại sau.',
 });
 
+// Quên mật khẩu: giới hạn theo IP và theo email nhận (tránh dội bom hộp thư người khác).
+// Email không tồn tại cũng bị đếm y hệt -> không lộ email nào đã đăng ký.
+export const forgotIpLimiter = createLimiter({
+  windowMs: 60 * MIN,
+  limit: 10,
+  keyGenerator: ipKey,
+  message: 'Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau.',
+});
+export const forgotEmailLimiter = createLimiter({
+  windowMs: 60 * MIN,
+  limit: 5,
+  keyGenerator: (req) => `forgot|${emailKey(req)}`,
+  message: 'Email này đã được yêu cầu đặt lại mật khẩu nhiều lần. Vui lòng kiểm tra hộp thư hoặc thử lại sau.',
+});
+
+// Gửi lại email xác thực: 5 lần / giờ / tài khoản. Đặt SAU protect.
+export const resendVerifyLimiter = createLimiter({
+  windowMs: 60 * MIN,
+  limit: 5,
+  keyGenerator: (req) => `verify|${req.user?._id}`,
+  message: 'Bạn đã gửi lại email quá nhiều lần. Vui lòng kiểm tra hộp thư hoặc thử lại sau.',
+});
+
+// Dùng link trong email (đặt lại mật khẩu, xác thực): 20 lần / 15 phút / IP
+export const emailTokenLimiter = createLimiter({
+  windowMs: 15 * MIN,
+  limit: 20,
+  keyGenerator: ipKey,
+  message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút.',
+});
+
+// Vừa đặt lại mật khẩu: xóa số lần nhập sai cũ, nếu không người quên mật khẩu (đã thử sai
+// 5 lần) có mật khẩu mới vẫn phải chờ 15 phút.
+export function clearLoginFailures(req, email) {
+  loginLimiter.resetKey(`${ipKey(req)}|${email}`);
+  loginEmailLimiter.resetKey(`email|${email}`);
+}
+
 // Refresh: 100 lần / 15 phút / IP. Người dùng thật chỉ refresh ~1 lần/15 phút/tab;
 // ngưỡng rộng vì nhiều người có thể dùng chung IP (văn phòng, wifi công cộng).
 export const refreshLimiter = createLimiter({

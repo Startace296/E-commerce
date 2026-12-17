@@ -7,6 +7,10 @@ import {
   logoutAll,
   changePassword,
   getMe,
+  forgotPassword,
+  resetPassword,
+  verifyEmail,
+  resendVerification,
 } from '../../controllers/auth/auth.controller.js';
 import { protect } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
@@ -16,11 +20,19 @@ import {
   registerLimiter,
   refreshLimiter,
   changePasswordLimiter,
+  forgotIpLimiter,
+  forgotEmailLimiter,
+  emailTokenLimiter,
+  resendVerifyLimiter,
 } from '../../middlewares/rateLimit.middleware.js';
 import {
   validateChangePassword,
   validateLogin,
   validateRegister,
+  validateForgotPassword,
+  validateResetPassword,
+  validateVerifyEmail,
+  validateResendVerification,
 } from '../../validators/auth/auth.validator.js';
 
 const router = Router();
@@ -38,6 +50,22 @@ router.patch(
   changePasswordLimiter,
   validate(validateChangePassword),
   changePassword
+);
+router.post(
+  '/forgot-password',
+  forgotIpLimiter,
+  forgotEmailLimiter,
+  validate(validateForgotPassword),
+  forgotPassword
+);
+router.post('/reset-password', emailTokenLimiter, validate(validateResetPassword), resetPassword);
+router.post('/verify-email', emailTokenLimiter, validate(validateVerifyEmail), verifyEmail);
+router.post(
+  '/verify-email/resend',
+  protect,
+  resendVerifyLimiter,
+  validate(validateResendVerification),
+  resendVerification
 );
 router.get('/me', protect, getMe);
 
